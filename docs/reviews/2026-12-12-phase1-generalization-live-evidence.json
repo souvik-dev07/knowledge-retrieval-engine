@@ -1,0 +1,652 @@
+{
+  "head_sha": "522187618f7bb1a7fa596217e4bb2703257c430b",
+  "branch": "rebuild",
+  "holdout_manifest": "docs/reviews/2026-12-12-phase1-generalization-holdout.json",
+  "holdout_sha256": "18b5bec46b249405e4c7958ee5d84a68714cd0fb3040e38679d365fe329268fb",
+  "aws": {
+    "region": "ap-south-1",
+    "lambda_function": "odl-parser-lambda-prod",
+    "lambda_code_sha256": "4e67b288bb165b0736c385694a8dd121db6176f35eb41a3259390930aedbb39f",
+    "lambda_memory_mb": 3008,
+    "lambda_timeout_s": 600,
+    "lambda_billed_ms_total_5_invocations": 18816,
+    "lambda_billed_ms_kept_4_invocations": 14460,
+    "lambda_gb_seconds_total": 55.272,
+    "lambda_cost_usd_total": "0.001105"
+  },
+  "selective_repair_ledger": {
+    "total_calls": 15,
+    "confirmed_calls": 15,
+    "uncertain_calls": 0,
+    "total_image_requests": 12,
+    "total_input_tokens": 24365,
+    "total_output_tokens": 1470,
+    "total_cost_usd": "0.001669425",
+    "blocked": false,
+    "per_doc": [
+      {
+        "document_id": "finance",
+        "status": "PARTIAL",
+        "calls_delta": 6,
+        "image_requests_delta": 5,
+        "input_tokens_delta": 10660,
+        "output_tokens_delta": 708,
+        "cost_usd_delta": "0.00074537",
+        "targets": 13,
+        "unresolved": 1,
+        "wall_ms": 7590.85
+      },
+      {
+        "document_id": "table",
+        "status": "PARTIAL",
+        "calls_delta": 2,
+        "image_requests_delta": 1,
+        "input_tokens_delta": 3644,
+        "output_tokens_delta": 328,
+        "cost_usd_delta": "0.00024501",
+        "targets": 11,
+        "unresolved": 3,
+        "wall_ms": 6326.41
+      },
+      {
+        "document_id": "math",
+        "status": "PARTIAL",
+        "calls_delta": 7,
+        "image_requests_delta": 6,
+        "input_tokens_delta": 10061,
+        "output_tokens_delta": 434,
+        "cost_usd_delta": "0.000679045",
+        "targets": 117,
+        "unresolved": 43,
+        "wall_ms": 20369.88
+      },
+      {
+        "document_id": "scan-loc-draft",
+        "status": "FAILED",
+        "calls_delta": 0,
+        "image_requests_delta": 0,
+        "input_tokens_delta": 0,
+        "output_tokens_delta": 0,
+        "cost_usd_delta": "0E-9",
+        "targets": 0,
+        "unresolved": 1,
+        "wall_ms": 0.0
+      }
+    ]
+  },
+  "titan_v2_ledger": {
+    "total_calls": 207,
+    "confirmed_calls": 207,
+    "uncertain_calls": 0,
+    "total_input_tokens": 122615,
+    "total_cost_usd": "0.00245230",
+    "blocked": false,
+    "per_doc": [
+      {
+        "document_id": "finance",
+        "readiness_status": "PARTIAL",
+        "approved_count": 28,
+        "embedded_count": 28,
+        "cached_count": 0,
+        "failed_count": 0,
+        "deduplicated_count": 0,
+        "calls_attempted": 28,
+        "retries": 0,
+        "uncertain_calls": 0,
+        "throttled_calls": 0,
+        "estimated_tokens": 4783,
+        "reserved_tokens": 19086,
+        "actual_input_tokens": 4731,
+        "confirmed_cost_usd": "0.00009462",
+        "max_possible_cost_usd": "0.00009462",
+        "wall_ms": 27303.19
+      },
+      {
+        "document_id": "table",
+        "readiness_status": "PARTIAL",
+        "approved_count": 115,
+        "embedded_count": 115,
+        "cached_count": 0,
+        "failed_count": 0,
+        "deduplicated_count": 0,
+        "calls_attempted": 115,
+        "retries": 0,
+        "uncertain_calls": 0,
+        "throttled_calls": 0,
+        "estimated_tokens": 44630,
+        "reserved_tokens": 178332,
+        "actual_input_tokens": 103104,
+        "confirmed_cost_usd": "0.00206208",
+        "max_possible_cost_usd": "0.00206208",
+        "wall_ms": 115232.79
+      },
+      {
+        "document_id": "math",
+        "readiness_status": "PARTIAL",
+        "approved_count": 65,
+        "embedded_count": 64,
+        "cached_count": 1,
+        "failed_count": 0,
+        "deduplicated_count": 1,
+        "calls_attempted": 64,
+        "retries": 0,
+        "uncertain_calls": 0,
+        "throttled_calls": 0,
+        "estimated_tokens": 14332,
+        "reserved_tokens": 57247,
+        "actual_input_tokens": 14780,
+        "confirmed_cost_usd": "0.00029560",
+        "max_possible_cost_usd": "0.00029560",
+        "wall_ms": 63935.7
+      }
+    ]
+  },
+  "total_provider_cost_usd": "0.005226725",
+  "documents": {
+    "math": {
+      "sha256": "aee5e07a802e8dfd2a386374c94fd61d1d056cb7e1e0fec4f28e8120ff5d8505",
+      "pages_expected": 25,
+      "offline_fallback": {
+        "status": "PARTIAL",
+        "markdown_chars": 57952,
+        "headings": 7,
+        "blocks": 409,
+        "embedding_inputs": 329
+      },
+      "native_odl": {
+        "upload_ms": 13401.74,
+        "odl_ms": 4600.35,
+        "pages_recovered": 25,
+        "reported_page_count": 25,
+        "elements": 362,
+        "markdown_chars": 55951,
+        "headings": 37,
+        "incomplete": false,
+        "incomplete_reasons": []
+      },
+      "repaired": {
+        "status": "PARTIAL",
+        "markdown_chars": 56363,
+        "headings": 29,
+        "blocks": 510,
+        "figures": 5,
+        "counts": {
+          "heading": {
+            "detected": 4,
+            "queued": 2,
+            "sent": 2,
+            "accepted": 1,
+            "unresolved": 1
+          },
+          "formula": {
+            "detected": 21,
+            "queued": 1,
+            "sent": 1,
+            "accepted": 0,
+            "unresolved": 21
+          },
+          "table": {
+            "detected": 4,
+            "queued": 0,
+            "sent": 0,
+            "accepted": 1,
+            "unresolved": 3
+          },
+          "key_value": {
+            "detected": 1,
+            "queued": 1,
+            "sent": 1,
+            "accepted": 1,
+            "unresolved": 0
+          },
+          "image": {
+            "detected": 22,
+            "queued": 21,
+            "sent": 4,
+            "accepted": 4,
+            "unresolved": 18
+          },
+          "deterministic": {
+            "detected": 65,
+            "queued": 0,
+            "sent": 0,
+            "accepted": 65,
+            "unresolved": 0
+          }
+        },
+        "unresolved_count": 43,
+        "wall_ms": 20369.883689999824
+      },
+      "phase2": {
+        "chunk_status": "PARTIAL",
+        "chunks": 65,
+        "typed_evidence_ids": 31,
+        "coverage": {
+          "container": 30,
+          "evidence": 349,
+          "excluded": 83,
+          "unresolved": 48
+        },
+        "dryrun": {
+          "document_id": "math",
+          "chunk_status": "PARTIAL",
+          "structurally_eligible": 66,
+          "approved": 65,
+          "rejected": 1,
+          "excluded": 191,
+          "structural_exclusions": 133,
+          "genuine_unresolved": 58,
+          "deduplicated": 1,
+          "cached": 0,
+          "required_calls": 64,
+          "estimated_tokens": 14332,
+          "reserved_tokens": 57247,
+          "max_possible_cost_usd": "0.00114494",
+          "readiness": "DRY_RUN",
+          "by_type": {
+            "sidenote": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 1,
+              "unresolved": 0,
+              "pending_review": 0
+            },
+            "caption": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 29,
+              "unresolved": 0,
+              "pending_review": 0
+            },
+            "image": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 22,
+              "pending_review": 0
+            },
+            "list": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 30,
+              "unresolved": 0,
+              "pending_review": 0
+            },
+            "formula": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 20,
+              "pending_review": 0
+            },
+            "paragraph": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 73,
+              "unresolved": 10,
+              "pending_review": 0
+            },
+            "table": {
+              "source_verified": 0,
+              "auto_admitted": 1,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 5,
+              "pending_review": 0
+            },
+            "figure": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 1,
+              "pending_review": 0
+            },
+            "narrative": {
+              "source_verified": 0,
+              "auto_admitted": 64,
+              "rejected": 1,
+              "structural_excluded": 0,
+              "unresolved": 0,
+              "pending_review": 0
+            }
+          }
+        }
+      }
+    },
+    "finance": {
+      "sha256": "15b13befb67f74d92906b772a37691de55a08943101fed653caf34d1603ddddf",
+      "pages_expected": 21,
+      "offline_fallback": {
+        "status": "PARTIAL",
+        "markdown_chars": 17463,
+        "headings": 0,
+        "blocks": 497,
+        "embedding_inputs": 497
+      },
+      "native_odl": {
+        "upload_ms": 1106.23,
+        "odl_ms": 2461.02,
+        "pages_recovered": 21,
+        "reported_page_count": 21,
+        "elements": 374,
+        "markdown_chars": 17510,
+        "headings": 17,
+        "incomplete": false,
+        "incomplete_reasons": []
+      },
+      "repaired": {
+        "status": "PARTIAL",
+        "markdown_chars": 17576,
+        "headings": 17,
+        "blocks": 367,
+        "figures": 3,
+        "counts": {
+          "heading": {
+            "detected": 8,
+            "queued": 8,
+            "sent": 8,
+            "accepted": 8,
+            "unresolved": 0
+          },
+          "key_value": {
+            "detected": 2,
+            "queued": 2,
+            "sent": 2,
+            "accepted": 1,
+            "unresolved": 1
+          },
+          "image": {
+            "detected": 3,
+            "queued": 3,
+            "sent": 3,
+            "accepted": 3,
+            "unresolved": 0
+          }
+        },
+        "unresolved_count": 1,
+        "wall_ms": 7590.851577000194
+      },
+      "phase2": {
+        "chunk_status": "PARTIAL",
+        "chunks": 26,
+        "typed_evidence_ids": 3,
+        "coverage": {
+          "container": 6,
+          "evidence": 353,
+          "excluded": 0,
+          "unresolved": 8
+        },
+        "dryrun": {
+          "document_id": "finance",
+          "chunk_status": "PARTIAL",
+          "structurally_eligible": 28,
+          "approved": 28,
+          "rejected": 0,
+          "excluded": 15,
+          "structural_exclusions": 7,
+          "genuine_unresolved": 8,
+          "deduplicated": 0,
+          "cached": 0,
+          "required_calls": 28,
+          "estimated_tokens": 4783,
+          "reserved_tokens": 19086,
+          "max_possible_cost_usd": "0.00038172",
+          "readiness": "DRY_RUN",
+          "by_type": {
+            "image": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 3,
+              "pending_review": 0
+            },
+            "list": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 6,
+              "unresolved": 0,
+              "pending_review": 0
+            },
+            "table": {
+              "source_verified": 0,
+              "auto_admitted": 2,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 5,
+              "pending_review": 0
+            },
+            "key_value": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 1,
+              "unresolved": 0,
+              "pending_review": 0
+            },
+            "narrative": {
+              "source_verified": 0,
+              "auto_admitted": 26,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 0,
+              "pending_review": 0
+            }
+          }
+        }
+      }
+    },
+    "scan-loc-draft": {
+      "sha256": "384a0a69b04766f91bd8019bcbf0b238a75f6a49ba49d1b317706c729c7607d8",
+      "pages_expected": 2,
+      "offline_fallback": {
+        "status": "PARTIAL",
+        "markdown_chars": 193,
+        "headings": 0,
+        "blocks": 6,
+        "embedding_inputs": 6
+      },
+      "native_odl": {
+        "upload_ms": 611.15,
+        "odl_ms": 1024.92,
+        "pages_recovered": 2,
+        "reported_page_count": 2,
+        "elements": 8,
+        "markdown_chars": 0,
+        "headings": 0,
+        "incomplete": true,
+        "incomplete_reasons": [
+          "empty_markdown"
+        ]
+      },
+      "repaired": {
+        "status": "FAILED",
+        "markdown_chars": 0,
+        "headings": 0,
+        "blocks": 0,
+        "figures": 0,
+        "counts": {},
+        "unresolved_count": 1,
+        "wall_ms": 0.0010220001058769412
+      },
+      "phase2": {
+        "chunk_status": "FAILED",
+        "chunks": 0,
+        "typed_evidence_ids": 0,
+        "coverage": {
+          "container": 0,
+          "evidence": 0,
+          "excluded": 0,
+          "unresolved": 0
+        },
+        "dryrun": {
+          "document_id": "scan-loc-draft",
+          "chunk_status": "FAILED",
+          "structurally_eligible": 0,
+          "approved": 0,
+          "rejected": 0,
+          "excluded": 1,
+          "structural_exclusions": 0,
+          "genuine_unresolved": 1,
+          "deduplicated": 0,
+          "cached": 0,
+          "required_calls": 0,
+          "estimated_tokens": 0,
+          "reserved_tokens": 0,
+          "max_possible_cost_usd": "0",
+          "readiness": "FAILED_UPSTREAM",
+          "by_type": {}
+        }
+      }
+    },
+    "table": {
+      "sha256": "fb82d748af260815c65e50591ec69cfb566e9c71ea7589abee06ac7de9a7be09",
+      "pages_expected": 27,
+      "offline_fallback": {
+        "status": "PARTIAL",
+        "markdown_chars": 176168,
+        "headings": 0,
+        "blocks": 6843,
+        "embedding_inputs": 6838
+      },
+      "native_odl": {
+        "upload_ms": 2290.59,
+        "odl_ms": 9022.09,
+        "pages_recovered": 26,
+        "reported_page_count": 27,
+        "elements": 663,
+        "markdown_chars": 159988,
+        "headings": 106,
+        "incomplete": true,
+        "incomplete_reasons": [
+          "incomplete_page_coverage"
+        ]
+      },
+      "repaired": {
+        "status": "PARTIAL",
+        "markdown_chars": 159947,
+        "headings": 101,
+        "blocks": 1876,
+        "figures": 0,
+        "counts": {
+          "heading": {
+            "detected": 7,
+            "queued": 6,
+            "sent": 6,
+            "accepted": 7,
+            "unresolved": 0
+          },
+          "missing_page": {
+            "detected": 1,
+            "queued": 1,
+            "sent": 1,
+            "accepted": 0,
+            "unresolved": 1
+          },
+          "image": {
+            "detected": 1,
+            "queued": 0,
+            "sent": 0,
+            "accepted": 0,
+            "unresolved": 1
+          },
+          "deterministic": {
+            "detected": 2,
+            "queued": 0,
+            "sent": 0,
+            "accepted": 2,
+            "unresolved": 0
+          }
+        },
+        "unresolved_count": 3,
+        "wall_ms": 6326.409846999923
+      },
+      "phase2": {
+        "chunk_status": "PARTIAL",
+        "chunks": 111,
+        "typed_evidence_ids": 4,
+        "coverage": {
+          "container": 444,
+          "evidence": 1430,
+          "excluded": 0,
+          "unresolved": 2
+        },
+        "dryrun": {
+          "document_id": "table",
+          "chunk_status": "PARTIAL",
+          "structurally_eligible": 115,
+          "approved": 115,
+          "rejected": 0,
+          "excluded": 446,
+          "structural_exclusions": 444,
+          "genuine_unresolved": 2,
+          "deduplicated": 0,
+          "cached": 0,
+          "required_calls": 115,
+          "estimated_tokens": 44630,
+          "reserved_tokens": 178332,
+          "max_possible_cost_usd": "0.00356664",
+          "readiness": "DRY_RUN",
+          "by_type": {
+            "image": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 1,
+              "pending_review": 0
+            },
+            "list": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 443,
+              "unresolved": 0,
+              "pending_review": 0
+            },
+            "text block": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 1,
+              "unresolved": 0,
+              "pending_review": 0
+            },
+            "heading": {
+              "source_verified": 0,
+              "auto_admitted": 0,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 1,
+              "pending_review": 0
+            },
+            "narrative": {
+              "source_verified": 0,
+              "auto_admitted": 111,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 0,
+              "pending_review": 0
+            },
+            "table": {
+              "source_verified": 0,
+              "auto_admitted": 4,
+              "rejected": 0,
+              "structural_excluded": 0,
+              "unresolved": 0,
+              "pending_review": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}
