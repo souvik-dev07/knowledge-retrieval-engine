@@ -11,6 +11,7 @@ from phase1.publication import (
 )
 from phase1.publication.coverage import annotate_blocks
 from phase1.publication.grounding import ground_source_blocks
+from phase1.repair.structure.panel_tables import recover_panel_tables
 from phase1.publication.identity import canonical_headings
 from phase1.repair.contracts import FigureDescriptionRecord, RepairIssue, _DamagedRegion
 from phase1.repair.deterministic.service import DeterministicRepairReport
@@ -38,7 +39,7 @@ def project_repair(
     geometric_figures: dict[str, dict[str, Any]], figure_blocks: dict[str, dict[str, Any]],
     page_layout: Callable[[int | None], PageLayout | None] | None,
     figure_descriptions: dict[str, FigureDescriptionRecord], document_id: str, active_version: str,
-    issues: list[RepairIssue], source_sha256: str | None = None,
+    issues: list[RepairIssue], source_sha256: str | None = None, verified_regions=None, source_pdf=None,
 ) -> RepairProjection:
     # Project the verified replacements without dropping source structure and identity.
     retired_blocks: set[int] = set()
@@ -105,7 +106,11 @@ def project_repair(
                    if table.header_rows else {}),
             }
         elif reg.target_id in published_regions:
-            block = {"type": "figure" if figure else reg.kind, "content": published_regions[reg.target_id]}
+            block = {"type": "figure" if figure else "paragraph" if reg.kind == "ocr" else reg.kind,
+                     "content": published_regions[reg.target_id]}
+            if verified_regions and reg.target_id in verified_regions:
+                block.update(evidence_origin="independent_source_crop",
+                             crop_sha256=verified_regions[reg.target_id].crop_sha256)
             if figure:
                 block["caption"] = figure.caption
         else:
@@ -168,6 +173,13 @@ def project_repair(
     )
     if page_layout is not None:
         blocks = ground_source_blocks(blocks, page_layout)
+        blocks = recover_panel_tables(blocks, page_layout, source_pdf)
+        group_lines = {b.get("markdown_line") for b in blocks if b.get("structural_role") == "table_group_label"}
+        if group_lines:
+            final_markdown = "".join(
+                line.lstrip("#").lstrip(" ") if i in group_lines and _HEADING.fullmatch(line.rstrip("\r\n")) else line
+                for i, line in enumerate(final_markdown.splitlines(keepends=True), 1)
+            )
     annotate_blocks(blocks, figure_descriptions, active_version, source_sha256=source_sha256)
     published_version = publication_version(
         document_id, active_version, final_markdown, blocks, figure_descriptions,

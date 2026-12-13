@@ -138,12 +138,13 @@ def _repair_region(
             "page": region.page,
             "suspect_text": region.suspect_text,
         })
-        max_out = 2048 if region.kind == "missing_page" else min(4096, max(512, len(region.suspect_text) // 2 + 256))
+        max_out = 2048 if region.kind in {"missing_page", "ocr"} else min(4096, max(512, len(region.suspect_text) // 2 + 256))
         reply = adapter.invoke(
             model=BedrockModelName.NOVA_LITE,
             repair_kind=region.kind,
             prompt=prompt,
-            system=_FORMULA_SYSTEM if region.kind == "formula" else _REGION_SYSTEM,
+            system=(_FORMULA_SYSTEM if region.kind == "formula" else _REGION_SYSTEM +
+                    ("\nTranscribe only readable text from the image in reading order." if region.kind == "ocr" else "")),
             image=image,
             max_output_tokens=max_out,
             tool_config=_REGION_TOOL_CONFIG,

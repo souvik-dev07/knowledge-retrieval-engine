@@ -21,6 +21,7 @@ from phase1.repair.markdown_patterns import (
     _IMAGE,
     _TABLE_CAPTION,
 )
+from phase1.repair.structure.page_furniture import verified_page_disposition
 from phase1.repair.plan import RepairChanges, RepairPlan
 from phase1.repair.source import RepairSource
 from phase1.repair.structure.caption_tables import (
@@ -252,49 +253,53 @@ def detect_regions(
         ))
 
 
-def _is_verified_blank_page(source: RepairSource, page_num: int) -> bool:
-    if source.source_pdf is None:
-        return False
-    layout = source.page_layout(page_num)
-    if layout is not None and layout.rows:
-        return False
-    try:
-        from pypdf import PdfReader
-
-        reader = PdfReader(source.source_pdf)
-        if not 1 <= page_num <= len(reader.pages):
-            return False
-        pdf_page = reader.pages[page_num - 1]
-        if pdf_page.get("/Annots") or list(pdf_page.images):
-            return False
-        contents = pdf_page.get_contents()
-        if contents is not None and contents.get_data().strip():
-            return False
-    except Exception:
-        return False
-    return True
+def add_source_image_pages(source: RepairSource, plan: RepairPlan, changes: RepairChanges) -> None:
+    readable = {block["page"] for block in source.structured
+                if block["type"] not in {"image", "figure", "picture"}
+                and len(re.findall(r"[^\W\d_]+", block.get("content") or "")) >= 3
+                and not block.get("damaged")}
+    for page in sorted(source.image_pages - readable):
+        if page not in source.physical_pages:
+            continue
+        tid = f"ocr-{page}"
+        plan.damaged_regions[:] = [reg for reg in plan.damaged_regions
+                                    if reg.kind != "missing_page" or reg.page != page]
+        if tid not in plan.attestations:
+            changes.issues.append(RepairIssue("ocr", page=page, target_id=tid,
+                                              reason="independent_transcription_required"))
+            continue
+        start = next((source.page_first_line[p] for p in sorted(source.page_first_line) if p > page),
+                     len(source.lines))
+        plan.damaged_regions.append(_DamagedRegion(tid, "ocr", start, start, "", page,
+                                                   source.physical_pages[page].cropbox))
 
 
 def add_missing_pages(source: RepairSource, plan: RepairPlan) -> None:
-    if source.physical_pages:
-        for p_num in sorted(source.physical_pages):
-            if p_num not in source.pages_in_odl:
-                if _is_verified_blank_page(source, p_num):
-                    plan.verified_blank_pages.add(p_num)
-                    continue
-                insert_at = next(
-                    (source.page_first_line[p] for p in sorted(source.page_first_line) if p > p_num),
-                    len(source.lines),
-                )
-                plan.damaged_regions.append(_DamagedRegion(
-                    target_id=f"missing-page-{p_num}",
-                    kind="missing_page",
-                    start_line=insert_at,
-                    end_line=insert_at,
-                    suspect_text="",
-                    page=p_num,
-                    bbox=None,
-                ))
+    native = {}
+    for block in getattr(source, "structured", ()):
+        native.setdefault(block.get("page"), []).append(block)
+    for page in sorted(source.physical_pages):
+        missing = page not in source.pages_in_odl
+        blocks = native.get(page, ())
+        labels = [block for block in blocks if (block.get("content") or "").strip()]
+        possible_folio = (len(labels) == 1 and labels[0]["content"].strip() == str(page)
+                          and not any(block["type"] in {"image", "figure", "table"} for block in blocks))
+        if not missing and not possible_folio:
+            continue
+        if disposition := verified_page_disposition(source, page):
+            plan.verified_blank_pages.add(page)
+            plan.page_dispositions[page] = disposition
+            for block in labels:
+                block["running_header_footer"] = True
+            continue
+        if not missing:
+            continue
+        insert_at = next((source.page_first_line[p] for p in sorted(source.page_first_line) if p > page),
+                         len(source.lines))
+        plan.damaged_regions.append(_DamagedRegion(
+            target_id=f"missing-page-{page}", kind="missing_page",
+            start_line=insert_at, end_line=insert_at, suspect_text="", page=page, bbox=None,
+        ))
 
 
 def add_damaged_blocks(

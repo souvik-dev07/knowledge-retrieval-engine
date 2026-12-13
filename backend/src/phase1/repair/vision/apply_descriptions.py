@@ -2,6 +2,7 @@
 
 
 from concurrent.futures import Future
+from hashlib import sha256
 
 from phase1.repair.contracts import (
     RepairIssue,
@@ -17,7 +18,7 @@ from phase1.repair.vision.description import DESCRIPTION_LABEL, GeneratedDescrip
 def apply_descriptions(
     source: RepairSource, figures_to_repair: FigureTargets, changes: RepairChanges, resolved: ResolvedTargets,
     adapter: _LedgerAdapter, image_jobs: dict[_ImageAsset, Future[GeneratedDescription | None]],
-    source_fig_jobs: dict[str, Future[GeneratedDescription | None]], active_version: str, repair_paths: dict[str, str],
+    source_fig_jobs: dict[str, Future[GeneratedDescription | None]], active_version: str, repair_paths: dict[str, str], *, attestations=None,
 ) -> None:
     for asset, future in image_jobs.items():
         generated = future.result()
@@ -67,6 +68,19 @@ def apply_descriptions(
                 elif fig_id in figures_to_repair.source_figure_assets:
                     record.update(generation_origin="source_asset",
                                   source_asset=figures_to_repair.source_figure_assets[fig_id].uri)
+                if (attestation := (attestations or {}).get(fig_id)) is not None:
+                    if (record.get("generation_origin") == "source_crop"
+                            and attestation.pdf_sha256 == source.source_sha256
+                            and attestation.page == figure.page
+                            and list(attestation.bbox) == record.get("crop_bbox")
+                            and attestation.crop_sha256 == generated.image_sha256
+                            and attestation.transcription == generated.text):
+                        record["verification"] = {
+                            "kind": "source_transcription", "pdf_sha256": attestation.pdf_sha256,
+                            "crop_sha256": generated.image_sha256, "page": figure.page,
+                            "bbox": record["crop_bbox"], "figure_id": fig_id,
+                            "description_sha256": sha256(generated.text.encode()).hexdigest(),
+                        }
                 if issue.line is None:
                     group = resolved.geometric_figures.get(fig_id)
                     if group is None:

@@ -6,6 +6,7 @@ from typing import Any
 
 from phase1.repair.contracts import (
     FigureDescriptionRecord,
+    RegionAttestation,
     RepairIssue,
     SourceFigureTarget,
     _DamagedRegion,
@@ -30,7 +31,10 @@ class RepairPlan:
     positioned_tables: dict[str, tuple[int, list[int]]] = field(default_factory=dict)
     unresolved_table_fragments: dict[int, str] = field(default_factory=dict)
     fragment_figures: dict[str, FragmentFigure] = field(default_factory=dict)
+    attestations: dict[str, RegionAttestation] = field(default_factory=dict)
+    verified_regions: set[str] = field(default_factory=set)
     verified_blank_pages: set[int] = field(default_factory=set)
+    page_dispositions: dict[int, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

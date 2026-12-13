@@ -1,19 +1,20 @@
 """Orchestrate source-backed PDF repair without changing publication contracts."""
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from uuid import uuid4
 
 from aws.bedrock import (
     BedrockClient,
 )
-from aws.payroll import Usage, UsageLedger
+from aws.payroll import Scope, Usage, UsageLedger
 from config import settings
 from phase1.audit.telemetry import JobTelemetry, StageTimings
 from phase1.extraction.odl import ODLExtractionResult
 from phase1.repair.contracts import (
     PDFRepairResult,
+    RegionAttestation,
     RepairIssue,
     RepairPatch,
 )
@@ -22,12 +23,13 @@ from phase1.repair.line_detection import (
     detect_headings_and_figures,
     record_unaligned_figures,
 )
-from phase1.repair.pending import select_pending_targets
+from phase1.repair.pending import available_image_requests, select_pending_targets
 from phase1.repair.plan import FigureTargets, RepairChanges, RepairPlan
 from phase1.repair.reconcile import reconcile_targets
 from phase1.repair.region_detection import (
     add_damaged_blocks,
     add_missing_pages,
+    add_source_image_pages,
     detect_regions,
 )
 from phase1.repair.report import publish_repair
@@ -69,20 +71,24 @@ class PDFRepair:
         region: str = settings.AWS_REGION,
         max_workers: int = 4,
         max_pending_tasks: int = 64,
+        image_allocation: int | None = None,
         max_buffered_bytes: int = 32 * 1024 * 1024,
         max_temp_disk_bytes: int = 64 * 1024 * 1024,
         max_decoded_pixels: int = 120_000_000,
         max_job_seconds: float = 120.0,
         stubbed: bool = False,
         deterministic_only: bool = False,
+        attestations: Mapping[str, RegionAttestation] | None = None,
         upload_ms: float = 0.0,
         odl_ms: float = 0.0,
     ) -> PDFRepairResult:
+        if image_allocation is not None and (type(image_allocation) is not int or image_allocation < 0):
+            raise ValueError("Image allocation must be a nonnegative integer")
         t_start = time.perf_counter()
         active_job_id = job_id or uuid4().hex
         active_version = source_version or extraction.source_version or "unversioned"
 
-        if not extraction.markdown.strip():
+        if not extraction.markdown.strip() and source_pdf is None:
             total_ms = (time.perf_counter() - t_start) * 1000.0
             telemetry = JobTelemetry.from_calls(
                 job_id=active_job_id,
@@ -113,17 +119,29 @@ class PDFRepair:
         )
         t_detect0 = time.perf_counter()
         source = read_source(extraction, source_pdf)
-        plan = RepairPlan()
+        plan = RepairPlan(attestations=dict(attestations or {}))
         figures = FigureTargets()
         changes = RepairChanges()
         detect_regions(source, plan, changes)
         detect_headings_and_figures(source, plan, figures, changes, active_version)
         add_missing_pages(source, plan)
-        record_unaligned_figures(source, figures, changes)
+        add_source_image_pages(source, plan, changes)
+        if source.lines:
+            record_unaligned_figures(source, figures, changes)
         add_damaged_blocks(source, plan, changes)
         resolved = reconcile_targets(source, plan, figures, changes)
         detection_ms = (time.perf_counter() - t_detect0) * 1000.0
-        pending = select_pending_targets(source, plan, figures, changes, max_pending_tasks, deterministic_only)
+        scope = Scope(workspace_id, active_job_id)
+        if budget is not None and not deterministic_only:
+            ledger = ledger if ledger is not None else UsageLedger()
+            ledger.configure(scope, budget)
+        available = available_image_requests(ledger, scope)
+        if image_allocation is not None:
+            available = image_allocation if available is None else min(available, image_allocation)
+        pending = select_pending_targets(
+            source, plan, figures, changes, max_pending_tasks, deterministic_only,
+            image_capacity=available,
+        )
         crops = render_repair_crops(
             source_pdf, source.physical_pages, pending.pending_regions, pending.pending_source_figures,
             figures.source_figures, changes.local_tables.keys() | resolved.deterministic_formulas.keys(),

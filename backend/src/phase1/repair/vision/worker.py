@@ -68,6 +68,18 @@ def run_model_repairs(
     verify_ms = 0.0
     queued: set[str] = set()
 
+    for reg in pending.pending_regions:
+        if (attestation := plan.attestations.get(reg.target_id)) is None or reg.target_id not in rendered_crops:
+            continue
+        if (attestation.pdf_sha256 == source.source_sha256 and attestation.page == reg.page
+                and tuple(attestation.bbox) == tuple(reg.bbox or ())
+                and attestation.crop_sha256 == sha256(rendered_crops[reg.target_id]).hexdigest()
+                and attestation.transcription.strip()):
+            plan.verified_regions.add(reg.target_id)
+        else:
+            rendered_crops.pop(reg.target_id)
+            render_failures[reg.target_id] = "source_attestation_mismatch"
+
     renderable_regions = [reg for reg in pending.pending_regions
                           if run.deterministic_only or reg.target_id in rendered_crops]
     if not run.deterministic_only:
@@ -192,7 +204,7 @@ def run_model_repairs(
             verify_ms = (time.perf_counter() - t_ver0) * 1000.0
             apply_descriptions(
                 source, figures_to_repair, changes, resolved, adapter, image_jobs, source_fig_jobs, run.active_version,
-                crop_batch.paths,
+                crop_batch.paths, attestations=plan.attestations,
             )
 
     # Release rendered crops immediately

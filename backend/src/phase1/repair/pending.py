@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from aws.payroll import Scope, UsageLedger
 from phase1.repair.contracts import (
     RepairIssue,
     _DamagedRegion,
@@ -21,9 +22,89 @@ class PendingTargets:
     dispatch_limit: int
 
 
+def available_image_requests(ledger: UsageLedger | None, scope: Scope) -> int | None:
+    if ledger is None:
+        return None
+    try:
+        local = ledger.snapshot(scope)
+    except KeyError:
+        local = None
+    bounds = []
+    for snapshot in (local, ledger.global_snapshot()):
+        if snapshot is None:
+            continue
+        spent = snapshot.confirmed + snapshot.uncertain + snapshot.reserved
+        bounds.append(0 if snapshot.blocked else max(0, snapshot.limit.calls - spent.calls))
+        if snapshot.limit.image_requests:
+            bounds.append(max(0, snapshot.limit.image_requests - spent.image_requests))
+    return min(bounds) if bounds else None
+
+
+def _select_images(source, figures, changes, regions, figure_ids, assets, capacity):
+    """Rank source regions before rendering and account for page-batched repairs."""
+    used = set()
+    kept_regions, kept_figures, kept_assets = [], [], []
+
+    def defer(key):
+        if key in used:
+            return "duplicate_repair_region"
+        if capacity is not None and len(used) >= capacity:
+            return "image_budget_deferred"
+        used.add(key)
+        return None
+
+    def add_region(reg):
+        batch = reg.target_id.startswith("fragment-")
+        key = ("page_batch", reg.page) if batch else (
+            reg.kind, reg.page, tuple(reg.bbox or ()), reg.start_line, reg.end_line
+        )
+        if batch and key in used:
+            kept_regions.append(reg)
+        elif reason := defer(key):
+            changes.issues.append(RepairIssue(reg.kind, reg.start_line + 1 if reg.start_line < len(source.lines) else None,
+                                              reg.page, reg.target_id, reason))
+        else:
+            kept_regions.append(reg)
+
+    def add_figure(ident):
+        figure = figures.source_figures[ident]
+        key = ("figure", figure.page, tuple(figure.bbox or ())) if figure.bbox else ("figure", ident)
+        if reason := defer(key):
+            changes.issues.extend(replace(issue, reason=reason) for issue in figure.issues)
+        else:
+            kept_figures.append(ident)
+
+    if capacity is None:
+        for reg in regions:
+            add_region(reg)
+        for ident in figure_ids:
+            add_figure(ident)
+    else:
+        structural = {"ocr", "formula", "table"}
+        for reg in regions:
+            if reg.kind in structural:
+                add_region(reg)
+        for ident in figure_ids:
+            if ident.startswith("figure-"):
+                add_figure(ident)
+        for reg in regions:
+            if reg.kind not in structural:
+                add_region(reg)
+        for ident in figure_ids:
+            if not ident.startswith("figure-"):
+                add_figure(ident)
+    for asset in assets:
+        if capacity is not None and len(used) >= capacity:
+            changes.issues.extend(replace(issue, reason="image_budget_deferred") for issue in figures.images[asset])
+        else:
+            used.add(("asset", asset))
+            kept_assets.append(asset)
+    return kept_regions, kept_figures, kept_assets
+
+
 def select_pending_targets(
     source: RepairSource, plan: RepairPlan, figures_to_repair: FigureTargets, changes: RepairChanges,
-    max_pending_tasks: int, deterministic_only: bool,
+    max_pending_tasks: int, deterministic_only: bool, *, image_capacity: int | None = None,
 ) -> PendingTargets:
     pending_headings = plan.headings
     pending_regions = plan.damaged_regions
@@ -68,6 +149,9 @@ def select_pending_targets(
         changes.issues.extend(replace(issue, reason="pending_limit_exceeded")
                       for asset in deferred_assets for issue in figures_to_repair.images[asset])
 
+        pending_regions, pending_source_figures, pending_assets = _select_images(
+            source, figures_to_repair, changes, pending_regions, pending_source_figures, pending_assets, image_capacity,
+        )
     return PendingTargets(
         pending_headings=pending_headings,
         pending_regions=pending_regions,

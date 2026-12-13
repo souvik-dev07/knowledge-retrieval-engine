@@ -4,6 +4,7 @@ or falls back immediately to pypdf in dev/local environments.
 
 import logging
 import uuid
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -39,10 +40,12 @@ def _invoke_lambda(
     try:
         aws = infra.AWSClient()
         s3 = aws.s3()
-        s3.put_object(Bucket=bucket, Key=key, Body=path.read_bytes(), ContentType="application/pdf")
+        data = path.read_bytes()
+        s3.put_object(Bucket=bucket, Key=key, Body=data, ContentType="application/pdf")
         try:
             return PDFExtractor(aws).extract_pdf(
                 bucket, key, document_id, hybrid=hybrid, save_images=save_images, confidential=confidential,
+                source_version=sha256(data).hexdigest(),
             )
         finally:
             try:

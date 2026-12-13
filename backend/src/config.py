@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     ODL_LAMBDA_TIMEOUT_S: int = 120
     ODL_HYBRID_ENABLED: bool = True
     ODL_SAVE_IMAGES: bool = False
+    ODL_ATTEMPT_JOURNAL: Path | None = None
+    ODL_MAX_ATTEMPTS: int | None = None
     
     PDF_MAX_SIZE_BYTES: int = 50 * 1024 * 1024
 

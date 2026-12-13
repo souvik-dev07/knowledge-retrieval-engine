@@ -62,16 +62,27 @@ def review_structure(
                 reason=adapter.target_reasons.get(reg.target_id, "repair_unavailable"),
             ))
             continue
-        ok, reject_reason = verify_source_patch(
-            patch,
-            reg.suspect_text,
-            expected_target_id=reg.target_id,
-            expected_workspace_id=workspace_id,
-            expected_source_version=active_version,
-            independent_source_text=source.independent_page_texts.get(reg.page or 0, ""),
-            source_table_markdown=grid.markdown() if (grid := plan.local_table_candidates.get(reg.target_id)) else None,
-            custom_verifier=verify_patch,
-        )
+        if reg.target_id in plan.verified_regions:
+            reference = plan.attestations[reg.target_id].transcription
+            ok = (patch.target_id == reg.target_id and patch.workspace_id == workspace_id
+                  and patch.source_version == active_version
+                  and " ".join(patch.replacement.split()) == " ".join(reference.split())
+                  and (verify_patch is None or verify_patch(patch, reg.suspect_text)))
+            if reg.kind == "formula":
+                text = patch.replacement.strip()
+                ok = ok and text.startswith("$$") and text.endswith("$$") and text.count("$$") == 2
+            reject_reason = None if ok else "independent_transcription_mismatch"
+        else:
+            ok, reject_reason = verify_source_patch(
+                patch,
+                reg.suspect_text,
+                expected_target_id=reg.target_id,
+                expected_workspace_id=workspace_id,
+                expected_source_version=active_version,
+                independent_source_text=source.independent_page_texts.get(reg.page or 0, ""),
+                source_table_markdown=grid.markdown() if (grid := plan.local_table_candidates.get(reg.target_id)) else None,
+                custom_verifier=verify_patch,
+            )
         if patch.kind != reg.kind:
             ok, reject_reason = False, "patch_kind_mismatch"
         if ok and reg.target_id in plan.formula_source and (
@@ -142,7 +153,11 @@ def review_structure(
                 replacement = grid.markdown() + "\n"
             if reg.target_id in plan.formula_source:
                 replacement = display_equations(plan.formula_source[reg.target_id])
-            if is_fragment or reg.kind == "formula":
+            if reg.kind == "ocr":
+                replacement = _escape_description(" ".join(replacement.split()))
+                if replacement.startswith(("#", "!", ">", "-", "+")):
+                    replacement = "\\" + replacement
+            if is_fragment or reg.kind == "formula" and reg.start_line < reg.end_line:
                 original = source.lines[reg.end_line - 1]
                 ending = original[len(original.rstrip("\r\n")):]
                 replacement = (ending or "\n").join(replacement.strip().splitlines()) + ending

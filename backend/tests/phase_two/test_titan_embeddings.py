@@ -207,3 +207,14 @@ def test_repeatability_drift_and_cli_nonzero_exit_on_failed_checks(monkeypatch):
         lambda *a, **kw: r_drift,
     )
     assert cli_main(["--manifest", str(MANIFEST), "--output-dir", str(OUTPUT_DIR), "--execute"]) == 1
+
+
+def test_numeric_forecast_accounts_for_digit_density_without_changing_reservation():
+    from phase2.embedding.batch import estimate_titan_tokens
+
+    prose = "A sentence with ordinary words and 123."
+    numeric = ("36,450 36,500 4,145 3,917 4,145 4,060\n" * 24).strip()
+    for text, lower_ratio, upper_ratio in [(prose, .24, .28), (numeric, .53, .68)]:
+        estimate, reservation = estimate_titan_tokens(text)
+        assert lower_ratio <= estimate / reservation <= upper_ratio
+        assert reservation == len(text.encode())

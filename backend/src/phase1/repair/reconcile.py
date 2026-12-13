@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
+from collections import Counter
 
 from phase1.publication import (
     align_lines,
@@ -30,6 +31,7 @@ from phase1.repair.structure.formulas import (
     display_equations,
     extracted_equations,
 )
+from phase1.repair.structure.chart_extents import chart_regions
 from phase1.repair.structure.geometric_figures import geometric_figure_proposals
 
 
@@ -125,6 +127,21 @@ def reconcile_targets(
         proposal.target_id: proposal.block_updates[proposal.target_id]
         for proposal in accepted_figures if proposal.reason == "source_geometric_figure_components_attached"
     }
+    if source.source_pdf:
+        charts = list(chart_regions(source.structured, source.page_layout))
+        claims = Counter(ident for chart in charts for ident in chart["source_block_ids"])
+        for chart in charts:
+            if any(claims[ident] != 1 or str(ident) in handled_figures for ident in chart["source_block_ids"]):
+                continue
+            tid = chart["id"]
+            title_id, *parts = chart["source_block_ids"]
+            title_line = next((i for i, b in source_anchors.items() if b["id"] == title_id), -1)
+            chart["_repair_origin"] = title_line
+            geometric_figures[tid] = chart
+            handled_figures.update(map(str, parts))
+            for block in source.structured:
+                if block["id"] in parts:
+                    block.update(figure_id=tid, exclusion_reason="source_figure_component")
     all_regions = plan.damaged_regions
     if source.source_pdf:
         displays = recover_numbered_displays([dict(block) for block in source.structured], source.page_layout)
@@ -164,9 +181,16 @@ def reconcile_targets(
               and issue.target_id not in det_report.resolved_target_ids]
     for tid, display in plan.source_displays.items():
         if reason := source_text_issue(display):
-            changes.issues.append(RepairIssue(
-                "formula", page=display["page"], target_id=tid, reason=reason,
-            ))
+            if tid in plan.attestations:
+                anchor = next((line for line, block in sorted(source_anchors.items())
+                               if block.get("page") == display["page"] and block.get("bbox")
+                               and block["bbox"][3] < display["bbox"][1]), len(source.lines))
+                reg = _DamagedRegion(tid, "formula", anchor, anchor, display["content"],
+                                     display["page"], display["bbox"])
+                plan.damaged_regions.append(reg)
+                all_regions.append(reg)
+            else:
+                changes.issues.append(RepairIssue("formula", page=display["page"], target_id=tid, reason=reason))
     for proposal in accepted_figures:
         figure = proposal.block_updates[proposal.target_id]
         if figure.get("unverified_tick_glyphs"):

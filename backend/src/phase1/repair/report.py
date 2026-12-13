@@ -48,6 +48,7 @@ def publish_repair(
         figure_blocks=source.figure_blocks, page_layout=source.page_layout if source.source_pdf else None,
         figure_descriptions=changes.figure_descriptions, document_id=extraction.document_id,
         active_version=run.active_version, issues=changes.issues, source_sha256=source.source_sha256,
+        verified_regions={tid: plan.attestations[tid] for tid in plan.verified_regions}, source_pdf=source.source_pdf,
     )
     final_markdown = projection.markdown
     blocks = projection.blocks
@@ -90,8 +91,15 @@ def publish_repair(
         defect_pages = {r.page for r in plan.damaged_regions if r.page is not None}
         missing_pages_set = {r.page for r in plan.damaged_regions if r.kind == "missing_page" and r.page is not None}
         unclear_pages = {r.page for r in plan.damaged_regions if r.bbox is None and r.page is not None}
+        ocr_pages = {issue.page for issue in changes.issues if issue.kind == "ocr"} | {
+            r.page for r in plan.damaged_regions if r.kind == "ocr"
+        }
         page_report = tuple(
-            select_page_scope(
+            PageAuditRecord(p_num, odl_counts_by_page.get(p_num, 0), 0, "healthy", (plan.page_dispositions[p_num],))
+            if p_num in plan.page_dispositions else
+            PageAuditRecord(p_num, odl_counts_by_page.get(p_num, 0), 0, "full_page",
+                            ("source_image_ocr",), "repaired" if f"ocr-{p_num}" in model.published_regions else "unresolved")
+            if p_num in ocr_pages else select_page_scope(
                 page=p_num,
                 odl_block_count=odl_counts_by_page.get(p_num, 0),
                 source_text_chars=len(source.independent_page_texts.get(p_num, "")),
@@ -108,14 +116,18 @@ def publish_repair(
             changes.issues.append(RepairIssue("image", page=figure.get("page"), target_id=fig_id,
                                       reason="deterministic_only_unresolved" if run.deterministic_only else "source_render_unavailable"))
     for reason in extraction.incomplete_reasons:
+        if reason in {"empty_markdown", "missing_markdown"} and final_markdown.strip():
+            continue
         if reason == "incomplete_page_coverage" and (reported := extraction.page_metadata.get("reported_page_count")):
-            published_pages = {block.get("page") for block in versioned_blocks}
+            published_pages = {block.get("page") for block in versioned_blocks} | plan.page_dispositions.keys()
             if type(reported) is int and sum(
                 type(page) is int and 1 <= page <= reported for page in published_pages
             ) == reported:
                 continue
         changes.issues.append(RepairIssue("extraction", reason=reason))
     document_status = "PARTIAL" if changes.issues or any(block["status"] == "unresolved" for block in blocks) else "COMPLETE"
+    if not final_markdown.strip() and not plan.page_dispositions:
+        document_status = "FAILED"
     targets: dict[str, RepairTarget] = {
         heading.target_id: {"kind": "heading", "page": heading.page, "line": heading.line,
                             "bbox": heading.bbox, "path": "heading_batch"}

@@ -4,6 +4,8 @@ import argparse
 import time
 from collections.abc import Callable
 from decimal import Decimal
+from hashlib import sha256
+import json
 from pathlib import Path
 
 from aws.bedrock import (
@@ -13,6 +15,7 @@ from aws.infra import AWSClient
 from aws.payroll import Usage, UsageLedger
 from config import settings
 from phase1.extraction.odl import PDFExtractor
+from phase1.repair.contracts import RegionAttestation
 from phase1.repair.service import PDFRepair
 
 
@@ -21,6 +24,8 @@ def main(argv: list[str] | None = None, *, bedrock_factory: Callable[[], Bedrock
     parser.add_argument("--s3-key", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--source-pdf", type=Path, default=None)
+    parser.add_argument("--source-version", default=None)
+    parser.add_argument("--attestations", type=Path, help="Trusted source crop transcriptions keyed by repair target")
     parser.add_argument("--hybrid", action=argparse.BooleanOptionalAction)
     parser.add_argument("--save-images", action=argparse.BooleanOptionalAction)
     parser.add_argument("--confidential", action="store_true")
@@ -34,6 +39,7 @@ def main(argv: list[str] | None = None, *, bedrock_factory: Callable[[], Bedrock
     parser.add_argument("--max-output-tokens", type=int, default=None)
     parser.add_argument("--max-cost-usd", default=None)
     parser.add_argument("--max-image-requests", type=int, default=None)
+    parser.add_argument("--image-allocation", type=int, default=None)
     args = parser.parse_args(argv)
     filename = Path(args.s3_key).name
     blocks_path = args.output.with_name(
@@ -50,11 +56,18 @@ def main(argv: list[str] | None = None, *, bedrock_factory: Callable[[], Bedrock
             cost_usd=Decimal(args.max_cost_usd) if args.max_cost_usd is not None else Decimal("10.00"),
             image_requests=args.max_image_requests if args.max_image_requests is not None else 1000,
         )
+    source_version = args.source_version
+    if source_version is None and args.source_pdf is not None:
+        source_version = sha256(args.source_pdf.read_bytes()).hexdigest()
+    attestations = {
+        key: RegionAttestation(**value)
+        for key, value in json.loads(args.attestations.read_bytes()).items()
+    } if args.attestations is not None else None
     aws = AWSClient()
     t0 = time.perf_counter()
     extraction = PDFExtractor(aws).extract_pdf(
         settings.S3_BUCKET_NAME, args.s3_key, Path(args.s3_key).stem,
-        hybrid=args.hybrid, save_images=args.save_images, confidential=args.confidential,
+        hybrid=args.hybrid, save_images=args.save_images, confidential=args.confidential, source_version=source_version,
     )
     odl_ms = (time.perf_counter() - t0) * 1000.0
     factory = bedrock_factory or (lambda: BedrockClient(aws.bedrock()))
@@ -66,6 +79,7 @@ def main(argv: list[str] | None = None, *, bedrock_factory: Callable[[], Bedrock
         ledger=UsageLedger() if budget is not None else None,
         odl_ms=odl_ms,
         deterministic_only=args.deterministic_only,
+        attestations=attestations, image_allocation=args.image_allocation,
     )
     reported_pages = extraction.page_metadata.get("reported_page_count")
     result.write_markdown(args.output)

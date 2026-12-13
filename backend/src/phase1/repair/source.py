@@ -5,7 +5,7 @@ import re
 from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +60,7 @@ class RepairSource:
     matched_blocks: dict[int, int]
     line_pages: dict[int, int | None]
     figure_captions: dict[int, list[tuple[int, str]]]
+    image_pages: set[int] = field(default_factory=set)
 
 
 def read_source(extraction: ODLExtractionResult, source_pdf: Path | None) -> RepairSource:
@@ -88,11 +89,16 @@ def read_source(extraction: ODLExtractionResult, source_pdf: Path | None) -> Rep
         if btype in ("table", "formula", "equation", "key_value", "form") and block.get("damaged"):
             damaged_odl_blocks.append((block, page))
 
+    native_image_boxes: dict[int, list[BoundingBox]] = defaultdict(list)
+    for figure in figure_blocks.values():
+        if figure.get("page") and figure.get("bbox") and not figure.get("source"):
+            native_image_boxes[figure["page"]].append(figure["bbox"])
     physical_pages: dict[int, PdfPageInfo] = {}
     independent_page_texts: dict[int, str] = {}
     page_rules: dict[int, tuple[tuple[float, float, float], ...]] = {}
     page_strokes: dict[int, tuple[tuple[float, float, float, float], ...]] = {}
     source_sha256: str | None = None
+    image_pages: set[int] = set()
     if source_pdf is not None:
         source_sha256 = hashlib.sha256(source_pdf.read_bytes()).hexdigest()
         physical_pages = inspect_pdf_pages(source_pdf)
@@ -104,6 +110,13 @@ def read_source(extraction: ODLExtractionResult, source_pdf: Path | None) -> Rep
                 strokes, proof_visitor = proof_stroke_collector(proof_boxes[p_idx]) if p_idx in proof_boxes else ((), None)
                 rules, visit = rule_collector(float(p_obj.mediabox.top), min_width=3, extra_visitor=proof_visitor)
                 independent_page_texts[p_idx] = p_obj.extract_text(visitor_operand_before=visit) or ""
+                boxes = native_image_boxes.get(p_idx, ())
+                crop = physical_pages[p_idx].cropbox
+                image_area = sum(max(0, min(crop[2], b[2])-max(crop[0], b[0]))
+                                 * max(0, min(crop[3], b[3])-max(crop[1], b[1])) for b in boxes)
+                if (not lines or p_idx not in pages_in_odl
+                        or image_area >= .55 * (crop[2]-crop[0]) * (crop[3]-crop[1])) and len(p_obj.images):
+                    image_pages.add(p_idx)
                 page_rules[p_idx] = tuple(rules)
                 page_strokes[p_idx] = tuple(strokes)
         except Exception:
@@ -194,4 +207,5 @@ def read_source(extraction: ODLExtractionResult, source_pdf: Path | None) -> Rep
         matched_blocks=matched_blocks,
         line_pages=line_pages,
         figure_captions=figure_captions,
+        image_pages=image_pages,
     )

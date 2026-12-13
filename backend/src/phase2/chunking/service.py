@@ -157,6 +157,10 @@ class ContextAwareChunker:
             chunk["previous_chunk_id"] = chunks[index - 1]["id"] if index else None
             chunk["next_chunk_id"] = chunks[index + 1]["id"] if index + 1 < len(chunks) else None
 
+        dispositions = data.get("page_dispositions") or {}
+        for page in data.get("source_pages") or ():
+            if dispositions.get(str(page)) in {"verified_blank", "verified_page_furniture"}:
+                pages.setdefault(page, [])
         missing_pages = sorted(
             set(data.get("source_pages") or ()) - pages.keys()
             | {page for issue in issues if issue.get("kind") == "missing_page" and (page := issue.get("page"))}
@@ -191,6 +195,7 @@ class ContextAwareChunker:
             "schema_version": "2.0", "document_id": identity[0],
             "filename": data.get("filename"), "source_version": identity[1], "published_version": identity[2],
             "document_status": status, "status": final_status, "total_pages": len(pages),
+            **({"page_dispositions": dispositions} if dispositions else {}),
             "missing_pages": missing_pages, "total_blocks": len(blocks), "coverage": dict(coverage),
             "unresolved": issues, "blocks": blocks, "sections": sections, "root_block_ids": root_ids,
             "pages": [{"page": page, "block_ids": ids} for page, ids in sorted(pages.items())],

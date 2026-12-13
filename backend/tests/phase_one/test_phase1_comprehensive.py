@@ -1,13 +1,14 @@
 """Comprehensive offline tests for Phase One extraction, repair, AWS wrappers, and telemetry."""
 
 from decimal import Decimal
+from hashlib import sha256
 import io
 import json
 from pathlib import Path
 from threading import Barrier
 from unittest.mock import MagicMock
 
-from PIL import Image
+from PIL import Image, ImageDraw
 from botocore.exceptions import ClientError
 from pypdf import PdfReader, PdfWriter
 import pytest
@@ -18,13 +19,14 @@ from aws.payroll import Scope, Usage, UsageLedger
 from aws.s3 import S3Client, S3ObjectTooLargeError
 from phase1.extraction.service import DocumentExtractor
 from phase1.extraction.odl import ODLExtractionResult, PDFExtractor
+from phase1.repair.contracts import RegionAttestation
 from phase1.repair.service import PDFRepair
 from phase1.repair.vision.rendering import CropRequest, inspect_pdf_pages, normalize_odl_bbox, render_page_crops
 from phase1.audit.pricing import RATE_CARD_DATE, calculate_token_cost_usd, lookup_rate
 from phase1.ingestion.upload import DocumentUploadService
 
 
-def _make_pdf_from_quadrant_image(path: Path, *, rotation: int = 0, pages: int = 1) -> Path:
+def _make_pdf_from_quadrant_image(path: Path, *, rotation: int = 0, pages: int = 1, ocr_texts=None) -> Path:
     """Create a 100x100pt PDF with 4 distinct color quadrants:
     Top-left (x<50, y>50): RED
     Top-right (x>50, y>50): GREEN
@@ -32,7 +34,7 @@ def _make_pdf_from_quadrant_image(path: Path, *, rotation: int = 0, pages: int =
     Bottom-right (x>50, y<50): YELLOW
      """
     writer = PdfWriter()
-    for _ in range(pages):
+    for page_number in range(1, pages + 1):
         img = Image.new("RGB", (200, 200))
         for x in range(200):
             for y in range(200):
@@ -44,6 +46,8 @@ def _make_pdf_from_quadrant_image(path: Path, *, rotation: int = 0, pages: int =
                     img.putpixel((x, y), (0, 0, 255))      # Bottom-left: BLUE
                 else:
                     img.putpixel((x, y), (255, 255, 0))    # Bottom-right: YELLOW
+        if ocr_texts and page_number in ocr_texts:
+            ImageDraw.Draw(img).text((18, 24), ocr_texts[page_number], fill="white")
         pdf_buf = io.BytesIO()
         img.save(pdf_buf, format="PDF", resolution=144.0)  # 200px @ 144dpi = 100pt x 100pt
         pdf_buf.seek(0)
@@ -141,8 +145,16 @@ def test_duplicate_headings_with_ambiguous_odl_match_leave_target_page_unresolve
     assert len(result.unresolved) == 2
 
 
+def _attest_page(pdf_path, page_number, text):
+    page = inspect_pdf_pages(pdf_path)[page_number]
+    target = f"ocr-{page_number}"
+    crop = render_page_crops(pdf_path, page_number, page, [CropRequest(target, page.cropbox)])[0][target]
+    return RegionAttestation(sha256(pdf_path.read_bytes()).hexdigest(), page_number, page.cropbox,
+                             sha256(crop.image_bytes).hexdigest(), text)
+
+
 def test_missing_page_from_odl_is_rendered_and_sent_to_adapter(tmp_path):
-    pdf_path = _make_pdf_from_quadrant_image(tmp_path / "two_pages.pdf", pages=2)
+    pdf_path = _make_pdf_from_quadrant_image(tmp_path / "two_pages.pdf", pages=2, ocr_texts={2: "Recovered text."})
     extraction = ODLExtractionResult(
         document_id="doc-miss",
         markdown="# Page 1\n\nOnly page 1 extracted.\n",
@@ -159,11 +171,11 @@ def test_missing_page_from_odl_is_rendered_and_sent_to_adapter(tmp_path):
             content = kwargs["messages"][0]["content"]
             sent_prompts.append((json.loads(content[0]["text"]), content[1]["image"]["source"]["bytes"]))
             return _bedrock_ok(json.dumps({
-                "target_id": "missing-page-2",
+                "target_id": "ocr-2",
                 "workspace_id": "ws1",
                 "source_version": "v1",
-                "kind": "missing_page",
-                "replacement": "## Page 2\n\nRecovered text.",
+                "kind": "ocr",
+                "replacement": "Recovered text.",
                 "evidence_text": "Recovered text",
             }))
 
@@ -173,10 +185,11 @@ def test_missing_page_from_odl_is_rendered_and_sent_to_adapter(tmp_path):
         workspace_id="ws1",
         source_version="v1",
         stubbed=True,
+        attestations={"ocr-2": _attest_page(pdf_path, 2, "Recovered text.")},
     )
     assert len(sent_prompts) == 1
     meta, img_bytes = sent_prompts[0]
-    assert meta["target_id"] == "missing-page-2"
+    assert meta["target_id"] == "ocr-2"
     assert meta["page"] == 2
     assert img_bytes.startswith(b"\x89PNG\r\n\x1a\n")
     assert result.telemetry is not None
@@ -436,7 +449,7 @@ def test_s3_bounded_streaming_rejects_oversized_and_closes_stream():
 
 
 def test_concurrent_budget_exhaustion_preserves_unresolved_work(tmp_path):
-    pdf_path = _make_pdf_from_quadrant_image(tmp_path / "budget.pdf", pages=3)
+    pdf_path = _make_pdf_from_quadrant_image(tmp_path / "budget.pdf", pages=3, ocr_texts={2: "Recovered", 3: "Recovered"})
     extraction = ODLExtractionResult(
         document_id="doc-budget",
         markdown="# Title\n\nOnly page 1.\n",
@@ -454,8 +467,8 @@ def test_concurrent_budget_exhaustion_preserves_unresolved_work(tmp_path):
                 "target_id": meta["target_id"],
                 "workspace_id": "ws-b",
                 "source_version": "v1",
-                "kind": "missing_page",
-                "replacement": "## Recovered",
+                "kind": "ocr",
+                "replacement": "Recovered",
                 "evidence_text": "Recovered",
             }), in_tok=100, out_tok=10)
 
@@ -472,8 +485,10 @@ def test_concurrent_budget_exhaustion_preserves_unresolved_work(tmp_path):
         ledger=ledger,
         max_workers=2,
         stubbed=True,
+        attestations={f"ocr-{p}": _attest_page(pdf_path, p, "Recovered") for p in (2, 3)},
     )
-    assert len(result.unresolved) >= 1
+    assert any(issue.reason == "image_budget_deferred" for issue in result.unresolved)
+    assert result.telemetry.pages_rendered == 1
     assert result.telemetry is not None
     assert result.telemetry.calls_attempted == 1
 

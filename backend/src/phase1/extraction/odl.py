@@ -1,6 +1,7 @@
 """Extract ordered Markdown, structured blocks and assets from the ODL Lambda."""
 
 import json
+from pathlib import Path
 import logging
 from collections.abc import Iterator
 from contextlib import closing
@@ -9,6 +10,7 @@ from dataclasses import dataclass
 from aws.infra import AWSClient
 from botocore.exceptions import BotoCoreError, ClientError
 from config import settings
+from phase1.extraction.attempts import ODLAttemptJournal
 
 logger = logging.getLogger(__name__)
 
@@ -89,9 +91,17 @@ def _collect_unresolved_images(
 
 
 class PDFExtractor:
-    def __init__(self, aws_client: AWSClient, function_name: str | None = None) -> None:
+    def __init__(
+        self, aws_client: AWSClient, function_name: str | None = None, *,
+        attempt_path: Path | None = None, max_attempts: int | None = None,
+    ) -> None:
         self.aws_client = aws_client
         self.function_name = function_name or settings.ODL_PARSER_LAMBDA_NAME
+        path = attempt_path if attempt_path is not None else settings.ODL_ATTEMPT_JOURNAL
+        limit = max_attempts if max_attempts is not None else settings.ODL_MAX_ATTEMPTS
+        if (path is None) != (limit is None):
+            raise ValueError("Configure both the ODL attempt journal and its invocation limit")
+        self.attempts = ODLAttemptJournal(path, limit) if path is not None and limit is not None else None
 
     def extract_pdf(
         self,
@@ -125,19 +135,31 @@ class PDFExtractor:
             "save_images": effective_save_images,
             "hybrid": effective_hybrid,
         }
-        try:
-            response = self.aws_client.lambda_client().invoke(
-                FunctionName=self.function_name,
-                InvocationType="RequestResponse",
-                Payload=json.dumps(payload).encode("utf-8"),
-            )
-            with closing(response["Payload"]) as stream:
-                result = json.load(stream)
-        except (BotoCoreError, ClientError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
-            raise RuntimeError("ODL Lambda invocation or response decoding failed") from exc
+        def invoke():
+            try:
+                response = self.aws_client.lambda_client().invoke(
+                    FunctionName=self.function_name,
+                    InvocationType="RequestResponse",
+                    Payload=json.dumps(payload).encode("utf-8"),
+                )
+                with closing(response["Payload"]) as stream:
+                    result = json.load(stream)
+            except (BotoCoreError, ClientError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+                raise RuntimeError("ODL Lambda invocation or response decoding failed") from exc
+            if response.get("FunctionError") or not isinstance(result, dict):
+                raise RuntimeError("ODL Lambda returned an invalid response")
+            return result
 
-        if response.get("FunctionError") or not isinstance(result, dict):
-            raise RuntimeError("ODL Lambda returned an invalid response")
+        if self.attempts is not None:
+            if not source_version:
+                raise ValueError("Journaled ODL extraction requires an immutable source version")
+            identity = json.dumps([
+                self.function_name, bucket, document_id, source_version,
+                effective_hybrid, effective_save_images, confidential,
+            ])
+            result = self.attempts.invoke(identity, invoke)
+        else:
+            result = invoke()
         results = result.get("results")
         if result.get("error") or result.get("failed") or not isinstance(results, list) or len(results) != 1:
             raise RuntimeError("ODL Lambda did not return a successful single-document extraction")

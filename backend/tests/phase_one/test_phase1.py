@@ -16,7 +16,9 @@ from tests.phase_one.test_phase1_repair_output_and_tables import *  # noqa: F401
 
 
 def test_missing_first_page_and_damaged_middle_page_produce_page_report(tmp_path):
-    pdf_path = _make_pdf_from_quadrant_image(tmp_path / "three_pages.pdf", pages=3)
+    from tests.phase_one.test_phase1_comprehensive import _attest_page
+
+    pdf_path = _make_pdf_from_quadrant_image(tmp_path / "three_pages.pdf", pages=3, ocr_texts={1: "Recovered first page."})
     extraction = ODLExtractionResult(
         document_id="doc-3p",
         markdown="# Page 2\n\n###### PE(pos,2i) = sin(pos/100002i/d)\n\n# Page 3\n\nClean.\n",
@@ -34,14 +36,14 @@ def test_missing_first_page_and_damaged_middle_page_produce_page_report(tmp_path
     class Runtime:
         def converse(self, **kwargs):
             meta = json.loads(kwargs["messages"][0]["content"][0]["text"])
-            if meta["kind"] == "missing_page":
+            if meta["kind"] == "ocr":
                 return _bedrock_ok(json.dumps({
                     "status": "repaired",
                     "target_id": meta["target_id"],
                     "workspace_id": "ws1",
                     "source_version": "v1",
-                    "kind": "missing_page",
-                    "replacement": "# Page 1\n\nRecovered first page.",
+                    "kind": "ocr",
+                    "replacement": "Recovered first page.",
                 }))
             return _bedrock_ok(json.dumps({
                 "status": "repaired",
@@ -58,6 +60,7 @@ def test_missing_first_page_and_damaged_middle_page_produce_page_report(tmp_path
         workspace_id="ws1",
         source_version="v1",
         stubbed=True,
+        attestations={"ocr-1": _attest_page(pdf_path, 1, "Recovered first page.")},
     )
     assert res.source_sha256 is not None
     assert len(res.page_report) == 3
@@ -65,7 +68,8 @@ def test_missing_first_page_and_damaged_middle_page_produce_page_report(tmp_path
     assert res.page_report[1].scope == "localized_crop"  # Page 2 formula
     assert res.page_report[2].scope == "healthy"  # Page 3 clean
     assert res.document_status == "COMPLETE"
-    assert "# Page 1\n\nRecovered first page." in res.markdown
+    assert "Recovered first page." in res.markdown
+    assert any(b.get("evidence_origin") == "independent_source_crop" for b in res.blocks)
     assert "$$PE_{(pos,2i)}" in res.markdown
 
 

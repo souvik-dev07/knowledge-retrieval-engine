@@ -13,32 +13,55 @@ def _box(spans, height):
             max(span.right for span in spans), height - min(span.y for span in spans)]
 
 
+_DISPLAY_OPERATOR = re.compile(r"[=+−×÷∑∏∫√≤≥≈∝]|[<>](?=\s*\d)")
+
+
+def _math_core(spans):
+    text = " ".join(span.text for span in spans)
+    return (_DISPLAY_OPERATOR.search(text) and all(len(span.text.split()) <= 7 for span in spans)
+            and ("=" in text or sum(c in text for c in "()[]{}|") >= 2
+                 or any(c in text for c in "∑∏∫√≤≥")))
+
+
 def _display_rows(layout):
-    for row in layout.rows:
+    for row_index, row in enumerate(layout.rows):
         for index, label in enumerate(row):
             number = _NUMBER.fullmatch(label.text)
-            if not number or not index:
+            if not number:
                 continue
-            last = row[index - 1]
-            if label.x - last.right < 1.0 * label.height:
+            if index:
+                preceding = row[:index]
+            elif row_index and len(row) == 1:
+                preceding = layout.rows[row_index - 1]
+                if _NUMBER.fullmatch(preceding[-1].text) or label.y - max(s.y for s in preceding) > 2 * label.height:
+                    continue
+            else:
+                continue
+            last = preceding[-1]
+            if label.x - last.right < label.height:
                 continue
             core = [last]
-            for span in reversed(row[:index - 1]):
+            for span in reversed(preceding[:-1]):
                 if core[0].x - span.right > 2.5 * label.height:
                     break
                 core.insert(0, span)
-            if not any("=" in span.text for span in core):
-                continue
-            if any(len(span.text.split()) > 7 for span in core):
+            if not _math_core(core):
                 continue
             left, _, right, _ = _box(core, layout.height)
-            nearby = [
-                item for surrounding in layout.rows if surrounding is not row
-                and (item := [span for span in surrounding if span.right < label.x])
-                and all(left - 2 <= span.x and span.right <= right + 2
-                        and abs(span.y - label.y) <= 1.8 * label.height for span in item)
-            ]
-            yield number[1], label, core + [span for item in nearby for span in item]
+            nearby = []
+            for surrounding in layout.rows:
+                if surrounding is row or any(span in core or _NUMBER.fullmatch(span.text) for span in surrounding):
+                    continue
+                if all(left-7 <= span.x and span.right <= right+4
+                       and abs(span.y-label.y) <= 2.6*label.height
+                       and len(span.text.split()) <= 3 for span in surrounding):
+                    # A radical-only line belongs to the formula below its bar.
+                    if all(span.text == "√" for span in surrounding) and surrounding[0].y > label.y:
+                        continue
+                    if not any(len(span.text) >= 12 and span.text.replace(" ", "").isalpha()
+                               for span in surrounding):
+                        nearby.extend(surrounding)
+            yield number[1], label, core + nearby
 
 
 def _render(spans, left):
@@ -81,7 +104,7 @@ def recover_numbered_displays(blocks, page_layout):
                 and bbox[1] - v_tol <= box[1] and box[3] <= bbox[3] + v_tol
             ]
             if ident in existing:
-                if recovered:
+                if recovered and not existing[ident].get("evidence_origin"):
                     existing[ident].update(content=recovered, formula_provenance="source_vector_fraction")
                     if existing[ident].get("reason") == "formula_structure_unverified":
                         existing[ident].pop("reason")

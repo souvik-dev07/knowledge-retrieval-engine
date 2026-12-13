@@ -60,6 +60,17 @@ __all__ = [
 ]
 
 
+def estimate_titan_tokens(text: str) -> tuple[int, int]:
+    """Forecast the request and return a separate UTF-8 reservation."""
+    size = len(text.encode("utf-8"))
+    digits = sum("0" <= char <= "9" for char in text)
+    estimate = size / 4
+    # Saved provider telemetry has a different slope for dense numeric rows.
+    if digits >= .35 * size:
+        estimate += .55 * digits
+    return max(1, math.ceil(estimate)), size
+
+
 def _execute_dedup_group(
     key: str,
     pairs: list[tuple[dict[str, Any], str]],
@@ -82,9 +93,7 @@ def _execute_dedup_group(
     orig_csha = primary.get("original_content_sha256", csha)
     was_sanitized = bool(primary.get("sanitized", False))
     sver = str(primary.get("source", {}).get("source_version", ""))
-    utf8_bytes = len(text.encode("utf-8"))
-    est = max(1, math.ceil(utf8_bytes / 4))
-    res = max(est, utf8_bytes)
+    est, res = estimate_titan_tokens(text)
 
     cached = active_cache.get(key)
     if cached is not None:

@@ -23,7 +23,7 @@ __all__ = [
 
 _S3_HOST = r"s3(?:[.-][a-z0-9-]+)*\.amazonaws\.com"
 
-RepairKind = Literal["heading", "image", "extraction", "table", "formula", "key_value", "missing_page"]
+RepairKind = Literal["heading", "image", "extraction", "table", "formula", "key_value", "missing_page", "ocr"]
 DocumentStatus = Literal["COMPLETE", "PARTIAL", "FAILED"]
 BoundingBox = list[float] | tuple[float, float, float, float]
 
@@ -71,6 +71,16 @@ class RepairIssue:
     page: int | None = None
     target_id: str | None = None
     reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RegionAttestation:
+    """An independent transcription of the identified source pixels."""
+    pdf_sha256: str
+    page: int
+    bbox: BoundingBox
+    crop_sha256: str
+    transcription: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +132,10 @@ class PDFRepairResult:
             "publication_schema": 2,
             "document_status": self.document_status,
             "source_pages": sorted(source_pages),
+            **({"page_dispositions": dispositions} if (dispositions := {
+                str(row.page): row.reasons[0] for row in self.page_report
+                if row.reasons in {("verified_blank",), ("verified_page_furniture",)}
+            }) else {}),
             "unresolved": [asdict(issue) for issue in self.unresolved],
             "blocks": self.blocks,
             "headings": self.headings,
@@ -245,7 +259,7 @@ class _Heading:
 @dataclass(frozen=True, slots=True)
 class _DamagedRegion:
     target_id: str
-    kind: Literal["table", "formula", "key_value", "missing_page"]
+    kind: Literal["table", "formula", "key_value", "missing_page", "ocr"]
     start_line: int  # 0-based inclusive
     end_line: int    # 0-based exclusive
     suspect_text: str
