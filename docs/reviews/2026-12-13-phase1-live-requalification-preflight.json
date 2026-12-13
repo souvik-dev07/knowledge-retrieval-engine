@@ -1,0 +1,389 @@
+{
+  "pinned_head": "aa4ce3345c60c9d06cf27cf458a9a9c46c607116",
+  "scope": "preflight_only",
+  "laya_enabled": false,
+  "approval": "pending",
+  "frozen_references_sha256": "0d7e50234be58f217ce44c4572c51eaf8a9e9972083ff0926b5ef7a640387df5",
+  "sources": {
+    "documents": [
+      {
+        "id": "math",
+        "pdf_sha256": "aee5e07a802e8dfd2a386374c94fd61d1d056cb7e1e0fec4f28e8120ff5d8505",
+        "odl_raw_sha256": "91b72501231971312aaa78baea10b5761b803e915b34ad30bc201c63a90f6994",
+        "crops": [
+          {
+            "target_id": "display-3-5-10847",
+            "page": 3,
+            "bbox": [
+              117.301,
+              658.52248,
+              504.00039200000003,
+              686.634504
+            ],
+            "crop_sha256": "a05bdc80e40da6ee3ddae38a1e42938310a2b90a2253e0514032b9788084d411",
+            "width": 823,
+            "height": 76,
+            "render_batch_ms": 418.6,
+            "render_batch_targets": 2
+          },
+          {
+            "target_id": "display-3-7-19830",
+            "page": 3,
+            "bbox": [
+              137.086,
+              576.12496,
+              504.00039200000003,
+              608.114015
+            ],
+            "crop_sha256": "c4600b7d8b8bfc334826e66f0f6a51605dd90256f0ae3348fb0297e180568b06",
+            "width": 782,
+            "height": 83,
+            "render_batch_ms": 418.6,
+            "render_batch_targets": 2
+          }
+        ]
+      },
+      {
+        "id": "finance",
+        "pdf_sha256": "15b13befb67f74d92906b772a37691de55a08943101fed653caf34d1603ddddf",
+        "odl_raw_sha256": "bfd340ff29b955cdaf60303fdabb49a174edcdb703ee6a99f1f4854eaae65673",
+        "crops": [
+          {
+            "target_id": "figure-309",
+            "page": 10,
+            "bbox": [
+              72.897,
+              453.692,
+              484.778,
+              685.478
+            ],
+            "crop_sha256": "7d9af54ede21d2adc96a07e1b4e01cacea431236238808fc3f86b1badee7b771",
+            "width": 875,
+            "height": 500,
+            "render_batch_ms": 196.6,
+            "render_batch_targets": 1
+          }
+        ]
+      },
+      {
+        "id": "scan-loc-draft",
+        "pdf_sha256": "384a0a69b04766f91bd8019bcbf0b238a75f6a49ba49d1b317706c729c7607d8",
+        "odl_raw_sha256": "1b4073665c4435903b1e2ab10f2da84aeacc71326f7aa7aa8583b247cfe40a16",
+        "crops": [
+          {
+            "target_id": "ocr-1",
+            "page": 1,
+            "bbox": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "crop_sha256": "9128de020ecb4467c45b4ba624668e2f5d005179685cfd0ccd8835988961a414",
+            "width": 1275,
+            "height": 1650,
+            "render_batch_ms": 2911.7,
+            "render_batch_targets": 1
+          },
+          {
+            "target_id": "ocr-2",
+            "page": 2,
+            "bbox": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "crop_sha256": "796906f038a7887bb5087192ade821397fa055201a0dc781a349c193323f6006",
+            "width": 1275,
+            "height": 1650,
+            "render_batch_ms": 2161.8,
+            "render_batch_targets": 1
+          }
+        ]
+      },
+      {
+        "id": "table",
+        "pdf_sha256": "fb82d748af260815c65e50591ec69cfb566e9c71ea7589abee06ac7de9a7be09",
+        "odl_raw_sha256": "3d74e64af56642d0ba540b1f46ccee743c8bb1eb3771394c262f4ae10a2be074",
+        "crops": []
+      }
+    ],
+    "previous_payload_rows_matching_cache": 208,
+    "unique_cached_vectors": 207,
+    "new_odl": 0,
+    "paid_requests": 0
+  },
+  "target_checks": {
+    "display-3-5-10847": {
+      "status": "approval_pending",
+      "source_reference": {
+        "pdf_sha256": "aee5e07a802e8dfd2a386374c94fd61d1d056cb7e1e0fec4f28e8120ff5d8505",
+        "page": 3,
+        "bbox": [
+          117.301,
+          658.52248,
+          504.00039200000003,
+          686.634504
+        ],
+        "crop_sha256": "a05bdc80e40da6ee3ddae38a1e42938310a2b90a2253e0514032b9788084d411",
+        "transcription": "$$\\mathbb{E}_q\\left[\\underbrace{D_{\\mathrm{KL}}(q(\\mathbf{x}_T\\mid\\mathbf{x}_0)\\parallel p(\\mathbf{x}_T))}_{L_T}+\\sum_{t>1}\\underbrace{D_{\\mathrm{KL}}(q(\\mathbf{x}_{t-1}\\mid\\mathbf{x}_t,\\mathbf{x}_0)\\parallel p_\\theta(\\mathbf{x}_{t-1}\\mid\\mathbf{x}_t))}_{L_{t-1}}\\underbrace{-\\log p_\\theta(\\mathbf{x}_0\\mid\\mathbf{x}_1)}_{L_0}\\right]$$"
+      },
+      "local_request_shape": {
+        "target": "display-3-5-10847",
+        "model": "apac.amazon.nova-lite-v1:0",
+        "crop_sha256": "a05bdc80e40da6ee3ddae38a1e42938310a2b90a2253e0514032b9788084d411",
+        "max_output_tokens": 512,
+        "tool": true
+      },
+      "local_crop_ms": 293.5,
+      "local_stub_only": true
+    },
+    "display-3-7-19830": {
+      "status": "approval_pending",
+      "source_reference": {
+        "pdf_sha256": "aee5e07a802e8dfd2a386374c94fd61d1d056cb7e1e0fec4f28e8120ff5d8505",
+        "page": 3,
+        "bbox": [
+          137.086,
+          576.12496,
+          504.00039200000003,
+          608.114015
+        ],
+        "crop_sha256": "c4600b7d8b8bfc334826e66f0f6a51605dd90256f0ae3348fb0297e180568b06",
+        "transcription": "$$\\text{where }\\tilde{\\mu}_t(\\mathbf{x}_t,\\mathbf{x}_0):=\\frac{\\sqrt{\\bar{\\alpha}_{t-1}}\\beta_t}{1-\\bar{\\alpha}_t}\\mathbf{x}_0+\\frac{\\sqrt{\\alpha_t}(1-\\bar{\\alpha}_{t-1})}{1-\\bar{\\alpha}_t}\\mathbf{x}_t\\text{ and }\\tilde{\\beta}_t:=\\frac{1-\\bar{\\alpha}_{t-1}}{1-\\bar{\\alpha}_t}\\beta_t$$"
+      },
+      "local_request_shape": {
+        "target": "display-3-7-19830",
+        "model": "apac.amazon.nova-lite-v1:0",
+        "crop_sha256": "c4600b7d8b8bfc334826e66f0f6a51605dd90256f0ae3348fb0297e180568b06",
+        "max_output_tokens": 512,
+        "tool": true
+      },
+      "local_crop_ms": 293.9,
+      "local_stub_only": true
+    },
+    "figure-309": {
+      "status": "approval_pending",
+      "source_reference": {
+        "pdf_sha256": "15b13befb67f74d92906b772a37691de55a08943101fed653caf34d1603ddddf",
+        "page": 10,
+        "bbox": [
+          72.897,
+          453.692,
+          484.778,
+          685.478
+        ],
+        "crop_sha256": "7d9af54ede21d2adc96a07e1b4e01cacea431236238808fc3f86b1badee7b771",
+        "transcription": "The chart titled Unrealized Gains (Losses) on Investment Securities shows Held-to-Maturity Securities and Available-for-Sale Securities in billions of dollars. The y-axis ticks are 200, 0, -200, -400, -600, and -800. The x-axis runs from 2006 to 2025."
+      },
+      "local_request_shape": {
+        "target": "figure-309",
+        "model": "apac.amazon.nova-lite-v1:0",
+        "crop_sha256": "7d9af54ede21d2adc96a07e1b4e01cacea431236238808fc3f86b1badee7b771",
+        "max_output_tokens": 256,
+        "tool": false
+      },
+      "local_crop_ms": 188.2,
+      "local_stub_only": true
+    },
+    "ocr-1": {
+      "status": "withheld",
+      "independently_readable_anchor": "Four score and seven years ago",
+      "reason": "No complete attestation for the production whole-page OCR crop."
+    },
+    "ocr-2": {
+      "status": "withheld",
+      "independently_readable_anchor": "shall not perish from the earth",
+      "reason": "No complete attestation for the production whole-page OCR crop."
+    }
+  },
+  "irs": {
+    "targets": [
+      {
+        "target": "table-p3-last",
+        "id": "panel-table-3-3960-6216",
+        "page": 3,
+        "values": [
+          "2,975",
+          "3,000",
+          "299",
+          "299",
+          "299",
+          "299"
+        ],
+        "source_words": [
+          {
+            "text": "2,975",
+            "x": 406.71,
+            "top": 610.83
+          },
+          {
+            "text": "3,000",
+            "x": 434.45,
+            "top": 610.83
+          },
+          {
+            "text": "299",
+            "x": 469.11,
+            "top": 610.83
+          },
+          {
+            "text": "299",
+            "x": 498.58,
+            "top": 610.83
+          },
+          {
+            "text": "299",
+            "x": 528.04,
+            "top": 610.83
+          },
+          {
+            "text": "299",
+            "x": 557.26,
+            "top": 610.83
+          }
+        ]
+      },
+      {
+        "target": "table-p4-first",
+        "id": "panel-table-4-420-7590",
+        "page": 4,
+        "values": [
+          "3,000",
+          "3,050",
+          "303",
+          "303",
+          "303",
+          "303"
+        ],
+        "source_words": [
+          {
+            "text": "3,000",
+            "x": 52.05,
+            "top": 153.7
+          },
+          {
+            "text": "3,050",
+            "x": 79.78,
+            "top": 153.7
+          },
+          {
+            "text": "303",
+            "x": 114.44,
+            "top": 153.7
+          },
+          {
+            "text": "303",
+            "x": 143.91,
+            "top": 153.7
+          },
+          {
+            "text": "303",
+            "x": 173.38,
+            "top": 153.7
+          },
+          {
+            "text": "303",
+            "x": 202.59,
+            "top": 153.7
+          }
+        ]
+      },
+      {
+        "target": "table-sample",
+        "id": "panel-table-3-3924-7516",
+        "page": 3,
+        "values": [
+          "25,300",
+          "25,350",
+          "2,807",
+          "2,575",
+          "2,807",
+          "2,708"
+        ],
+        "source_words": [
+          {
+            "text": "25,300",
+            "x": 396.75,
+            "top": 114.07
+          },
+          {
+            "text": "25,350",
+            "x": 424.36,
+            "top": 114.07
+          },
+          {
+            "text": "2,807",
+            "x": 453.62,
+            "top": 114.25
+          },
+          {
+            "text": "2,575",
+            "x": 482.7,
+            "top": 114.25
+          },
+          {
+            "text": "2,807",
+            "x": 510.98,
+            "top": 114.25
+          },
+          {
+            "text": "2,708",
+            "x": 537.74,
+            "top": 114.25
+          }
+        ]
+      }
+    ],
+    "elapsed_ms": 5222.4,
+    "repair_crop_ms": 0.00041000021155923605,
+    "provider_calls": 0,
+    "page_27": "verified_page_furniture",
+    "missing_pages": []
+  },
+  "cache_dry_run": {
+    "finance": {
+      "status": "DRY_RUN",
+      "counts": {
+        "cached": 13,
+        "planned": 10
+      },
+      "attempts": 0,
+      "reserved_for_new": 8846
+    },
+    "math": {
+      "status": "DRY_RUN",
+      "counts": {
+        "cached": 58,
+        "planned": 10
+      },
+      "attempts": 0,
+      "reserved_for_new": 5755
+    },
+    "table": {
+      "status": "DRY_RUN",
+      "counts": {
+        "planned": 123,
+        "cached": 8
+      },
+      "attempts": 0,
+      "reserved_for_new": 331673
+    },
+    "scan-loc-draft": {
+      "status": "DRY_RUN",
+      "counts": {},
+      "attempts": 0,
+      "reserved_for_new": 0
+    }
+  },
+  "live_totals": {
+    "odl_attempts": 0,
+    "repair_attempts": 0,
+    "verification_attempts": 0,
+    "embedding_attempts": 0,
+    "billed_input_tokens": 0,
+    "billed_output_tokens": 0,
+    "cost_usd": "0.000000"
+  }
+}
