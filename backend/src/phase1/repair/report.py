@@ -9,6 +9,8 @@ from phase1.audit.pages import (
 )
 from phase1.audit.telemetry import JobTelemetry, StageTimings
 from phase1.extraction.odl import ODLExtractionResult
+from phase1.publication import FIGURE_TYPES
+from phase1.publication.coverage import verified_visual_description
 from phase1.publication.edits import apply_edits
 from phase1.publication.repaired import project_repair
 from phase1.repair.contracts import (
@@ -24,6 +26,20 @@ from phase1.repair.source import RepairSource
 from phase1.repair.vision.crops import CropBatch
 from phase1.repair.vision.worker import ModelRepairs
 
+
+def _image_rejections(blocks, descriptions, version, source_sha256):
+    if source_sha256 is None:
+        return {}
+    canonical = {str(block.get("figure_id", block["id"])): block for block in blocks
+                 if block["type"] in FIGURE_TYPES and block["status"] != "excluded"}
+    rejections = {}
+    for tid, record in descriptions.items():
+        block = canonical.get(tid, {})
+        if block.get("status") != "evidence":
+            rejections[tid] = block.get("reason") or "figure_description_missing_or_unbound"
+        elif not verified_visual_description(record, block, version, source_sha256):
+            rejections[tid] = "visual_description_unverified"
+    return rejections
 
 def publish_repair(
     extraction: ODLExtractionResult, source: RepairSource, plan: RepairPlan,
@@ -173,11 +189,13 @@ def publish_repair(
                 key = f"figure-{outcome.page}-{key}"
             targets.setdefault(key, {"kind": "deterministic", "page": outcome.page, "path": "deterministic_rule"})
             targets[key]["rule_id"] = outcome.rule_id
+    image_rejections = _image_rejections(blocks, changes.figure_descriptions, run.active_version, source.source_sha256)
+    verified_images = changes.figure_descriptions.keys() - image_rejections.keys()
     target_outcomes: list[RepairTargetOutcome] = []
     pending_region_ids = {reg.target_id for reg in plan.damaged_regions}
     for tid, row in targets.items():
         issue = failed.get(tid)
-        reason = issue.reason if issue else None
+        reason = issue.reason if issue else image_rejections.get(tid)
         if row["kind"] in {"table", "formula", "missing_page", "key_value"} and tid not in plan.source_displays and tid not in changes.local_tables and tid not in model.published_regions and not reason:
             if tid not in pending_region_ids:
                 row["skip_reason"] = "superseded_by_source_repair"
@@ -210,8 +228,8 @@ def publish_repair(
         image_counts={
             "eligible": len(figures_to_repair.image_eligible), "skipped": len(figures_to_repair.image_skips),
             "attempted": len(figures_to_repair.image_eligible & sent),
-            "successful": len(figures_to_repair.image_eligible & changes.figure_descriptions.keys()),
-            "unresolved": len(figures_to_repair.image_eligible - changes.figure_descriptions.keys()),
+            "successful": len(figures_to_repair.image_eligible & verified_images),
+            "unresolved": len(figures_to_repair.image_eligible - verified_images),
         },
         image_requests_avoided=(
             sum(reason != "grouped_source_fragment" for reason in figures_to_repair.image_skips.values())

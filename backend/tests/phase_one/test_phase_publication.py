@@ -293,8 +293,14 @@ def test_decorative_asset_is_skipped_and_small_diagram_stays_eligible():
     assert result.image_counts == {"eligible": 1, "skipped": 1, "attempted": 1, "successful": 1, "unresolved": 0}
 
 
-def test_orchestrator_fresh_output_reaches_chunking_with_missing_page(tmp_path, monkeypatch):
+@pytest.mark.parametrize("bounded", [False, True])
+def test_orchestrator_fresh_output_reaches_chunking_with_missing_page(tmp_path, monkeypatch, bounded):
     import main as orchestration
+    from aws.payroll import Usage
+    from aws.payroll_persistence import PersistentUsageLedger
+
+    monkeypatch.setattr(orchestration.settings, "PHASE1_REPAIR_BUDGET_STATE", None)
+    budget = Usage(calls=2, input_tokens=1000, output_tokens=100, image_requests=1) if bounded else None
 
     class Extractor:
         def __init__(self, **kwargs):
@@ -318,9 +324,13 @@ def test_orchestrator_fresh_output_reaches_chunking_with_missing_page(tmp_path, 
     writer.write(source)
     result = orchestration.process_document(
         source, output_dir=tmp_path / "output", workspace_id="fixture",
-        aws_client=None, upload_service=None, bedrock_factory=no_cloud,
+        aws_client=None, upload_service=None, bedrock_factory=no_cloud, budget=budget,
     )
     assert result["status"] == "PARTIAL"
+    journal = tmp_path / "output" / "repair-usage.json"
+    assert journal.exists() is bounded
+    if bounded:
+        assert PersistentUsageLedger(journal).global_snapshot().limit == budget
     out = json.loads(Path(result["chunked_path"]).read_text())
     assert out["missing_pages"] == [2]
     assert out["chunks"][0]["source_block_ids"] == [1]

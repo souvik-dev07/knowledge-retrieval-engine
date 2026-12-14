@@ -93,6 +93,14 @@ def test_live_execution_requires_explicit_batch_and_doc_budgets():
         execute_qualification_batch({name: plans[name]}, pdfs, execute=True, batch_budget=_BATCH_BUDGET)
 
 
+def test_live_execution_requires_a_durable_budget_before_creating_the_client():
+    with pytest.raises(ValueError, match="persistent budget state path"):
+        execute_qualification_batch(
+            {}, {}, execute=True, bedrock_factory=lambda: pytest.fail("provider was configured"),
+            batch_budget=_BATCH_BUDGET, doc_budget=_DOC_BUDGET,
+        )
+
+
 def test_rejects_tampered_source_version_and_crop_hash():
     plans = load_qualification_manifest(MANIFEST)
     name = "2304.10557v6"
@@ -105,7 +113,7 @@ def test_rejects_tampered_source_version_and_crop_hash():
         execute_qualification_batch({name: replace(plans[name], requests=(replace(req, regions=(bad_crop,)),))}, pdfs, execute=False)
 
 
-def test_deduplication_preserves_targets_and_caches_only_accepted():
+def test_deduplication_preserves_targets_and_caches_only_accepted(tmp_path):
     pdf = _pdf_map(["2304.10557v6"])["2304.10557v6"]
     pages = inspect_pdf_pages(pdf)
     regions = [
@@ -123,6 +131,7 @@ def test_deduplication_preserves_targets_and_caches_only_accepted():
     res1 = execute_qualification_batch(
         {"2304.10557v6": plan}, {"2304.10557v6": pdf},
         execute=True, cache=cache, bedrock_factory=lambda: bad_client,
+        budget_state_path=tmp_path / "repair-usage.json",
         batch_budget=_BATCH_BUDGET, doc_budget=_DOC_BUDGET, original_texts={"eq-a": "$$x = 1$$"},
     )
     assert res1.accepted_count == 0
@@ -134,6 +143,7 @@ def test_deduplication_preserves_targets_and_caches_only_accepted():
     res2 = execute_qualification_batch(
         {"2304.10557v6": plan}, {"2304.10557v6": pdf},
         execute=True, cache=cache, bedrock_factory=lambda: good_client,
+        budget_state_path=tmp_path / "repair-usage.json",
         batch_budget=_BATCH_BUDGET, doc_budget=_DOC_BUDGET, original_texts={"eq-a": "$$x = 1$$"},
     )
     assert res2.accepted_count == 2
@@ -142,13 +152,14 @@ def test_deduplication_preserves_targets_and_caches_only_accepted():
     res3 = execute_qualification_batch(
         {"2304.10557v6": plan}, {"2304.10557v6": pdf},
         execute=True, cache=cache, bedrock_factory=lambda: _FakeBedrock([]),
+        budget_state_path=tmp_path / "repair-usage.json",
         batch_budget=_BATCH_BUDGET, doc_budget=_DOC_BUDGET,
     )
     assert res3.documents["2304.10557v6"].cache_hits == 1
     assert res3.total_attempts == 0
 
 
-def test_grouped_crops_dispatch_as_single_request_with_exact_output_budget():
+def test_grouped_crops_dispatch_as_single_request_with_exact_output_budget(tmp_path):
     pdf = _pdf_map(["2304.10557v6"])["2304.10557v6"]
     pages = inspect_pdf_pages(pdf)
     regions = [
@@ -166,6 +177,7 @@ def test_grouped_crops_dispatch_as_single_request_with_exact_output_budget():
     res = execute_qualification_batch(
         {"2304.10557v6": plan}, {"2304.10557v6": pdf},
         execute=True, bedrock_factory=lambda: client,
+        budget_state_path=tmp_path / "repair-usage.json",
         batch_budget=_BATCH_BUDGET, doc_budget=_DOC_BUDGET,
         original_texts={"eq-1": "$$a = b$$"},
     )
@@ -178,7 +190,7 @@ def test_grouped_crops_dispatch_as_single_request_with_exact_output_budget():
     assert res.documents["2304.10557v6"].items[1].reason == "target_patch_omitted"
 
 
-def test_crop_level_verification_for_figure_table_and_ocr():
+def test_crop_level_verification_for_figure_table_and_ocr(tmp_path):
     plans = load_qualification_manifest(MANIFEST)
     pdfs = _pdf_map(["2212.14776v3", "1706.03762v7", "CR640_20026D3C6848957549C28BC67D580FE05683"])
     client = _FakeBedrock([
@@ -189,6 +201,7 @@ def test_crop_level_verification_for_figure_table_and_ocr():
     res = execute_qualification_batch(
         {k: plans[k] for k in ("2212.14776v3", "1706.03762v7", "CR640_20026D3C6848957549C28BC67D580FE05683")},
         pdfs, execute=True, bedrock_factory=lambda: client,
+        budget_state_path=tmp_path / "repair-usage.json",
         batch_budget=_BATCH_BUDGET, doc_budget=_DOC_BUDGET,
     )
     assert res.documents["2212.14776v3"].items[0].reason == "ungrounded_numeric_value"
@@ -196,7 +209,7 @@ def test_crop_level_verification_for_figure_table_and_ocr():
     assert res.documents["CR640_20026D3C6848957549C28BC67D580FE05683"].items[0].status == "accepted"
 
 
-def test_retries_throttling_budgets_and_uncertain_usage_accounting():
+def test_retries_throttling_budgets_and_uncertain_usage_accounting(tmp_path):
     plans = load_qualification_manifest(MANIFEST)
     name = "2304.10557v6"
     sub_plan = {name: plans[name]}
@@ -208,6 +221,7 @@ def test_retries_throttling_budgets_and_uncertain_usage_accounting():
     ])
     res = execute_qualification_batch(
         sub_plan, pdfs, execute=True, bedrock_factory=lambda: retry_client,
+        budget_state_path=tmp_path / "retry-usage.json",
         doc_budget=_DOC_BUDGET, batch_budget=_BATCH_BUDGET,
     )
     item = res.documents[name].items[0]
@@ -221,6 +235,7 @@ def test_retries_throttling_budgets_and_uncertain_usage_accounting():
     ])
     res_unc = execute_qualification_batch(
         sub_plan, pdfs, execute=True, bedrock_factory=lambda: uncertain_client,
+        budget_state_path=tmp_path / "uncertain-usage.json",
         doc_budget=_DOC_BUDGET, batch_budget=_BATCH_BUDGET,
     )
     assert res_unc.uncertain_calls == 1
@@ -230,12 +245,14 @@ def test_retries_throttling_budgets_and_uncertain_usage_accounting():
     # Throttling & tight budget
     res_thr = execute_qualification_batch(
         sub_plan, pdfs, execute=True, bedrock_factory=lambda: _FakeBedrock([BedrockThrottled("throttled")]),
+        budget_state_path=tmp_path / "throttle-usage.json",
         doc_budget=_DOC_BUDGET, batch_budget=_BATCH_BUDGET,
     )
     assert res_thr.documents[name].items[0].reason == "bedrock_throttled"
 
     res_bgt = execute_qualification_batch(
         sub_plan, pdfs, execute=True, bedrock_factory=lambda: _FakeBedrock([]),
+        budget_state_path=tmp_path / "tight-usage.json",
         doc_budget=_DOC_BUDGET,
         batch_budget=Usage(calls=1, input_tokens=10, output_tokens=10, cost_usd=Decimal("0.000001")),
     )

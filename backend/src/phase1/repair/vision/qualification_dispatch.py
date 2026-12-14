@@ -17,6 +17,7 @@ from xml.etree import ElementTree
 
 from aws.bedrock import BedrockClient, BedrockError, BedrockImage, BedrockModelName
 from aws.payroll import BudgetExceeded, Scope, Usage, UsageLedger
+from aws.payroll_persistence import PersistentUsageLedger
 from config import settings
 from phase1.audit.pricing import calculate_token_cost_usd, lookup_rate
 from phase1.repair.contracts import RepairPatch
@@ -410,6 +411,7 @@ def execute_qualification_batch(
     cache: VerifiedRepairCache | None = None,
     bedrock_factory: Callable[[], BedrockClient] | None = None,
     ledger: UsageLedger | None = None,
+    budget_state_path: Path | None = None,
     batch_budget: Usage | None = None,
     doc_budget: Usage | None = None,
     region: str = settings.AWS_REGION,
@@ -422,7 +424,14 @@ def execute_qualification_batch(
         _validate_live_budgets(batch_budget, doc_budget)
 
     active_cache = cache if cache is not None else VerifiedRepairCache()
-    active_ledger = ledger if ledger is not None else UsageLedger()
+    state_path = budget_state_path or (settings.PHASE1_REPAIR_BUDGET_STATE if execute and ledger is None else None)
+    if state_path is not None and ledger is not None:
+        raise ValueError("Supply either a repair ledger or a budget state path")
+    if execute and state_path is None and not isinstance(ledger, PersistentUsageLedger):
+        raise ValueError("Live qualification requires a persistent budget state path")
+    active_ledger = ledger if ledger is not None else (
+        PersistentUsageLedger(state_path) if state_path is not None else UsageLedger()
+    )
     if batch_budget is not None:
         active_ledger.configure_global(batch_budget)
 
@@ -680,6 +689,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--execute", action="store_true", help="Execute live Bedrock calls (requires explicit budgets).")
+    parser.add_argument("--budget-state", type=Path, help="Durable cumulative repair budget journal")
     parser.add_argument("--max-batch-calls", type=int, default=14)
     parser.add_argument("--max-batch-input", type=int, default=30_000)
     parser.add_argument("--max-batch-output", type=int, default=4_352)
@@ -700,6 +710,8 @@ def main(argv: list[str] | None = None) -> int:
 
     result = execute_qualification_batch(
         plans, pdfs, execute=args.execute, cache=cache, batch_budget=batch_budget, doc_budget=doc_budget,
+        budget_state_path=(args.budget_state or settings.PHASE1_REPAIR_BUDGET_STATE
+                           or args.manifest.with_suffix(".repair-usage.json")) if args.execute else None,
     )
     if args.cache_file and args.execute:
         cache.save(args.cache_file)

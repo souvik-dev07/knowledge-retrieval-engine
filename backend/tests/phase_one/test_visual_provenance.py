@@ -99,6 +99,11 @@ def test_localized_provenance_uses_the_dispatched_bytes(verify_figure, markdown)
     figure = next(block for block in result.blocks if block["id"] == "figure")
     assert figure["status"] == "unresolved"
     assert figure["reason"] == "visual_description_unverified"
+    outcome = next(row for row in result.target_outcomes if row["target_id"] == "figure")
+    assert outcome["sent"] and outcome["unresolved"] and not outcome["accepted"]
+    assert outcome["reason"] == figure["reason"]
+    assert result.image_counts["successful"] == 0
+    assert result.image_counts["unresolved"] == 1
 
 
 def test_full_page_description_does_not_claim_a_localized_crop(verify_figure):
@@ -145,3 +150,27 @@ def test_only_bound_independent_transcription_reaches_typed_evidence(verify_figu
     assert ("description" in grounded_figure) is (tamper is None)
     assert ("description" in chunks["blocks"]["figure"]) is (tamper is None)
     assert grounded["document_status"] == ("COMPLETE" if tamper is None else "PARTIAL")
+
+
+def test_grouped_figure_status_is_not_taken_from_excluded_image_components(verify_figure):
+    from phase1.repair.report import _image_rejections
+
+    bbox = [10, 10, 90, 90]
+    path, result, crop_hash = verify_figure(bbox)
+    figure = next(block for block in result.blocks if block["id"] == "figure")
+    components = [
+        {"id": "a", "type": "image", "status": "excluded", "figure_id": "figure"},
+        {"id": "b", "type": "paragraph", "status": "excluded", "figure_id": "figure"},
+    ]
+    records = result.figure_descriptions
+    source_hash = sha256(path.read_bytes()).hexdigest()
+    assert _image_rejections([figure, *components], records, result.source_version, source_hash) == {
+        "figure": "visual_description_unverified",
+    }
+    records["figure"]["verification"] = {
+        "kind": "source_transcription", "pdf_sha256": source_hash,
+        "crop_sha256": crop_hash, "bbox": bbox, "figure_id": "figure", "page": 1,
+        "description_sha256": sha256(records["figure"]["description"].encode()).hexdigest(),
+    }
+    assert _image_rejections([dict(figure, status="evidence"), *components],
+                             records, result.source_version, source_hash) == {}

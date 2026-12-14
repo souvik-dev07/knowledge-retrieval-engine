@@ -9,6 +9,7 @@ from aws.bedrock import (
     BedrockClient,
 )
 from aws.payroll import Scope, Usage, UsageLedger
+from aws.payroll_persistence import PersistentUsageLedger
 from config import settings
 from phase1.audit.telemetry import JobTelemetry, StageTimings
 from phase1.extraction.odl import ODLExtractionResult
@@ -68,6 +69,7 @@ class PDFRepair:
         source_version: str | None = None,
         budget: Usage | None = None,
         ledger: UsageLedger | None = None,
+        budget_state_path: Path | None = None,
         region: str = settings.AWS_REGION,
         max_workers: int = 4,
         max_pending_tasks: int = 64,
@@ -133,7 +135,19 @@ class PDFRepair:
         detection_ms = (time.perf_counter() - t_detect0) * 1000.0
         scope = Scope(workspace_id, active_job_id)
         if budget is not None and not deterministic_only:
-            ledger = ledger if ledger is not None else UsageLedger()
+            state_path = budget_state_path or (settings.PHASE1_REPAIR_BUDGET_STATE if ledger is None else None)
+            if state_path is not None:
+                if ledger is not None:
+                    raise ValueError("Supply either a repair ledger or a budget state path")
+                ledger = PersistentUsageLedger(state_path)
+                ledger.configure_global(budget)
+            elif isinstance(ledger, PersistentUsageLedger):
+                if ledger.global_snapshot() is None:
+                    ledger.configure_global(budget)
+            elif not stubbed:
+                raise ValueError("Bounded repair requires a persistent budget state path or ledger")
+            elif ledger is None:
+                ledger = UsageLedger()
             ledger.configure(scope, budget)
         available = available_image_requests(ledger, scope)
         if image_allocation is not None:

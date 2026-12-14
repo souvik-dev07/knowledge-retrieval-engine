@@ -140,6 +140,13 @@ def _table_group_label(block, words, panels, height):
     return False
 
 
+def _matches_positioned_caption(block, words, height):
+    x0, y0, x1, y1 = block["bbox"]
+    rows = _rows(w for w in words if x0-2 <= w.x and w.right <= x1+2
+                 and height-y1-2 <= w.y+w.height/2 <= height-y0+2)
+    return len(rows) == 1 and [w.text for w in rows[0]] == block["content"].split()
+
+
 def recover_panel_tables(blocks, page_layout, pdf):
     if pdf is None:
         return blocks
@@ -154,8 +161,8 @@ def recover_panel_tables(blocks, page_layout, pdf):
         if len(numeric) < 3 or (layout := page_layout(page)) is None:
             continue
         panels = list(_ruled_panels(layout))
-        captions = [b for b in native if b["type"] in {"heading", "caption"}
-                    and re.search(r"\btable\b", b.get("content") or "", re.I)]
+        captions = [b for b in native if (caption := (b.get("content") or "").strip())
+                    and caption[-1] not in ".?!" and re.search(r"\btable\b", caption, re.I)]
         if not panels and not captions:
             continue
         positioned = visible_words(pdf, page)
@@ -164,6 +171,7 @@ def recover_panel_tables(blocks, page_layout, pdf):
         width, height, words = positioned
         if abs(height-layout.height) > 1:
             continue
+        captions = [b for b in captions if _matches_positioned_caption(b, words, height)]
         for block in native:
             if _table_group_label(block, words, panels, height):
                 block.update(type="paragraph", structural_role="table_group_label",

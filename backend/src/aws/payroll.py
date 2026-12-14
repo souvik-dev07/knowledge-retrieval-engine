@@ -178,14 +178,16 @@ class UsageLedger:
                     if not actual.fits(reserved):
                         a.blocked = True
 
-    def invoke(self, scope: Scope, model: Model, request: object, *, max_output_tokens: int):
-        if type(max_output_tokens) is not int or max_output_tokens <= 0:
-            raise ValueError('Positive output limit required')
-        # Avoid even the preflight when the job is missing or already blocked.
+    def _check_call_capacity(self, scope: Scope) -> None:
         with self._lock:
             accounts = [self._accounts[scope]] + ([self._global] if self._global else [])
             if not all(a.permits(Usage(calls=1)) for a in accounts):
                 raise BudgetExceeded('No call capacity remaining')
+
+    def invoke(self, scope: Scope, model: Model, request: object, *, max_output_tokens: int):
+        if type(max_output_tokens) is not int or max_output_tokens <= 0:
+            raise ValueError('Positive output limit required')
+        self._check_call_capacity(scope)
         bound = model.count_input_upper_bound(request)
         image_requests = 1 if getattr(request, 'image', None) else 0
         reserved = model.pricing.usage(bound, max_output_tokens, image_requests=image_requests)

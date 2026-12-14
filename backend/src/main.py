@@ -26,7 +26,8 @@ if str(_SRC_DIR) not in sys.path:
 
 from aws.bedrock import BedrockClient
 from aws.infra import AWSClient
-from aws.payroll import Usage, UsageLedger
+from aws.payroll import Usage
+from config import settings
 from phase1.datasets import HeaderPolicy, TABULAR_EXTENSIONS, extract_dataset
 from phase1.extraction.service import DocumentExtractor
 from phase1.ingestion.upload import DocumentUploadService
@@ -335,7 +336,8 @@ def process_document(
             job_id=record.get("job_id"),
             source_version=record.get("version_id"),
             budget=budget,
-            ledger=UsageLedger() if budget is not None else None,
+            budget_state_path=(settings.PHASE1_REPAIR_BUDGET_STATE or output_dir / "repair-usage.json")
+            if budget is not None else None,
             deterministic_only=deterministic_only,
             upload_ms=upload_ms,
             odl_ms=odl_ms,

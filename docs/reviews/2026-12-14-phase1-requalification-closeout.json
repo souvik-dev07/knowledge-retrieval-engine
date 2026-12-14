@@ -1,0 +1,500 @@
+{
+  "baseline": "0d59e9033c7afcd85aa7af079732355d6f15d7d9",
+  "holdout_manifest_sha256": "18b5bec46b249405e4c7958ee5d84a68714cd0fb3040e38679d365fe329268fb",
+  "mode": "offline_saved_artifact_replay",
+  "laya_enabled": false,
+  "paid_calls": 0,
+  "current_cost_usd": "0",
+  "chart": {
+    "id": "figure-309",
+    "page": 10,
+    "bbox": [
+      72.897,
+      453.692,
+      484.778,
+      685.478
+    ],
+    "archived_and_replayed_crop_sha256": "7d9af54ede21d2adc96a07e1b4e01cacea431236238808fc3f86b1badee7b771",
+    "source_mark_type": "stacked columns",
+    "retained_model_mark_type": "lines"
+  },
+  "historical_structural_control": {
+    "verified_source_checks": 15,
+    "total_source_checks": 15,
+    "stub_requests": 19,
+    "verified_grids": 9
+  },
+  "grid_comparison": {
+    "math": {
+      "previous_grids_retained": 1,
+      "new_grids": []
+    },
+    "finance": {
+      "previous_grids_retained": 0,
+      "new_grids": []
+    },
+    "scan-loc-draft": {
+      "previous_grids_retained": 0,
+      "new_grids": []
+    },
+    "table": {
+      "previous_grids_retained": 35,
+      "new_grids": [
+        "panel-table-3-3924-7516"
+      ]
+    }
+  },
+  "documents": {
+    "math": {
+      "source_sha256": "aee5e07a802e8dfd2a386374c94fd61d1d056cb7e1e0fec4f28e8120ff5d8505",
+      "odl_raw_sha256": "91b72501231971312aaa78baea10b5761b803e915b34ad30bc201c63a90f6994",
+      "status": "PARTIAL",
+      "targets": {
+        "math-5": {
+          "target_id": "display-3-5-10847",
+          "canonical_status": "unresolved",
+          "canonical_reason": "formula_structure_unverified",
+          "report_reason": "formula_structure_unverified",
+          "report_accepted": false,
+          "sent_to_offline_stub": false,
+          "typed": false,
+          "embedding_input_statuses": [
+            "excluded"
+          ],
+          "embedding_payloads": 0
+        },
+        "math-7": {
+          "target_id": "display-3-7-19830",
+          "canonical_status": "unresolved",
+          "canonical_reason": "formula_structure_unverified",
+          "report_reason": "formula_structure_unverified",
+          "report_accepted": false,
+          "sent_to_offline_stub": false,
+          "typed": false,
+          "embedding_input_statuses": [
+            "excluded"
+          ],
+          "embedding_payloads": 0
+        }
+      },
+      "counts": {
+        "evidence": 347,
+        "unresolved": 51,
+        "container": 30,
+        "excluded": 102
+      },
+      "chunks": 67,
+      "embedding_records": 281,
+      "dry_run": {
+        "admitted": 68,
+        "cached": 67,
+        "required_calls": 1,
+        "status": "DRY_RUN"
+      },
+      "calls": [
+        {
+          "targets": [],
+          "kind": "saved_response_unavailable"
+        },
+        {
+          "targets": [
+            "105"
+          ],
+          "kind": "hash_matched_saved_description"
+        },
+        {
+          "targets": [
+            "111"
+          ],
+          "kind": "hash_matched_saved_description"
+        },
+        {
+          "targets": [
+            "112"
+          ],
+          "kind": "hash_matched_saved_description"
+        },
+        {
+          "targets": [
+            "formula-899"
+          ],
+          "kind": "saved_response_unavailable"
+        },
+        {
+          "targets": [
+            "h-296",
+            "h-785"
+          ],
+          "kind": "reconstructed_heading_response"
+        }
+      ],
+      "pages_rendered": 4,
+      "rendering_ms": 1924.5,
+      "baseline_targets": {
+        "math-5": {
+          "target_id": "display-3-5-10847",
+          "canonical_status": "unresolved",
+          "canonical_reason": "formula_structure_unverified",
+          "report_reason": "formula_structure_unverified",
+          "report_accepted": false,
+          "sent_to_offline_stub": false,
+          "typed": false,
+          "embedding_input_statuses": [
+            "excluded"
+          ],
+          "embedding_payloads": 0
+        },
+        "math-7": {
+          "target_id": "display-3-7-19830",
+          "canonical_status": "unresolved",
+          "canonical_reason": "formula_structure_unverified",
+          "report_reason": "formula_structure_unverified",
+          "report_accepted": false,
+          "sent_to_offline_stub": false,
+          "typed": false,
+          "embedding_input_statuses": [
+            "excluded"
+          ],
+          "embedding_payloads": 0
+        }
+      },
+      "verified_grid_sha256_by_id": {
+        "table-608": "ef7e153712ca0a70aa4e15f7945ff01c4b93a78c065a36df68bdb14a2acdfd29"
+      }
+    },
+    "finance": {
+      "source_sha256": "15b13befb67f74d92906b772a37691de55a08943101fed653caf34d1603ddddf",
+      "odl_raw_sha256": "bfd340ff29b955cdaf60303fdabb49a174edcdb703ee6a99f1f4854eaae65673",
+      "status": "PARTIAL",
+      "targets": {
+        "finance-chart-7": {
+          "target_id": "figure-309",
+          "canonical_status": "unresolved",
+          "canonical_reason": "visual_description_unverified",
+          "report_reason": "visual_description_unverified",
+          "report_accepted": false,
+          "sent_to_offline_stub": true,
+          "typed": false,
+          "embedding_input_statuses": [
+            "excluded"
+          ],
+          "embedding_payloads": 0
+        }
+      },
+      "counts": {
+        "evidence": 312,
+        "unresolved": 7,
+        "container": 6,
+        "excluded": 60
+      },
+      "chunks": 21,
+      "embedding_records": 96,
+      "dry_run": {
+        "admitted": 23,
+        "cached": 23,
+        "required_calls": 0,
+        "status": "DRY_RUN"
+      },
+      "calls": [
+        {
+          "targets": [
+            "figure-233"
+          ],
+          "kind": "hash_matched_saved_description"
+        },
+        {
+          "targets": [
+            "figure-258"
+          ],
+          "kind": "hash_matched_saved_description"
+        },
+        {
+          "targets": [
+            "figure-309"
+          ],
+          "kind": "hash_matched_saved_description"
+        },
+        {
+          "targets": [
+            "figure-360"
+          ],
+          "kind": "hash_matched_saved_description"
+        },
+        {
+          "targets": [
+            "figure-471"
+          ],
+          "kind": "hash_matched_saved_description"
+        },
+        {
+          "targets": [
+            "h-53",
+            "h-125",
+            "h-172",
+            "h-283",
+            "h-391",
+            "h-530",
+            "h-656",
+            "h-687"
+          ],
+          "kind": "reconstructed_heading_response"
+        }
+      ],
+      "pages_rendered": 5,
+      "rendering_ms": 921.6,
+      "baseline_targets": {
+        "finance-chart-7": {
+          "target_id": "figure-309",
+          "canonical_status": "unresolved",
+          "canonical_reason": "visual_description_unverified",
+          "report_reason": null,
+          "report_accepted": true,
+          "sent_to_offline_stub": true,
+          "typed": false,
+          "embedding_input_statuses": [
+            "excluded"
+          ],
+          "embedding_payloads": 0
+        }
+      },
+      "verified_grid_sha256_by_id": {}
+    },
+    "scan-loc-draft": {
+      "source_sha256": "384a0a69b04766f91bd8019bcbf0b238a75f6a49ba49d1b317706c729c7607d8",
+      "odl_raw_sha256": "1b4073665c4435903b1e2ab10f2da84aeacc71326f7aa7aa8583b247cfe40a16",
+      "status": "FAILED",
+      "targets": {
+        "scan-opening": {
+          "target_id": "ocr-1",
+          "canonical_status": null,
+          "canonical_reason": null,
+          "report_reason": "independent_transcription_required",
+          "report_accepted": false,
+          "sent_to_offline_stub": false,
+          "typed": false,
+          "embedding_input_statuses": [],
+          "embedding_payloads": 0
+        },
+        "scan-close": {
+          "target_id": "ocr-2",
+          "canonical_status": null,
+          "canonical_reason": null,
+          "report_reason": "independent_transcription_required",
+          "report_accepted": false,
+          "sent_to_offline_stub": false,
+          "typed": false,
+          "embedding_input_statuses": [],
+          "embedding_payloads": 0
+        }
+      },
+      "counts": {
+        "unresolved": 8
+      },
+      "chunks": 0,
+      "embedding_records": 8,
+      "dry_run": {
+        "admitted": 0,
+        "cached": 0,
+        "required_calls": 0,
+        "status": "DRY_RUN"
+      },
+      "calls": [],
+      "pages_rendered": 0,
+      "rendering_ms": 0.0,
+      "baseline_targets": {
+        "scan-opening": {
+          "target_id": "ocr-1",
+          "canonical_status": null,
+          "canonical_reason": null,
+          "report_reason": "independent_transcription_required",
+          "report_accepted": false,
+          "sent_to_offline_stub": false,
+          "typed": false,
+          "embedding_input_statuses": [],
+          "embedding_payloads": 0
+        },
+        "scan-close": {
+          "target_id": "ocr-2",
+          "canonical_status": null,
+          "canonical_reason": null,
+          "report_reason": "independent_transcription_required",
+          "report_accepted": false,
+          "sent_to_offline_stub": false,
+          "typed": false,
+          "embedding_input_statuses": [],
+          "embedding_payloads": 0
+        }
+      },
+      "verified_grid_sha256_by_id": {}
+    },
+    "table": {
+      "source_sha256": "fb82d748af260815c65e50591ec69cfb566e9c71ea7589abee06ac7de9a7be09",
+      "odl_raw_sha256": "3d74e64af56642d0ba540b1f46ccee743c8bb1eb3771394c262f4ae10a2be074",
+      "status": "PARTIAL",
+      "targets": {
+        "table-p3-last": {
+          "target_id": "panel-table-3-3960-6216",
+          "canonical_status": "evidence",
+          "canonical_reason": null,
+          "report_reason": null,
+          "report_accepted": null,
+          "sent_to_offline_stub": null,
+          "typed": true,
+          "embedding_input_statuses": [
+            "eligible"
+          ],
+          "embedding_payloads": 2,
+          "row_verified": true,
+          "row_count": 40
+        },
+        "table-p4-first": {
+          "target_id": "panel-table-4-420-7590",
+          "canonical_status": "evidence",
+          "canonical_reason": null,
+          "report_reason": null,
+          "report_accepted": null,
+          "sent_to_offline_stub": null,
+          "typed": true,
+          "embedding_input_statuses": [
+            "eligible"
+          ],
+          "embedding_payloads": 2,
+          "row_verified": true,
+          "row_count": 60
+        },
+        "table-sample": {
+          "target_id": "panel-table-3-3924-7516",
+          "canonical_status": "evidence",
+          "canonical_reason": null,
+          "report_reason": null,
+          "report_accepted": null,
+          "sent_to_offline_stub": null,
+          "typed": true,
+          "embedding_input_statuses": [
+            "eligible"
+          ],
+          "embedding_payloads": 1,
+          "row_verified": true,
+          "row_count": 4
+        }
+      },
+      "counts": {
+        "evidence": 900,
+        "unresolved": 2,
+        "excluded": 566,
+        "container": 444
+      },
+      "chunks": 53,
+      "embedding_records": 1140,
+      "dry_run": {
+        "admitted": 128,
+        "cached": 127,
+        "required_calls": 1,
+        "status": "DRY_RUN"
+      },
+      "calls": [
+        {
+          "targets": [
+            "h-3",
+            "h-17",
+            "h-23",
+            "h-31",
+            "h-109",
+            "h-1482"
+          ],
+          "kind": "reconstructed_heading_response"
+        }
+      ],
+      "pages_rendered": 0,
+      "rendering_ms": 0.0,
+      "baseline_targets": {
+        "table-p3-last": {
+          "target_id": "panel-table-3-3960-6216",
+          "canonical_status": "evidence",
+          "canonical_reason": null,
+          "report_reason": null,
+          "report_accepted": null,
+          "sent_to_offline_stub": null,
+          "typed": true,
+          "embedding_input_statuses": [
+            "eligible"
+          ],
+          "embedding_payloads": 2,
+          "row_verified": true,
+          "row_count": 40
+        },
+        "table-p4-first": {
+          "target_id": "panel-table-4-420-7590",
+          "canonical_status": "evidence",
+          "canonical_reason": null,
+          "report_reason": null,
+          "report_accepted": null,
+          "sent_to_offline_stub": null,
+          "typed": true,
+          "embedding_input_statuses": [
+            "eligible"
+          ],
+          "embedding_payloads": 2,
+          "row_verified": true,
+          "row_count": 60
+        },
+        "table-sample": {
+          "target_id": "panel-table-3-3924-7516",
+          "canonical_status": null,
+          "canonical_reason": null,
+          "report_reason": null,
+          "report_accepted": null,
+          "sent_to_offline_stub": null,
+          "typed": false,
+          "embedding_input_statuses": [],
+          "embedding_payloads": 0,
+          "row_verified": false,
+          "row_count": 0
+        }
+      },
+      "verified_grid_sha256_by_id": {
+        "panel-table-3-420-6216": "460972692ea3b0920be9a3cf39cfcc46f1fec88411967c08fe67942c2d4131e0",
+        "panel-table-3-2190-6216": "e93ca8000961d921f9c5692103fb79526a3d3d22ff563e9795230bb4d4ac772d",
+        "panel-table-3-3924-7516": "5b477f854e98565adbf17c7e182418f509e356ae3c46fc28f101b0090c73d31a",
+        "panel-table-3-3960-6216": "227b02e864fcdf9bc11dde9538f7abe5b645b73297d4ce4fe7085155f51a6557",
+        "panel-table-4-420-7590": "09e41df68a2d9503f0cff476df48c14a54f554cf3c722d6c01694fab3fd33050",
+        "panel-table-4-2190-7590": "8a6f815acaf5285367ec4118ca66574a63df1c196ba44d4487bf73b58f213c9a",
+        "panel-table-4-3960-7590": "a28bfef553a616039dff784bc8acdf3da0e7b9f69610ae2d8acc1e7d24b1a19c",
+        "panel-table-5-420-7590": "73f9f1bd877c8906e1b57498c0a0d123640d51f3434b35f0700e5fee2dc48725",
+        "panel-table-5-2190-7590": "84194b654258043a9a91bd8f79d5350a20c8bc7812a1485594d6d72e99b17b34",
+        "panel-table-5-3960-7590": "8c5f780a5cd53f4f6727e578f1c67ee065169101008b28929e82f571a113df50",
+        "panel-table-6-420-7590": "2fc2086037c950101bd1287aaa55da8ae7d538ea3d875372d14a6d279c1e5a8e",
+        "panel-table-6-2190-7590": "ccafdfb47870ee76f9e80b50af794ab2f528322a19689393d9e6fc7d7e8a0875",
+        "panel-table-6-3960-7590": "0b8214d47e182404a015958fbd9c773595649aa27f3e359a840de636f94d5224",
+        "panel-table-7-420-7590": "14b65339e40b4891bf21f387931491b4bc6e797d57f176cfc07bcb149b12b630",
+        "panel-table-7-2190-7590": "f8dfa4379533ae70d72c07fed57a900dce57b5f36eebe15f9ac2aa3ea262c7de",
+        "panel-table-7-3960-7590": "d910ee3106e60769ac4d48d624d2f41304f5e69fb772c64598466f8aec70e913",
+        "panel-table-8-420-7590": "40b4f48eecc4912b75490f9494c8e54a21353008c5ce9d8387df187f6abc9ae7",
+        "panel-table-8-2190-7590": "6aeaf50a60b2aa20eab41abb97c3ab5eb0028e7a1b6b841cfcc12a723ff797dd",
+        "panel-table-8-3960-7590": "c7bb160025c41e5146e3b66d60f161fddc06519789b3c251ee44a32d2432cc53",
+        "panel-table-9-420-7590": "4ab3b20ecbb5725d6566c01e536068961de1d07b6c4a81a886960ff7a9ae029a",
+        "panel-table-9-2190-7590": "2480973c4cc46dd7908786f2a501a9402960359a42e263fd07523a5369765d5d",
+        "panel-table-9-3960-7590": "445c80455ea435c43e03246c93a2727c048e3a3279dc79cc8a4bb99c0be497ac",
+        "panel-table-10-420-7590": "3ab5badf93f8ec32ac446578f1d7c6f3deb82431413403ae76115fa39e7c2471",
+        "panel-table-10-2190-7590": "b967d90d26994612c89d065b91b3588866b07f86fc8304117be7f81d84313063",
+        "panel-table-10-3960-7590": "cabc5ff5b383b2e4d585009bc609e68e6223fd6b46f8280f8900eb3dbf7ba065",
+        "panel-table-11-420-7590": "0f089b0785147f59d783e78c3cc390fdec9ee2e98032d04761d1fe834a2a44ce",
+        "panel-table-11-2190-7590": "9d2ddc5fed9a406b439e0eb85ff677195b360e0594f81f7b262115fb0b3967c1",
+        "panel-table-11-3960-7590": "ecc29ee89b280729d5078b0ff6a4ac46bc8efdaed528f820f136106592b0e176",
+        "panel-table-12-420-7590": "7b6e8b1cd01cb58560786ee28ac5e3165a8622c3df20f158655d33176f57ba10",
+        "panel-table-12-2190-7590": "b4421fe9547b03b6d9d1b1c49e6c8d33ea708865d115fd9ff851b5662cf529bd",
+        "panel-table-12-3960-7590": "1000f634a928f693ccc360027bae04090af0eb2b4b32a291d6801976ae027229",
+        "panel-table-13-420-7590": "853e1275298a73c05a3cb770e1508605d779f32104cdd29685cdb8d63ecc3fb2",
+        "panel-table-13-2190-7590": "b1dc160e60c930ab444920efae5b9686e8f676f9822dc08f146bafb534f40c57",
+        "panel-table-13-3960-7590": "d058b91e7375395de921475253f6639c118139f509eaf37f82eb15e793853bd5",
+        "panel-table-14-420-7590": "82891cb87eceebf79b96a34d4283013741f8d7f48fbf024019d3695325f0eff7",
+        "panel-table-14-2190-7590": "199574f08c38500283bf280c49215f0a21c18a917180b85098ee5446ccbf9b70"
+      }
+    }
+  },
+  "offline_backend_suite": {
+    "passed": 409,
+    "skipped": 1,
+    "duration_seconds": 211.61
+  }
+}

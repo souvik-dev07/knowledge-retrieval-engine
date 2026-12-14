@@ -151,3 +151,31 @@ def test_complex_display_dispatch_and_exact_structure_attestation(tmp_path, prop
     assert calls == [ident]
     assert any(b.get("evidence_origin") == "independent_source_crop" for b in result.blocks) is accepted
     assert any(issue.reason == "independent_transcription_mismatch" for issue in result.unresolved) is not accepted
+
+
+@pytest.mark.parametrize("kind, caption, count", [
+    ("heading", "Sample Table", 1),
+    ("paragraph", "Sample Table", 1),
+    ("paragraph", "See the table.", 0),
+    ("paragraph", "Unmatched Table", 0),
+])
+def test_panel_discovery_uses_source_caption_after_heading_demotion(monkeypatch, kind, caption, count):
+    from phase1.repair.structure import panel_tables
+    from phase1.repair.structure.layout import PageLayout, SourceText
+
+    columns = (16, 44, 72, 100, 128)
+    words = [SourceText(text, x, 20, 11, 5)
+             for text, x in zip(("Sample", "Table"), (16, 32))]
+    words.extend(SourceText(text, x, 35, 11, 5) for text, x in zip(("From", "To", "One", "Two", "Sum"), columns))
+    blocks = [{"id": "caption", "type": kind, "page": 1, "bbox": [16, 95, 44, 100], "content": caption}]
+    for index, y in enumerate((50, 58, 66)):
+        values = [str(100 + index + col) for col in range(5)]
+        words.extend(SourceText(text, x, y, 11, 5) for text, x in zip(values, columns))
+        blocks.append({"id": str(index), "type": "paragraph", "page": 1,
+                       "bbox": [16, 120-y-5, 139, 120-y], "content": " ".join(values)})
+    monkeypatch.setattr(panel_tables, "visible_words", lambda *_: (160, 120, words))
+    tables = [b for b in panel_tables.recover_panel_tables(blocks, lambda _: PageLayout(120, ()), object())
+              if b.get("grid_verified")]
+    assert len(tables) == count
+    if tables:
+        assert [cell["text"] for cell in tables[0]["rows"][-1]] == ["102", "103", "104", "105", "106"]

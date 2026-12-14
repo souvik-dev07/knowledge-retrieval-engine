@@ -16,6 +16,7 @@ import pytest
 from aws.bedrock import BedrockClient, BedrockError, BedrockImage, BedrockModelName
 from aws.infra import AWSClient
 from aws.payroll import Scope, Usage, UsageLedger
+from aws.payroll_persistence import PersistentUsageLedger
 from aws.s3 import S3Client, S3ObjectTooLargeError
 from phase1.extraction.service import DocumentExtractor
 from phase1.extraction.odl import ODLExtractionResult, PDFExtractor
@@ -328,7 +329,7 @@ def test_transport_retry_accounts_for_each_provider_attempt(tmp_path, monkeypatc
 
     monkeypatch.setattr("aws.bedrock._MODEL_LIMITERS", {})
     monkeypatch.setattr("aws.bedrock.time.sleep", lambda *_: None)
-    ledger = UsageLedger()
+    ledger = PersistentUsageLedger(tmp_path / "repair-usage.json")
     result = PDFRepair(lambda: BedrockClient(Runtime())).repair(
         extraction, source_pdf=pdf, job_id="retry", region="ap-south-1", ledger=ledger,
         budget=Usage(call_limit, 20_000, 10_000, Decimal(1), call_limit),

@@ -12,7 +12,7 @@ from aws.bedrock import (
     BedrockClient,
 )
 from aws.infra import AWSClient
-from aws.payroll import Usage, UsageLedger
+from aws.payroll import Usage
 from config import settings
 from phase1.extraction.odl import PDFExtractor
 from phase1.repair.contracts import RegionAttestation
@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None, *, bedrock_factory: Callable[[], Bedrock
     parser.add_argument("--run-root", type=Path, default=None, help="Write a complete report bundle under the run ID")
     parser.add_argument("--run-sha", default=None, help="Exact source commit when supplied by the runner")
     parser.add_argument("--workspace-id", default="cli")
+    parser.add_argument("--budget-state", type=Path, help="Durable cumulative repair budget journal")
     parser.add_argument("--max-calls", type=int, default=None)
     parser.add_argument("--max-input-tokens", type=int, default=None)
     parser.add_argument("--max-output-tokens", type=int, default=None)
@@ -76,7 +77,9 @@ def main(argv: list[str] | None = None, *, bedrock_factory: Callable[[], Bedrock
         source_pdf=args.source_pdf,
         workspace_id=args.workspace_id,
         budget=budget,
-        ledger=UsageLedger() if budget is not None else None,
+        budget_state_path=(args.budget_state or settings.PHASE1_REPAIR_BUDGET_STATE
+                           or (args.run_root or args.output.parent) / "repair-usage.json")
+        if budget is not None else None,
         odl_ms=odl_ms,
         deterministic_only=args.deterministic_only,
         attestations=attestations, image_allocation=args.image_allocation,
