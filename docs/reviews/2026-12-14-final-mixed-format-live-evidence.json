@@ -1,0 +1,804 @@
+{
+  "head_sha": "2dfc7cddf3135c057d0d8d5971500acc3b1bb8ec",
+  "code_base_sha": "cc1ce65b413d47292724ed7f4e56af0f2a63627a",
+  "branch": "rebuild",
+  "holdout_manifest": "docs/reviews/2026-12-14-mixed-format-holdout.json",
+  "regression_suite": {
+    "passed": 409,
+    "skipped": 1,
+    "failed": 0,
+    "errors": 0,
+    "duration_s": 151.5
+  },
+  "aws_odl": {
+    "lambda_billed_ms": 14267,
+    "lambda_gb_seconds": 41.9093,
+    "lambda_cost_usd": "0.000838",
+    "journal_used": true,
+    "max_attempts": 3,
+    "documents": [
+      {
+        "document_id": "irs_tax_tables",
+        "sha256": "fb82d748af260815c65e50591ec69cfb566e9c71ea7589abee06ac7de9a7be09",
+        "pages_expected": 27,
+        "upload_ms": 2830.76,
+        "odl_ms": 11041.41,
+        "inv_start_ms": 1797265609921,
+        "inv_end_ms": 1797265620963,
+        "page_metadata": {
+          "pages": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26
+          ],
+          "reported_page_count": 27,
+          "element_count": 663,
+          "ordered_block_count": 1875,
+          "image_count": 0,
+          "unresolved_image_count": 1,
+          "hybrid": true,
+          "save_images": false,
+          "confidential": false
+        },
+        "incomplete": true,
+        "incomplete_reasons": [
+          "incomplete_page_coverage"
+        ],
+        "markdown_chars": 159988
+      },
+      {
+        "document_id": "unseen_mistral_7b",
+        "sha256": "dfbac4e7035344b305c947481f2e7e8a02f7a24a563917eb6e47f6591d14c5ae",
+        "pages_expected": 9,
+        "upload_ms": 2457.62,
+        "odl_ms": 2330.89,
+        "inv_start_ms": 1797265623433,
+        "inv_end_ms": 1797265625764,
+        "page_metadata": {
+          "pages": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "reported_page_count": 9,
+          "element_count": 74,
+          "ordered_block_count": 140,
+          "image_count": 0,
+          "unresolved_image_count": 6,
+          "hybrid": true,
+          "save_images": false,
+          "confidential": false
+        },
+        "incomplete": false,
+        "incomplete_reasons": [],
+        "markdown_chars": 25050
+      },
+      {
+        "document_id": "unseen_fomc_sep_20241218",
+        "sha256": "c7db16b2c52b18048bde11ff09721273f542b9344a40aaf3931139c35918448e",
+        "pages_expected": 17,
+        "upload_ms": 888.1,
+        "odl_ms": 3330.55,
+        "inv_start_ms": 1797265626654,
+        "inv_end_ms": 1797265629984,
+        "page_metadata": {
+          "pages": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17
+          ],
+          "reported_page_count": 17,
+          "element_count": 933,
+          "ordered_block_count": 1109,
+          "image_count": 0,
+          "unresolved_image_count": 0,
+          "hybrid": true,
+          "save_images": false,
+          "confidential": false
+        },
+        "incomplete": false,
+        "incomplete_reasons": [],
+        "markdown_chars": 32093
+      }
+    ]
+  },
+  "selective_repair": {
+    "total_calls": 12,
+    "confirmed_calls": 12,
+    "uncertain_calls": 0,
+    "total_image_requests": 10,
+    "total_input_tokens": 23424,
+    "total_output_tokens": 2200,
+    "total_cost_usd": "0.00185679",
+    "blocked": false,
+    "per_doc": [
+      {
+        "document_id": "irs_tax_tables",
+        "status": "PARTIAL",
+        "calls_delta": 1,
+        "image_requests_delta": 0,
+        "input_tokens_delta": 1234,
+        "output_tokens_delta": 215,
+        "cost_usd_delta": "0.00007329",
+        "targets": 10,
+        "unresolved": 1,
+        "figures": 0,
+        "pages_rendered": 0,
+        "crops_sent": 0,
+        "rendering_ms": 0.0,
+        "wall_ms": 6470.88
+      },
+      {
+        "document_id": "unseen_mistral_7b",
+        "status": "PARTIAL",
+        "calls_delta": 6,
+        "image_requests_delta": 5,
+        "input_tokens_delta": 7791,
+        "output_tokens_delta": 406,
+        "cost_usd_delta": "0.00054060",
+        "targets": 19,
+        "unresolved": 4,
+        "figures": 5,
+        "pages_rendered": 5,
+        "crops_sent": 5,
+        "rendering_ms": 2123.21,
+        "wall_ms": 5816.74
+      },
+      {
+        "document_id": "unseen_fomc_sep_20241218",
+        "status": "PARTIAL",
+        "calls_delta": 5,
+        "image_requests_delta": 5,
+        "input_tokens_delta": 14399,
+        "output_tokens_delta": 1579,
+        "cost_usd_delta": "0.00124290",
+        "targets": 78,
+        "unresolved": 19,
+        "figures": 0,
+        "pages_rendered": 5,
+        "crops_sent": 5,
+        "rendering_ms": 1141.1,
+        "wall_ms": 9447.13
+      }
+    ]
+  },
+  "unresolved_by_doc": {
+    "irs_tax_tables": {
+      "image:figure_not_aligned_to_markdown": 1
+    },
+    "unseen_mistral_7b": {
+      "image:image_budget_deferred": 1,
+      "table:insufficient_source_table_grid": 3
+    },
+    "unseen_fomc_sep_20241218": {
+      "key_value:ungrounded_text_rewrite": 1,
+      "key_value:ungrounded_numeric_value": 5,
+      "key_value:image_budget_deferred": 13
+    }
+  },
+  "phase2_dryrun": [
+    {
+      "document_id": "irs_tax_tables",
+      "chunk_status": "PARTIAL",
+      "chunks": 53,
+      "approved": 128,
+      "deduplicated": 0,
+      "required_calls": 128,
+      "estimated_tokens": 110135,
+      "reserved_tokens": 333821,
+      "max_possible_cost_usd": "0.00667642",
+      "rejected": 0,
+      "structural_exclusions": 1010,
+      "genuine_unresolved": 2
+    },
+    {
+      "document_id": "unseen_mistral_7b",
+      "chunk_status": "PARTIAL",
+      "chunks": 18,
+      "approved": 18,
+      "deduplicated": 0,
+      "required_calls": 18,
+      "estimated_tokens": 5753,
+      "reserved_tokens": 22984,
+      "max_possible_cost_usd": "0.00045968",
+      "rejected": 0,
+      "structural_exclusions": 18,
+      "genuine_unresolved": 6
+    },
+    {
+      "document_id": "unseen_fomc_sep_20241218",
+      "chunk_status": "PARTIAL",
+      "chunks": 38,
+      "approved": 38,
+      "deduplicated": 7,
+      "required_calls": 31,
+      "estimated_tokens": 7666,
+      "reserved_tokens": 30612,
+      "max_possible_cost_usd": "0.00061224",
+      "rejected": 0,
+      "structural_exclusions": 115,
+      "genuine_unresolved": 6
+    }
+  ],
+  "phase2_live": {
+    "workspace_id": "final-live-cc1ce65",
+    "titan_summary": {
+      "total_calls": 183,
+      "confirmed_calls": 183,
+      "uncertain_calls": 0,
+      "total_input_tokens": 153633,
+      "total_cost_usd": "0.00307266",
+      "per_doc": [
+        {
+          "document_id": "irs_tax_tables",
+          "readiness_status": "PARTIAL",
+          "approved": 128,
+          "embedded": 128,
+          "cached": 0,
+          "deduplicated": 0,
+          "failed": 0,
+          "calls_attempted": 128,
+          "actual_input_tokens": 138629,
+          "confirmed_cost_usd": "0.00277258",
+          "wall_ms": 127388.89
+        },
+        {
+          "document_id": "unseen_mistral_7b",
+          "readiness_status": "PARTIAL",
+          "approved": 18,
+          "embedded": 18,
+          "cached": 0,
+          "deduplicated": 0,
+          "failed": 0,
+          "calls_attempted": 18,
+          "actual_input_tokens": 6231,
+          "confirmed_cost_usd": "0.00012462",
+          "wall_ms": 17941.11
+        },
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "readiness_status": "PARTIAL",
+          "approved": 38,
+          "embedded": 31,
+          "cached": 7,
+          "deduplicated": 7,
+          "failed": 0,
+          "calls_attempted": 31,
+          "actual_input_tokens": 8656,
+          "confirmed_cost_usd": "0.00017312",
+          "wall_ms": 31203.93
+        }
+      ]
+    },
+    "publications": {
+      "irs_tax_tables": {
+        "status": "PUBLISHED",
+        "wall_ms": 615.87,
+        "stage_timings_ms": {
+          "chunking": 0.02,
+          "embedding_preparation": 15.81,
+          "embedding_generation": 0.0,
+          "dense_indexing": 247.66,
+          "bm25_indexing": 146.01,
+          "knowledge_map": 119.92,
+          "commit": 53.76
+        },
+        "publication_id": "3828cef857a54f9b",
+        "dense_gen": "8f912ad054694a80",
+        "bm25_gen": "cbdbb95b6b074f41"
+      },
+      "unseen_mistral_7b": {
+        "status": "PUBLISHED",
+        "wall_ms": 88.51,
+        "stage_timings_ms": {
+          "chunking": 0.01,
+          "embedding_preparation": 0.55,
+          "embedding_generation": 0.0,
+          "dense_indexing": 58.65,
+          "bm25_indexing": 5.41,
+          "knowledge_map": 9.0,
+          "commit": 10.92
+        },
+        "publication_id": "cfdd1ef9a83341ae",
+        "dense_gen": "88d9eafac97b4be9",
+        "bm25_gen": "888278239135424c"
+      },
+      "unseen_fomc_sep_20241218": {
+        "status": "PUBLISHED",
+        "wall_ms": 153.74,
+        "stage_timings_ms": {
+          "chunking": 0.01,
+          "embedding_preparation": 2.06,
+          "embedding_generation": 0.0,
+          "dense_indexing": 87.88,
+          "bm25_indexing": 8.83,
+          "knowledge_map": 26.93,
+          "commit": 20.6
+        },
+        "publication_id": "96ae00c23d4f4787",
+        "dense_gen": "6f9ea93e260840db",
+        "bm25_gen": "9c53d0f53c3a4ac9"
+      },
+      "world_bank_population": {
+        "status": "DEGRADED",
+        "wall_ms": 427.11,
+        "stage_timings_ms": {
+          "dataset_registration": 80.31,
+          "bm25_indexing": 81.7,
+          "knowledge_map": 2.04,
+          "commit": 84.57
+        },
+        "publication_id": "3468d1dd62a644f1",
+        "bm25_gen": "027c5afd31514e2c"
+      },
+      "unseen_gdp": {
+        "status": "DEGRADED",
+        "wall_ms": 380.61,
+        "stage_timings_ms": {
+          "dataset_registration": 70.3,
+          "bm25_indexing": 74.58,
+          "knowledge_map": 0.96,
+          "commit": 75.1
+        },
+        "publication_id": "1ddc364946634fc7",
+        "bm25_gen": "aa4a0380587d4ae0"
+      },
+      "unseen_sp500": {
+        "status": "DEGRADED",
+        "wall_ms": 114.91,
+        "stage_timings_ms": {
+          "dataset_registration": 20.73,
+          "bm25_indexing": 20.78,
+          "knowledge_map": 1.17,
+          "commit": 24.41
+        },
+        "publication_id": "4c5898af5d9b48a8",
+        "bm25_gen": "f13189d86e234ddd"
+      }
+    },
+    "cow_preserved": true,
+    "workspace_isolation": {
+      "bm25_other_ws_hits": 0,
+      "dense_other_ws_hits": 0
+    },
+    "csv_checks": {
+      "world_bank_population": {
+        "columns": [
+          "Country Name",
+          "Country Code",
+          "Year",
+          "Value"
+        ],
+        "streamed_rows": 17460,
+        "expected_rows": 17460,
+        "first_row": [
+          "Aruba",
+          "ABW",
+          "1960",
+          "54922"
+        ],
+        "last_row": [
+          "Zimbabwe",
+          "ZWE",
+          "2025",
+          "16950795"
+        ]
+      },
+      "unseen_gdp": {
+        "columns": [
+          "Country Name",
+          "Country Code",
+          "Year",
+          "Value"
+        ],
+        "streamed_rows": 14811,
+        "expected_rows": 14811,
+        "first_row": [
+          "Aruba",
+          "ABW",
+          "1986",
+          "405586592.178771"
+        ],
+        "last_row": [
+          "Zimbabwe",
+          "ZWE",
+          "2025",
+          "51215643905.5886"
+        ]
+      },
+      "unseen_sp500": {
+        "columns": [
+          "Date",
+          "SP500",
+          "Dividend",
+          "Earnings",
+          "Consumer Price Index",
+          "Long Interest Rate",
+          "Real Price",
+          "Real Dividend",
+          "Real Earnings",
+          "PE10"
+        ],
+        "streamed_rows": 1872,
+        "expected_rows": 1872,
+        "first_row": [
+          "1871-01-01",
+          "4.44",
+          "0.26",
+          "0.4",
+          "12.46",
+          "5.32",
+          "120.38",
+          "7.05",
+          "10.85",
+          ""
+        ],
+        "last_row": [
+          "2026-12-01",
+          "7405.98",
+          "",
+          "",
+          "337.94",
+          "5.07",
+          "7405.98",
+          "",
+          "",
+          "38.33"
+        ]
+      }
+    },
+    "retrieval": {
+      "bm25_all_12": {
+        "queries": 12,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "precision_at_1": 1.0,
+        "mrr": 1.0,
+        "ndcg_at_3": 1.0,
+        "p50_ms": 2.11,
+        "p95_ms": 9.24,
+        "details": [
+          {
+            "query": "Tax Table 2,975 3,000 299 filing status",
+            "expected": "irs_tax_tables",
+            "hits": [
+              "irs_tax_tables",
+              "irs_tax_tables",
+              "irs_tax_tables"
+            ],
+            "rank": 1,
+            "latency_ms": 9.24
+          },
+          {
+            "query": "25,300 25,350 2,807 2,575 married filing jointly",
+            "expected": "irs_tax_tables",
+            "hits": [
+              "irs_tax_tables",
+              "irs_tax_tables",
+              "irs_tax_tables"
+            ],
+            "rank": 1,
+            "latency_ms": 2.11
+          },
+          {
+            "query": "Rolling buffer cache fixed size W equals 4 i mod W",
+            "expected": "unseen_mistral_7b",
+            "hits": [
+              "unseen_mistral_7b",
+              "unseen_mistral_7b",
+              "unseen_mistral_7b"
+            ],
+            "rank": 1,
+            "latency_ms": 2.34
+          },
+          {
+            "query": "Mistral 7B outperforms LLaMA 2 13B MMLU HellaSwag",
+            "expected": "unseen_mistral_7b",
+            "hits": [
+              "unseen_mistral_7b",
+              "unseen_mistral_7b",
+              "unseen_mistral_7b"
+            ],
+            "rank": 1,
+            "latency_ms": 5.32
+          },
+          {
+            "query": "Table 1 Change in real GDP Median 2024 2.5 2025 2.1 Longer run 1.8",
+            "expected": "unseen_fomc_sep_20241218",
+            "hits": [
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 3.18
+          },
+          {
+            "query": "Figure 1 Medians central tendencies ranges PCE inflation Unemployment rate",
+            "expected": "unseen_fomc_sep_20241218",
+            "hits": [
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 2.45
+          },
+          {
+            "query": "population Country Code Year Value",
+            "expected": "world_bank_population",
+            "hits": [
+              "world_bank_population",
+              "unseen_gdp",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 1.76
+          },
+          {
+            "query": "world_bank_population Country Name",
+            "expected": "world_bank_population",
+            "hits": [
+              "world_bank_population",
+              "unseen_gdp",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 1.44
+          },
+          {
+            "query": "gdp Country Code Year Value",
+            "expected": "unseen_gdp",
+            "hits": [
+              "unseen_gdp",
+              "world_bank_population",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 1.28
+          },
+          {
+            "query": "unseen_gdp Country Name",
+            "expected": "unseen_gdp",
+            "hits": [
+              "unseen_gdp",
+              "world_bank_population",
+              "unseen_sp500"
+            ],
+            "rank": 1,
+            "latency_ms": 1.38
+          },
+          {
+            "query": "Consumer Price Index Long Interest Rate PE10",
+            "expected": "unseen_sp500",
+            "hits": [
+              "unseen_sp500",
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 1.27
+          },
+          {
+            "query": "SP500 Real Dividend Real Earnings",
+            "expected": "unseen_sp500",
+            "hits": [
+              "unseen_sp500",
+              "irs_tax_tables",
+              "unseen_mistral_7b"
+            ],
+            "rank": 1,
+            "latency_ms": 1.14
+          }
+        ]
+      },
+      "bm25_pdf_6": {
+        "queries": 6,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "precision_at_1": 1.0,
+        "mrr": 1.0,
+        "ndcg_at_3": 1.0,
+        "p50_ms": 3.18,
+        "p95_ms": 9.24,
+        "details": [
+          {
+            "query": "Tax Table 2,975 3,000 299 filing status",
+            "expected": "irs_tax_tables",
+            "hits": [
+              "irs_tax_tables",
+              "irs_tax_tables",
+              "irs_tax_tables"
+            ],
+            "rank": 1,
+            "latency_ms": 9.24
+          },
+          {
+            "query": "25,300 25,350 2,807 2,575 married filing jointly",
+            "expected": "irs_tax_tables",
+            "hits": [
+              "irs_tax_tables",
+              "irs_tax_tables",
+              "irs_tax_tables"
+            ],
+            "rank": 1,
+            "latency_ms": 2.11
+          },
+          {
+            "query": "Rolling buffer cache fixed size W equals 4 i mod W",
+            "expected": "unseen_mistral_7b",
+            "hits": [
+              "unseen_mistral_7b",
+              "unseen_mistral_7b",
+              "unseen_mistral_7b"
+            ],
+            "rank": 1,
+            "latency_ms": 2.34
+          },
+          {
+            "query": "Mistral 7B outperforms LLaMA 2 13B MMLU HellaSwag",
+            "expected": "unseen_mistral_7b",
+            "hits": [
+              "unseen_mistral_7b",
+              "unseen_mistral_7b",
+              "unseen_mistral_7b"
+            ],
+            "rank": 1,
+            "latency_ms": 5.32
+          },
+          {
+            "query": "Table 1 Change in real GDP Median 2024 2.5 2025 2.1 Longer run 1.8",
+            "expected": "unseen_fomc_sep_20241218",
+            "hits": [
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 3.18
+          },
+          {
+            "query": "Figure 1 Medians central tendencies ranges PCE inflation Unemployment rate",
+            "expected": "unseen_fomc_sep_20241218",
+            "hits": [
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 2.45
+          }
+        ]
+      },
+      "dense_pdf_6": {
+        "queries": 6,
+        "recall_at_1": 1.0,
+        "recall_at_3": 1.0,
+        "precision_at_1": 1.0,
+        "mrr": 1.0,
+        "ndcg_at_3": 1.0,
+        "p50_ms": 5.09,
+        "p95_ms": 6.27,
+        "details": [
+          {
+            "query": "Tax Table 2,975 3,000 299 filing status",
+            "expected": "irs_tax_tables",
+            "hits": [
+              "irs_tax_tables",
+              "irs_tax_tables",
+              "irs_tax_tables"
+            ],
+            "rank": 1,
+            "latency_ms": 6.27
+          },
+          {
+            "query": "25,300 25,350 2,807 2,575 married filing jointly",
+            "expected": "irs_tax_tables",
+            "hits": [
+              "irs_tax_tables",
+              "irs_tax_tables",
+              "irs_tax_tables"
+            ],
+            "rank": 1,
+            "latency_ms": 4.16
+          },
+          {
+            "query": "Rolling buffer cache fixed size W equals 4 i mod W",
+            "expected": "unseen_mistral_7b",
+            "hits": [
+              "unseen_mistral_7b",
+              "unseen_mistral_7b",
+              "irs_tax_tables"
+            ],
+            "rank": 1,
+            "latency_ms": 5.04
+          },
+          {
+            "query": "Mistral 7B outperforms LLaMA 2 13B MMLU HellaSwag",
+            "expected": "unseen_mistral_7b",
+            "hits": [
+              "unseen_mistral_7b",
+              "unseen_mistral_7b",
+              "unseen_mistral_7b"
+            ],
+            "rank": 1,
+            "latency_ms": 5.07
+          },
+          {
+            "query": "Table 1 Change in real GDP Median 2024 2.5 2025 2.1 Longer run 1.8",
+            "expected": "unseen_fomc_sep_20241218",
+            "hits": [
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 5.28
+          },
+          {
+            "query": "Figure 1 Medians central tendencies ranges PCE inflation Unemployment rate",
+            "expected": "unseen_fomc_sep_20241218",
+            "hits": [
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218",
+              "unseen_fomc_sep_20241218"
+            ],
+            "rank": 1,
+            "latency_ms": 5.09
+          }
+        ]
+      }
+    },
+    "peak_rss_kb": 216364,
+    "storage_bytes": 31599907
+  },
+  "vector_integrity": {
+    "cached_vectors": 177,
+    "invalid_vectors": 0
+  },
+  "total_live_cost_usd": "0.00576745",
+  "approved_ceiling_usd": "0.095"
+}
