@@ -291,31 +291,52 @@ Metadata matches are candidate preferences. An explicit user restriction can
 narrow the authorized scope. Otherwise the caller keeps a broader-search
 fallback, including when there are no matching headings or schema labels.
 
-## 5. Phase 3: Retrieval
+## 5. Phase 3: Intelligent retrieval and grounded answers
 
-Start with deterministic requirement-aware routing, hybrid retrieval and structured execution. Candidate-scoped BM25 optimization, selective context resolution and retrieval benchmarks are planned Phase 3 work. No mandatory PageIndex, OKF fact extraction, graph traversal or LAYA call.
+**Status:** Proposed at `122d4c9` on `rebuild`. Phase 1 and Phase 2 are
+accepted development baselines. Phase 3 consumes their committed artifacts,
+including partial PDF coverage and CSV datasets with lexical and structured
+capabilities. The qualified document ranking and local search timings are
+baseline controls for future end to end evidence and answer checks.
 
 ```mermaid
-flowchart TD
-    A[User query] --> B[Authorization and snapshot resolution]
-    B --> C[Identify requirements and source scope]
-    C --> D[Knowledge Map: select ready capabilities]
-    D --> E[Discovery requirement]
-    D --> F[Structured requirement]
-    E --> G[BM25 and dense search]
-    G --> H[Compatible rank fusion]
-    H --> I[Bounded rerank if justified]
-    I --> J[Fetch original evidence and bounded surrounding context]
-    F --> K[Deterministic full-selection execution]
-    J --> L[Join evidence by requirement ID]
-    K --> L
-    L --> M[Verify support, provenance and completeness]
-    M --> N{Sufficient evidence?}
-    N -->|Yes| O[Deterministic answer or bounded synthesis]
-    N -->|No| P[Explicit partial, clarification or failure state]
+flowchart LR
+    A["Authorized query"] --> B["Pin one committed workspace view"]
+    B --> C["Interpret and bind requirements"]
+    C --> D["Discover sources and capabilities"]
+    D --> E["Direct passage, BM25, Dense or hybrid"]
+    D --> F["Exact structured execution"]
+    E --> G["Resolve canonical evidence and fill gaps"]
+    G -->|"Only for unmet requirements in soft scope"| H["One wider authorized pass"]
+    H --> G
+    G --> I["Verify coverage and bind citations"]
+    F --> I
+    I --> J["Direct rendering or one bounded synthesis call"]
+    J --> K["Check live authorization before delivery"]
+    K --> L["Answer, partial, clarification or refusal"]
 ```
 
-Structured execution results are mandatory evidence, not candidates for reciprocal rank fusion (RRF). Failed search is not proof that information is absent. Reserve finishing capacity before optional model/tool work. Validate final wording against evidence before delivery.
+| Decision | Phase 3 behavior |
+|---|---|
+| Query understanding | Deterministic requirement parsing and schema binding with explicit ambiguity and dependencies |
+| Snapshot and discovery | Use one authorized committed view for discovery, scoring, evidence hydration and typed data reads. The Knowledge Map proposes candidate sources. Explicit user scope remains a hard boundary |
+| Search | Prefer direct resolution, BM25, Dense or a compatible hybrid based on evidence needs. Use one query embedding when needed and reuse it in the wider pass. Apply authorized generation filters before top K |
+| Evidence | Resolve index hits to versioned canonical spans and verified typed results. Expand context only when a required definition, unit, header or qualification is missing. Preserve conflicting source claims with separate citations |
+| Structured execution | Use the accepted typed dataset stream and verified PDF grids with allowlisted operations. Require complete selections for totals and preserve exact decimal arithmetic and replayable calculation provenance |
+| Answer and delivery | Render exact claims directly. Permit one bounded synthesis attempt for narrative answers and validate its claim and citation bindings. Recheck access, deletion and relevant versions before releasing factual content |
+| Telemetry | Measure local and remote latency separately. Track requirement coverage, attempts, actual and reserved tokens, confirmed and uncertain cost, and partial outcomes |
+
+The smallest slice is an authenticated exact PDF lookup from a committed map
+and scoped BM25 through canonical passage hydration, citation binding, and the
+delivery gate. It uses real temporary Phase 2 stores and zero provider calls.
+The first acceptance cases cover the exact page and span, an excluded foreign
+decoy, replacement during the query, and deletion before delivery.
+
+The full [Phase 3 build spec](../docs/specs/0009-phase3-grounded-retrieval.md)
+defines reusable code, missing capabilities, typed contracts, routing and
+fallback rules, example flows, budgets, failure states, tradeoffs, and the
+ordered implementation plan. LAYA stays off. The design uses the existing
+providers and stores and has no neural reranker or mandatory graph database.
 
 ## 6. Phase 4: Evaluation
 
