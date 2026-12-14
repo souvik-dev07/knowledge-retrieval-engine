@@ -221,7 +221,7 @@ def test_stale_approvals_strict_manual_gate_and_partial_recovery(tmp_path):
     ws_dir = tmp_path / "ws"
     sample_dir = _make_simple_doc(ws_dir / "sample", "sample", count=1)
     doc_dir = _make_simple_doc(ws_dir / "1706.03762v7", "1706.03762v7", count=3)
-    big_dir = _make_simple_doc(ws_dir / "big", "big", count=1010)
+    big_dir = _make_simple_doc(ws_dir / "big", "big", count=1015)
 
     def _pin_doc(d: Path, doc_name: str) -> dict[str, ApprovedApprovalRecord]:
         raw = d / "embedding_inputs.json"
@@ -261,7 +261,7 @@ def test_stale_approvals_strict_manual_gate_and_partial_recovery(tmp_path):
     )
     assert rep_manual.source_verified_inputs == 15
     assert rep_manual.auto_admitted_inputs == 0
-    assert rep_manual.pending_review_inputs >= 999
+    assert rep_manual.pending_review_inputs > 1000
 
     # Partial failure recovery
     cache = EmbeddingCache()
