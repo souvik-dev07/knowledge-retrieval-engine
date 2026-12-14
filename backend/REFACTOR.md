@@ -373,6 +373,7 @@ Write and test one phase at a time. Do not introduce a new capability to compens
 
 ## 9. Existing audit findings to carry forward
 
+
 These are findings from the earlier static inspection of `a408907`, not newly reproduced failures. Paths below are relative to `backend/src/`. Some are design gaps or risks rather than confirmed runtime bugs. The deployed ODL implementation may differ from the repository.
 
 | ID | Finding | Evidence |
@@ -464,3 +465,13 @@ Phase 2 includes embedding preparation, indexing, dataset registration and the W
 - Automatic semantic cross-document relationship extraction (Phase 2 storage and committed discovery of caller-verified `VerifiedRelationship` links are now implemented).
 - Differential document ingestion (changed-page detection, differential extraction, and selective page remapping) for consideration after Phase 4; current replacement reprocesses the changed document while Copy-on-Write workspace snapshots preserve unchanged documents without reprocessing.
 - Slack, Jira, and enterprise chat integrations with workspace permissions and human approval before external AI replies.
+
+## Phase 1 and Phase 2 baseline closure (2026-12-14)
+
+Phase 1 and Phase 2 are accepted as verified development baselines at `95a9049` (`409 passed, 1 skipped` in `151.50s` with isolated `tmp_path` fixtures, plus clean-start six-document live qualification at `$0.00576745` total cost against the `$0.095` ceiling: ODL `3` calls `$0.000838`, selective repair `12` calls `$0.00185679`, Titan V2 `183` calls `$0.00307266`). Phase 3 retrieval remains unimplemented.
+
+- **Document-level retrieval vs evidence-level accuracy**: Frozen standalone retrieval reached `1.000` `Recall@1`, `MRR`, and `nDCG@3` across `12` BM25 mixed-format queries and `6` Dense PDF queries, while source-level fidelity preserves truthful withholding where extraction or repair is incomplete (`unseen_mistral_7b` retains `3` `insufficient_source_table_grid` tables and `1` `image_budget_deferred`; `unseen_fomc_sep_20241218` rejected `5` `ungrounded_numeric_value` and `1` `ungrounded_text_rewrite` proposals plus `13` deferred images; complex multi-line math displays and unattested handwritten OCR remain withheld).
+- **Local search latency vs end-to-end query latency**: Measured local index search latencies (`BM25 p50=2.11ms / p95=9.24ms`; `Dense p50=5.09ms / p95=6.27ms`) exclude remote Bedrock Titan V2 query embedding network calls required for end-to-end semantic search.
+- **Successful publication vs complete extraction**: `CombinedBaselinePipeline` atomically `PUBLISHED` all `3` PDFs (`cow_preserved=True`, `0` foreign workspace hits) and committed all `3` CSV datasets (`100%` exact row, column, decimal, and null verification under `header_policy="first_row"`), while document readiness remains truthfully `PARTIAL` where unresolved evidence exists and CSV datasets remain `DEGRADED` until dense schema descriptor embedding is integrated into dataset publication.
+
+Evidence: [final mixed-format live report](../docs/reviews/2026-12-14-final-mixed-format-live-report.md) and [live evidence JSON](../docs/reviews/2026-12-14-final-mixed-format-live-evidence.json).

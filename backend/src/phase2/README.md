@@ -105,3 +105,7 @@ All workspace IDs and artifact paths are supplied by an authorized caller.
 Map transactions are local to SQLite. Candidate matches remain soft and allow
 broader workspace search. Phase 3 plans include candidate-scoped BM25,
 selective context resolution and retrieval benchmarking.
+
+## Accepted baseline status (2026-12-14)
+
+Phase 2 is accepted as a verified development baseline at `95a9049` (`409` offline tests passing with isolated `tmp_path` fixtures; zero dependencies on deleted `backend/output/`). Clean-start live qualification across `6` frozen documents (`3` PDFs, `3` CSVs) verified `183/183` Titan V2 calls (`$0.00307266`, `177` unique normalized 1024-dim vectors, `0` retries), `PUBLISHED` atomic CoW PDF commits, `DEGRADED` CSV commits (`header_policy="first_row"`, `100%` exact row/value fidelity, dense schema descriptor embedding deferred outside `publish_dataset`), `cow_preserved=True` on incremental addition, `0` foreign workspace hits, and `1.000` document-level `Recall@1`/`MRR`/`nDCG@3` on frozen BM25 (`12` queries, local `p50=2.11ms`) and Dense (`6` queries, local `p50=5.09ms`, excluding Bedrock query embedding latency) benchmarks. See [final mixed-format live report](../../../docs/reviews/2026-12-14-final-mixed-format-live-report.md).
