@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "frozen_on": "2026-12-14",
+  "head_sha": "0b8a0af5895e56948b9efb34ba94dfc7f8e0c350",
+  "branch": "rebuild",
+  "documents": [
+    {
+      "id": "irs_tax_tables",
+      "kind": "pdf",
+      "status": "previously_tested",
+      "url": "https://www.irs.gov/pub/irs-prior/i1040tt--2024.pdf",
+      "sha256": "fb82d748af260815c65e50591ec69cfb566e9c71ea7589abee06ac7de9a7be09",
+      "pages": 27,
+      "expected_evidence": [
+        {"id": "irs-p3-last", "page": 3, "expected": "panel-table-3-3960-6216 last row: 2,975 to 3,000 -> 299 across 4 columns"},
+        {"id": "irs-p4-first", "page": 4, "expected": "panel-table-4-420-7590 first row: 3,000 to 3,050 -> 303 across 4 columns, 0 numeric headings"},
+        {"id": "irs-p6-25300", "page": 6, "expected": "panel-table-6-2190-7590 row: 25,300 to 25,350 -> 2,807 / 2,575 / 2,807 / 2,708"}
+      ],
+      "acceptance": "Reuse saved native ODL and cached Titan V2 vectors; verify zero numeric headings and intact panel tables."
+    },
+    {
+      "id": "world_bank_population",
+      "kind": "csv",
+      "status": "previously_tested",
+      "url": "https://raw.githubusercontent.com/datasets/population/master/data/population.csv",
+      "sha256": "6d7c008acfdb28e920e268b10a15e64839d4308c3e24d767e84635e5a5e895f6",
+      "rows": 17460,
+      "columns": ["Country Name", "Country Code", "Year", "Value"],
+      "expected_evidence": [
+        {"id": "wb-first", "row": 1, "expected": "Aruba, ABW, 1960, 54922"},
+        {"id": "wb-last", "row": 17460, "expected": "Zimbabwe, ZWE, 2025, 16950795"}
+      ],
+      "acceptance": "Exact 4-column schema, 17,460 logical rows, OKF descriptor discovery, zero row-level embedding."
+    },
+    {
+      "id": "unseen_mistral_7b",
+      "kind": "pdf",
+      "status": "genuinely_unseen",
+      "url": "https://arxiv.org/pdf/2310.06825",
+      "sha256": "dfbac4e7035344b305c947481f2e7e8a02f7a24a563917eb6e47f6591d14c5ae",
+      "pages": 9,
+      "expected_evidence": [
+        {"id": "mistral-title", "page": 1, "expected": "Mistral 7B, arXiv:2310.06825v1, 7-billion-parameter language model"},
+        {"id": "mistral-fig2", "page": 3, "expected": "Figure 2: Rolling buffer cache, fixed size W = 4, position i mod W"},
+        {"id": "mistral-bench", "page": 4, "expected": "Figure 4 / benchmark table comparing Mistral 7B vs LLaMA 2 7B (MMLU 44.4%, HellaSwag 77.1%) and 13B (MMLU 55.6%, HellaSwag 80.7%)"}
+      ],
+      "acceptance": "Full 9-page coverage, accurate headings, rolling buffer cache figure/text, and benchmark values without hallucination."
+    },
+    {
+      "id": "unseen_fomc_sep_20241218",
+      "kind": "pdf",
+      "status": "genuinely_unseen",
+      "url": "https://www.federalreserve.gov/monetarypolicy/files/fomcprojtabl20241218.pdf",
+      "sha256": "c7db16b2c52b18048bde11ff09721273f542b9344a40aaf3931139c35918448e",
+      "pages": 17,
+      "expected_evidence": [
+        {"id": "fomc-t1-gdp", "page": 2, "expected": "Table 1 Change in real GDP Median: 2024=2.5, 2025=2.1, 2026=2.0, 2027=1.9, Longer run=1.8"},
+        {"id": "fomc-fig1", "page": 3, "expected": "Figure 1 Medians, central tendencies, and ranges of economic projections, 2024-27 and over the longer run (Real GDP, Unemployment rate, PCE inflation)"}
+      ],
+      "acceptance": "Preserve Table 1 columns/signs/periods without fabricating chart numbers; keep ambiguous chart spans partial if unverified."
+    },
+    {
+      "id": "unseen_gdp",
+      "kind": "csv",
+      "status": "genuinely_unseen",
+      "url": "https://raw.githubusercontent.com/datasets/gdp/master/data/gdp.csv",
+      "sha256": "163b0b60d993566b2ab6266e527c0f66d9215660de457d1794c06d0e9fae1c61",
+      "rows": 14811,
+      "columns": ["Country Name", "Country Code", "Year", "Value"],
+      "expected_evidence": [
+        {"id": "gdp-first", "row": 1, "expected": "Aruba, ABW, 1986, 405586592.178771"},
+        {"id": "gdp-last", "row": 14811, "expected": "Zimbabwe, ZWE, 2025, 51215643905.5886"}
+      ],
+      "acceptance": "Exact 4-column schema, 14,811 logical rows, decimal precision preserved, OKF descriptor indexed."
+    },
+    {
+      "id": "unseen_sp500",
+      "kind": "csv",
+      "status": "genuinely_unseen",
+      "url": "https://raw.githubusercontent.com/datasets/s-and-p-500/master/data/data.csv",
+      "sha256": "fbc16004c823bea62372940ca733ead0a84a1f24d8a55862ef059f63551ecf1d",
+      "rows": 1872,
+      "columns": ["Date", "SP500", "Dividend", "Earnings", "Consumer Price Index", "Long Interest Rate", "Real Price", "Real Dividend", "Real Earnings", "PE10"],
+      "expected_evidence": [
+        {"id": "sp500-first", "row": 1, "expected": "1871-01-01, SP500=4.44, Dividend=0.26, Earnings=0.4, CPI=12.46, PE10=null/empty"},
+        {"id": "sp500-last", "row": 1872, "expected": "2026-12-01, SP500=7405.98, Dividend=null/empty, Earnings=null/empty, PE10=38.33"}
+      ],
+      "acceptance": "Exact 10-column schema, 1,872 logical rows, nulls/empty strings preserved, incremental CoW addition without reprocessing prior docs."
+    }
+  ]
+}
