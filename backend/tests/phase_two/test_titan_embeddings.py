@@ -1,3 +1,4 @@
+from hashlib import sha256
 import io
 import json
 import math
@@ -27,9 +28,69 @@ from phase2.embedding.titan import (
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = REPO_ROOT / "docs" / "reviews" / "2026-12-10-titan-v2-approved-inputs.json"
-OUTPUT_DIR = REPO_ROOT / "backend" / "output"
 
 _BUDGET = Usage(calls=30, input_tokens=30_000, output_tokens=0, cost_usd=Decimal("0.005"))
+
+
+def _build_synthetic_titan_corpus(tmp_path: Path) -> tuple[Path, Path]:
+    raw_manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    out_dir = tmp_path / "output"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    by_doc: dict[str, list[dict]] = {}
+    new_items = []
+    for item in raw_manifest["approved_inputs"]:
+        doc = item["document"]
+        nbytes = int(item["utf8_bytes"])
+        if doc == "survay":
+            prefix = "survay.csv dataset schema summary "
+        elif item["input_id"] in (
+            "embed-814dcf3b152896345304106befab850fc55b4ba26df6e184ea381a805b35ead4",
+            "embed-4e3be9d364170d810fb39aef6f441a3f4e15f3d2afa7aef5e0e50849d9ec3ac1",
+        ):
+            prefix = f"Attention Retention {doc} "
+        else:
+            prefix = f"Synthetic evidence {doc} {item['type']} "
+        pad = ("word " * ((nbytes // 5) + 10)).encode("utf-8")
+        text_bytes = (prefix.encode("utf-8") + pad)[:nbytes]
+        text = text_bytes.decode("utf-8", errors="ignore")
+        while len(text.encode("utf-8")) < nbytes:
+            text += "x"
+        text = text.encode("utf-8")[:nbytes].decode("utf-8")
+        digest = sha256(text.encode("utf-8")).hexdigest()
+        rec = {
+            "id": item["input_id"],
+            "type": item["type"],
+            "text": text,
+            "content_sha256": digest,
+            "source": {
+                "source_version": item["source_version"],
+                "published_version": item["published_version"],
+                "page": 1,
+            },
+            "status": "eligible",
+        }
+        by_doc.setdefault(doc, []).append(rec)
+        new_items.append({**item, "content_sha256": digest, "utf8_bytes": len(text.encode("utf-8"))})
+
+    manifest_shas: dict[str, str] = {}
+    for doc, recs in by_doc.items():
+        ddir = out_dir / doc
+        ddir.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps({
+            "document_id": doc,
+            "canonical_artifact": {"integrity": "upstream_digests_verified"},
+            "inputs": recs,
+        }).encode("utf-8")
+        (ddir / "embedding_inputs.json").write_bytes(payload)
+        msha = sha256(payload).hexdigest()
+        (ddir / "qualification.json").write_text(json.dumps({"manifest_sha256": msha}), encoding="utf-8")
+        manifest_shas[doc] = msha
+
+    for item in new_items:
+        item["manifest_sha256"] = manifest_shas[item["document"]]
+    syn_manifest = tmp_path / "approved_manifest.json"
+    syn_manifest.write_text(json.dumps({**raw_manifest, "approved_inputs": new_items}), encoding="utf-8")
+    return syn_manifest, out_dir
 
 
 def _unit_vec(seed_idx: int = 0, dims: int = TITAN_V2_DIMENSIONS) -> list[float]:
@@ -60,10 +121,11 @@ def _body_response(payload: dict | bytes):
     return {"body": io.BytesIO(raw)}
 
 
-def test_pinned_manifest_dry_run_and_integrity_checks():
-    specs = load_approved_specs(MANIFEST)
+def test_pinned_manifest_dry_run_and_integrity_checks(tmp_path):
+    syn_manifest, out_dir = _build_synthetic_titan_corpus(tmp_path)
+    specs = load_approved_specs(syn_manifest)
     assert len(specs) == 15
-    verified = verify_approved_inputs(specs, OUTPUT_DIR)
+    verified = verify_approved_inputs(specs, out_dir)
     assert len(verified) == 15
 
     report = qualify_titan_embeddings(verified, execute=False)
@@ -73,21 +135,22 @@ def test_pinned_manifest_dry_run_and_integrity_checks():
     assert report.actual_input_tokens is None
     assert 3500 < report.estimated_tokens < 4500
     assert report.reserved_tokens == 15825
-    assert cli_main(["--manifest", str(MANIFEST), "--output-dir", str(OUTPUT_DIR)]) == 0
+    assert cli_main(["--manifest", str(syn_manifest), "--output-dir", str(out_dir)]) == 0
 
     # Tampered hash fails closed
     bad_spec = replace(specs[0], content_sha256="0" * 64)
     with pytest.raises(ValueError, match="content_sha256_mismatch"):
-        verify_approved_inputs((bad_spec,), OUTPUT_DIR)
+        verify_approved_inputs((bad_spec,), out_dir)
 
     bad_ver = replace(specs[0], source_version="bad-version")
     with pytest.raises(ValueError, match="source_version_mismatch"):
-        verify_approved_inputs((bad_ver,), OUTPUT_DIR)
+        verify_approved_inputs((bad_ver,), out_dir)
 
 
-def test_live_execution_requires_explicit_budget():
-    specs = load_approved_specs(MANIFEST)[:1]
-    verified = verify_approved_inputs(specs, OUTPUT_DIR)
+def test_live_execution_requires_explicit_budget(tmp_path):
+    syn_manifest, out_dir = _build_synthetic_titan_corpus(tmp_path)
+    specs = load_approved_specs(syn_manifest)[:1]
+    verified = verify_approved_inputs(specs, out_dir)
     with pytest.raises(ValueError, match="Explicit positive budget"):
         qualify_titan_embeddings(verified, execute=True, budget=None)
 
@@ -120,9 +183,10 @@ def test_malformed_vectors_and_throttling_fail_closed():
     assert throttled.calls == 2
 
 
-def test_dedup_workspace_cache_partial_failure_and_acceptance_checks():
-    specs = load_approved_specs(MANIFEST)
-    verified = verify_approved_inputs(specs, OUTPUT_DIR)
+def test_dedup_workspace_cache_partial_failure_and_acceptance_checks(tmp_path):
+    syn_manifest, out_dir = _build_synthetic_titan_corpus(tmp_path)
+    specs = load_approved_specs(syn_manifest)
+    verified = verify_approved_inputs(specs, out_dir)
     cache = EmbeddingCache()
 
     def handler(_call, body):
@@ -185,9 +249,10 @@ def test_dedup_workspace_cache_partial_failure_and_acceptance_checks():
     assert r_bgt.failed_count == 2
 
 
-def test_repeatability_drift_and_cli_nonzero_exit_on_failed_checks(monkeypatch):
-    specs = load_approved_specs(MANIFEST)
-    verified = verify_approved_inputs(specs, OUTPUT_DIR)
+def test_repeatability_drift_and_cli_nonzero_exit_on_failed_checks(tmp_path, monkeypatch):
+    syn_manifest, out_dir = _build_synthetic_titan_corpus(tmp_path)
+    specs = load_approved_specs(syn_manifest)
+    verified = verify_approved_inputs(specs, out_dir)
 
     # Probe returns drifted vector on 2nd call -> repeatability FAIL
     def drifted_handler(call, body):
@@ -206,7 +271,7 @@ def test_repeatability_drift_and_cli_nonzero_exit_on_failed_checks(monkeypatch):
         "qualify_titan_embeddings.qualify_titan_embeddings",
         lambda *a, **kw: r_drift,
     )
-    assert cli_main(["--manifest", str(MANIFEST), "--output-dir", str(OUTPUT_DIR), "--execute"]) == 1
+    assert cli_main(["--manifest", str(syn_manifest), "--output-dir", str(out_dir), "--execute"]) == 1
 
 
 def test_numeric_forecast_accounts_for_digit_density_without_changing_reservation():

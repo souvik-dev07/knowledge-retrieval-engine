@@ -6,10 +6,13 @@ import json
 import math
 import shutil
 from collections import Counter
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 from phase1.publication.coverage import classify_block
+from phase2.chunking.service import ContextAwareChunker
+from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 from phase2.indexing import (
     BM25LexicalIndexStore,
     LexicalIndexConfig,
@@ -20,8 +23,86 @@ from phase2.indexing import (
     tokenize_lexical,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-OUTPUT_DIR = REPO_ROOT / "backend" / "output"
+
+def _make_lexical_doc(
+    doc_dir: Path,
+    doc_id: str,
+    *,
+    texts: list[str],
+    rejected_count: int = 0,
+    unresolved_count: int = 0,
+    structural_count: int = 0,
+) -> Path:
+    doc_dir.mkdir(parents=True, exist_ok=True)
+    blocks = [{"id": "h1", "type": "heading", "level": 1, "content": doc_id, "page": 1}]
+    parts = [f"# {doc_id}"]
+    for i, body in enumerate(texts):
+        if i > 0:
+            blocks.append({"id": f"sh{i}", "type": "heading", "level": 2, "content": f"Sec {i}", "page": 1})
+            parts.append(f"## Sec {i}")
+        blocks.append({"id": f"p{i}", "type": "paragraph", "content": body, "page": 1})
+        parts.append(body)
+    md = "\n\n".join(parts) + "\n"
+    (doc_dir / "repaired.md").write_text(md, encoding="utf-8")
+    blocks_payload = {
+        "document_id": doc_id,
+        "filename": f"{doc_id}.pdf",
+        "source_version": f"sv-{doc_id}",
+        "published_version": f"pv-{doc_id}",
+        "publication_schema": 2,
+        "document_status": "PARTIAL" if (rejected_count or unresolved_count) else "COMPLETE",
+        "source_pages": [1],
+        "markdown_sha256": sha256(md.encode("utf-8")).hexdigest(),
+        "blocks": blocks,
+        "headings": [],
+        "figures": {},
+    }
+    (doc_dir / "blocks.json").write_text(json.dumps(blocks_payload), encoding="utf-8")
+    chunked = ContextAwareChunker().chunk(md, blocks_payload)
+    chunked_bytes = json.dumps(chunked).encode("utf-8")
+    (doc_dir / "chunked.json").write_bytes(chunked_bytes)
+    emb_bytes = encode_manifest(
+        build_embedding_inputs(
+            chunked,
+            artifact_sha256=sha256(chunked_bytes).hexdigest(),
+            integrity="chunked.json",
+        )
+    )
+    emb_data = json.loads(emb_bytes.decode("utf-8"))
+    eligible_count = len(texts) - rejected_count
+    assert eligible_count >= 1
+    rejections = []
+    for r in emb_data["inputs"][eligible_count:]:
+        rejections.append({
+            "input_id": r["id"],
+            "source_version": r["source"]["source_version"],
+            "published_version": r["source"]["published_version"],
+            "reason": "policy_sparse_table",
+        })
+    for idx in range(unresolved_count):
+        emb_data["inputs"].append({
+            "id": f"unres-{doc_id}-{idx}",
+            "type": "formula",
+            "text": "",
+            "content_sha256": "0" * 64,
+            "source": {"source_version": f"sv-{doc_id}", "published_version": f"pv-{doc_id}", "page": 1},
+            "status": "unresolved",
+            "reason": "formula_structure_unverified",
+        })
+    for idx in range(structural_count):
+        emb_data["inputs"].append({
+            "id": f"struct-{doc_id}-{idx}",
+            "type": "caption",
+            "text": "Caption text",
+            "content_sha256": "1" * 64,
+            "source": {"source_version": f"sv-{doc_id}", "published_version": f"pv-{doc_id}", "page": 1},
+            "status": "excluded",
+            "reason": "standalone_caption",
+        })
+    (doc_dir / "embedding_inputs.json").write_text(json.dumps(emb_data), encoding="utf-8")
+    if rejections:
+        (doc_dir / "evidence_rejections.json").write_text(json.dumps({"rejections": rejections}), encoding="utf-8")
+    return doc_dir
 
 
 def test_empty_workbook_sheet_classified_excluded_while_failed_table_remains_unresolved():
@@ -80,9 +161,38 @@ def test_bm25_scores_match_independent_reference_and_tie_breaking(tmp_path):
 
 
 def test_full_corpus_lexical_coverage_dataset_discovery_and_frozen_queries(tmp_path):
+    corpus_dir = tmp_path / "corpus"
+    named_docs = [
+        ("NFHS_5_India_Districts_Factsheet_Data", "NFHS-5 India Districts Factsheet structured dataset summary."),
+        ("2022050694-NFRA-Annual-Report", "National Financial Reporting Authority NFRA annual audit report."),
+        ("1706.03762v7", "Multi-head attention and scaled dot-product transformer architecture."),
+        ("SEC-Form-10Q", "SEC Form 10-Q quarterly financial filing."),
+        ("Newsletter-NITI-SandhanOct-25", "NITI Sandhan October newsletter highlights."),
+    ]
+    # Build 20 docs (8 indexed/complete, 12 partial) totaling 1122 indexed, 61 rejected, 367 unresolved, 1181 structural
+    for idx in range(20):
+        if idx < len(named_docs):
+            doc_id, lead = named_docs[idx]
+        else:
+            doc_id, lead = f"doc-{idx:02d}", f"Synthetic corpus document {idx} evidence."
+        admitted_n = 1122 // 20 + (1 if idx < (1122 % 20) else 0)
+        is_partial = idx >= 8
+        rej_n = 5 if is_partial and idx < 19 else (6 if idx == 19 else 0)  # 11*5 + 6 = 61
+        unres_n = 30 if is_partial and idx < 19 else (37 if idx == 19 else 0)  # 11*30 + 37 = 367
+        struct_n = 59 if idx < 19 else 60  # 19*59 + 60 = 1181
+        texts = [lead] + [f"Record {j} for {doc_id} unique token t{idx}_{j}." for j in range(1, admitted_n + rej_n)]
+        _make_lexical_doc(
+            corpus_dir / doc_id,
+            doc_id,
+            texts=texts,
+            rejected_count=rej_n,
+            unresolved_count=unres_n,
+            structural_count=struct_n,
+        )
+
     store = BM25LexicalIndexStore(path=tmp_path / "bm25_disk")
     rep = index_workspace_lexical(
-        OUTPUT_DIR, workspace_id="qualification", store=store, index_state_dir=tmp_path / "idx",
+        corpus_dir, workspace_id="qualification", store=store, index_state_dir=tmp_path / "idx",
     )
     assert rep.total_documents == 20
     assert rep.indexed_documents == 8
@@ -117,8 +227,7 @@ def test_full_corpus_lexical_coverage_dataset_discovery_and_frozen_queries(tmp_p
 
 def test_lexical_interrupted_publication_replacement_and_deletion(tmp_path, monkeypatch):
     store = BM25LexicalIndexStore(path=tmp_path / "bm25")
-    doc_dir = tmp_path / "survay"
-    shutil.copytree(OUTPUT_DIR / "survay", doc_dir)
+    doc_dir = _make_lexical_doc(tmp_path / "survay", "survay", texts=["Synthetic survey dataset summary."])
 
     r1 = index_document_lexical(doc_dir, workspace_id="ws", store=store, index_state_dir=tmp_path / "idx")
     assert r1.status == "INDEXED"

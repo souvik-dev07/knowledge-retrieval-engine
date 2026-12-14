@@ -26,8 +26,45 @@ from phase2.embedding import (
     embed_workspace,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-OUTPUT_DIR = REPO_ROOT / "backend" / "output"
+from hashlib import sha256
+from phase2.chunking.service import ContextAwareChunker
+from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
+
+
+def _make_synthetic_doc(doc_dir: Path, doc_id: str, body: str) -> Path:
+    doc_dir.mkdir(parents=True, exist_ok=True)
+    md = f"# {doc_id}\n\n{body}\n"
+    (doc_dir / "repaired.md").write_text(md, encoding="utf-8")
+    blocks_payload = {
+        "document_id": doc_id,
+        "filename": f"{doc_id}.pdf",
+        "source_version": f"sv-{doc_id}",
+        "published_version": f"pv-{doc_id}",
+        "publication_schema": 2,
+        "document_status": "COMPLETE",
+        "source_pages": [1],
+        "markdown_sha256": sha256(md.encode("utf-8")).hexdigest(),
+        "blocks": [
+            {"id": "h1", "type": "heading", "level": 1, "content": doc_id, "page": 1},
+            {"id": "p1", "type": "paragraph", "content": body, "page": 1},
+        ],
+        "headings": [],
+        "figures": {},
+    }
+    (doc_dir / "blocks.json").write_text(json.dumps(blocks_payload), encoding="utf-8")
+    chunked = ContextAwareChunker().chunk(md, blocks_payload)
+    chunked_bytes = json.dumps(chunked).encode("utf-8")
+    (doc_dir / "chunked.json").write_bytes(chunked_bytes)
+    (doc_dir / "embedding_inputs.json").write_bytes(
+        encode_manifest(
+            build_embedding_inputs(
+                chunked,
+                artifact_sha256=sha256(chunked_bytes).hexdigest(),
+                integrity="chunked.json",
+            )
+        )
+    )
+    return doc_dir
 
 
 def _throttle_error() -> ClientError:
@@ -118,9 +155,7 @@ def test_quota_pacing_and_deadline_enforced_before_dispatch():
 
 
 def test_concurrent_workers_and_throttling_cost_accounting(tmp_path):
-    src = OUTPUT_DIR / "survay"
-    doc_dir = tmp_path / "survay"
-    shutil.copytree(src, doc_dir)
+    doc_dir = _make_synthetic_doc(tmp_path / "survay", "survay", "Synthetic survey dataset summary text.")
 
     attempts = 0
 
@@ -154,8 +189,8 @@ def test_concurrent_workers_and_throttling_cost_accounting(tmp_path):
 
 def test_uncertain_outcome_recorded_separately_and_ledger_preserved_across_restart(tmp_path):
     ws_dir = tmp_path / "ws"
-    shutil.copytree(OUTPUT_DIR / "survay", ws_dir / "survay")
-    shutil.copytree(OUTPUT_DIR / "MO_Post_2024_25", ws_dir / "MO_Post_2024_25")
+    _make_synthetic_doc(ws_dir / "survay", "survay", "Synthetic survey dataset summary text.")
+    _make_synthetic_doc(ws_dir / "MO_Post_2024_25", "MO_Post_2024_25", "Synthetic post dataset summary text.")
 
     class _NetworkErrorOnSecond:
         def __init__(self):
@@ -199,8 +234,8 @@ def test_uncertain_outcome_recorded_separately_and_ledger_preserved_across_resta
 
 def test_cooperative_cancellation_stops_workspace_cleanly(tmp_path):
     ws_dir = tmp_path / "ws"
-    shutil.copytree(OUTPUT_DIR / "survay", ws_dir / "survay")
-    shutil.copytree(OUTPUT_DIR / "MO_Post_2024_25", ws_dir / "MO_Post_2024_25")
+    _make_synthetic_doc(ws_dir / "survay", "survay", "Synthetic survey dataset summary text.")
+    _make_synthetic_doc(ws_dir / "MO_Post_2024_25", "MO_Post_2024_25", "Synthetic post dataset summary text.")
     cancel = Event()
     cancel.set()
 
@@ -218,8 +253,8 @@ def test_cooperative_cancellation_stops_workspace_cleanly(tmp_path):
 
 def test_external_ledger_enforces_workspace_budget_and_persists_across_restart(tmp_path):
     ws_dir = tmp_path / "ws"
-    shutil.copytree(OUTPUT_DIR / "survay", ws_dir / "survay")
-    shutil.copytree(OUTPUT_DIR / "MO_Post_2024_25", ws_dir / "MO_Post_2024_25")
+    _make_synthetic_doc(ws_dir / "survay", "survay", "Synthetic survey dataset summary text.")
+    _make_synthetic_doc(ws_dir / "MO_Post_2024_25", "MO_Post_2024_25", "Synthetic post dataset summary text.")
 
     cfg = TitanEmbeddingConfig(max_attempts=1, max_concurrent=1, requests_per_minute=None, min_interval_s=0.0)
     external_ledger = UsageLedger()  # Unconfigured external ledger!
@@ -259,8 +294,8 @@ def test_external_ledger_enforces_workspace_budget_and_persists_across_restart(t
 
 def test_single_absolute_workspace_deadline_enforced_across_documents(tmp_path):
     ws_dir = tmp_path / "ws"
-    shutil.copytree(OUTPUT_DIR / "survay", ws_dir / "survay")
-    shutil.copytree(OUTPUT_DIR / "MO_Post_2024_25", ws_dir / "MO_Post_2024_25")
+    _make_synthetic_doc(ws_dir / "survay", "survay", "Synthetic survey dataset summary text.")
+    _make_synthetic_doc(ws_dir / "MO_Post_2024_25", "MO_Post_2024_25", "Synthetic post dataset summary text.")
 
     cfg = TitanEmbeddingConfig(max_attempts=1, max_concurrent=1, requests_per_minute=None, min_interval_s=0.0)
     # Expired deadline stops workspace before dispatching any document

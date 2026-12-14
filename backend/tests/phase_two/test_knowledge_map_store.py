@@ -1,17 +1,53 @@
+from hashlib import sha256
+import json
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import pytest
 
+from phase2.chunking.service import ContextAwareChunker
+from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 from phase2.knowledge_map.builder import build_document_map
 from phase2.knowledge_map.store import KnowledgeMapStore, StaleKnowledgeMap
 
-CORPUS = Path(__file__).resolve().parents[2] / "output"
-
 
 @pytest.fixture
-def document():
-    return build_document_map(CORPUS / "1706.03762v7", workspace_id="qualification")
+def document(tmp_path):
+    doc_dir = tmp_path / "doc-1706"
+    doc_dir.mkdir(parents=True, exist_ok=True)
+    md = "# Attention\n\nFirst section body text.\n\n## Scaled Dot Product\n\nSecond section body text.\n"
+    (doc_dir / "repaired.md").write_text(md, encoding="utf-8")
+    blocks_payload = {
+        "document_id": "1706.03762v7",
+        "filename": "1706.03762v7.pdf",
+        "source_version": "sv-1706",
+        "published_version": "pv-1706",
+        "publication_schema": 2,
+        "document_status": "COMPLETE",
+        "source_pages": [1],
+        "markdown_sha256": sha256(md.encode("utf-8")).hexdigest(),
+        "blocks": [
+            {"id": "h1", "type": "heading", "level": 1, "content": "Attention", "page": 1},
+            {"id": "p1", "type": "paragraph", "content": "First section body text.", "page": 1},
+            {"id": "h2", "type": "heading", "level": 2, "content": "Scaled Dot Product", "page": 1},
+            {"id": "p2", "type": "paragraph", "content": "Second section body text.", "page": 1},
+        ],
+        "headings": [],
+        "figures": {},
+    }
+    (doc_dir / "blocks.json").write_text(json.dumps(blocks_payload), encoding="utf-8")
+    chunked = ContextAwareChunker().chunk(md, blocks_payload)
+    chunked_bytes = json.dumps(chunked).encode("utf-8")
+    (doc_dir / "chunked.json").write_bytes(chunked_bytes)
+    (doc_dir / "embedding_inputs.json").write_bytes(
+        encode_manifest(
+            build_embedding_inputs(
+                chunked,
+                artifact_sha256=sha256(chunked_bytes).hexdigest(),
+                integrity="chunked.json",
+            )
+        )
+    )
+    return build_document_map(doc_dir, workspace_id="qualification")
 
 
 def test_staging_replacement_recovery_and_pagination(tmp_path, document):
