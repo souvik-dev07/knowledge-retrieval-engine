@@ -1,0 +1,1366 @@
+{
+  "schema_version": 1,
+  "frozen_before_pdf_indexing": true,
+  "total_cases": 64,
+  "cases": [
+    {
+      "case_id": "Q01",
+      "category": "narrative_paraphrase",
+      "query": "How does Mistral 7B achieve faster inference and handle arbitrary sequence lengths?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 1,
+          "evidence_type": "narrative",
+          "anchors": [
+            "grouped-query attention",
+            "GQA",
+            "sliding window attention",
+            "SWA"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q02",
+      "category": "narrative_paraphrase",
+      "query": "Under what open source license is Mistral 7B released and which inference server does it mention?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 2,
+          "evidence_type": "narrative",
+          "anchors": [
+            "Apache 2.0",
+            "vLLM",
+            "SkyPilot",
+            "Hugging Face"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q03",
+      "category": "narrative_paraphrase",
+      "query": "How is the key value cache pre-filled when the input prompt is very large?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "evidence_type": "narrative",
+          "anchors": [
+            "Pre-fill and Chunking",
+            "chunk",
+            "window size"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q04",
+      "category": "narrative_paraphrase",
+      "query": "How many unsafe prompts were used to evaluate Mistral 7B guardrail safety and what was the decline rate?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "narrative",
+          "anchors": [
+            "175 unsafe prompts",
+            "100%",
+            "harmful"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q05",
+      "category": "narrative_paraphrase",
+      "query": "Why does Mistral 7B perform only on par with Llama 2 on world knowledge benchmarks despite beating 13B elsewhere?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "narrative",
+          "anchors": [
+            "limited parameter count",
+            "knowledge",
+            "compress"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q06",
+      "category": "narrative_paraphrase",
+      "query": "How do Mistral 7B Instruct and Llama 2 13B Chat respond differently to killing a Linux process?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 6,
+          "evidence_type": "narrative",
+          "anchors": [
+            "kill 1234",
+            "PID",
+            "Linux process"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q07",
+      "category": "narrative_paraphrase",
+      "query": "What do the FOMC longer-run economic projections represent?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 1,
+          "evidence_type": "narrative",
+          "anchors": [
+            "longer-run projections",
+            "converge",
+            "appropriate monetary policy"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q08",
+      "category": "narrative_paraphrase",
+      "query": "Why do FOMC policymakers consider uncertainty and alternative possibilities when setting monetary policy?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 17,
+          "evidence_type": "narrative",
+          "anchors": [
+            "Forecast Uncertainty",
+            "imperfect descriptions",
+            "alternative possibilities"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q09",
+      "category": "narrative_paraphrase",
+      "query": "What probability level is implied by the historical projection error ranges in Table 2?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 16,
+          "evidence_type": "narrative",
+          "anchors": [
+            "70 percent probability",
+            "2004 through 2023",
+            "root mean squared error"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q10",
+      "category": "narrative_paraphrase",
+      "query": "Does the 2024 Form 1040 Tax Table booklet contain actual tax forms?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 1,
+          "evidence_type": "narrative",
+          "anchors": [
+            "DOES NOT CONTAIN ANY TAX FORMS",
+            "Form 1040"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q11",
+      "category": "narrative_paraphrase",
+      "query": "What example is given on page 3 of the 2024 Tax Table for a married couple filing jointly with $25,300 taxable income?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "narrative",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,575",
+            "married filing jointly"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q12",
+      "category": "narrative_paraphrase",
+      "query": "How do you look up your credit in the 2024 Earned Income Credit EIC Table?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 16,
+          "evidence_type": "narrative",
+          "anchors": [
+            "EIC Worksheet",
+            "qualifying children",
+            "valid SSNs"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q13",
+      "category": "exact_table_value",
+      "query": "Tax Table 2,975 3,000 299 filing status",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "2,975",
+            "3,000",
+            "299"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q14",
+      "category": "exact_table_value",
+      "query": "Tax Table 3,000 3,050 303 Single Married filing jointly",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "3,000",
+            "3,050",
+            "303"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q15",
+      "category": "exact_table_value",
+      "query": "25,300 25,350 2,807 2,575 2,708 married filing jointly",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 6,
+          "evidence_type": "table",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,807",
+            "2,575",
+            "2,708"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,807",
+            "2,575"
+          ],
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "case_id": "Q16",
+      "category": "exact_table_value",
+      "query": "25,200 25,250 2,795 2,563 2,696 Tax Table",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 6,
+          "evidence_type": "table",
+          "anchors": [
+            "25,200",
+            "25,250",
+            "2,795",
+            "2,563",
+            "2,696"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "25,200",
+            "25,250",
+            "2,795",
+            "2,563"
+          ],
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "case_id": "Q17",
+      "category": "exact_table_value",
+      "query": "2024 Earned Income Credit EIC Table 2,400 2,450 186 825 970 1,091",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 16,
+          "evidence_type": "table",
+          "anchors": [
+            "2,400",
+            "2,450",
+            "186",
+            "825",
+            "970",
+            "1,091"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q18",
+      "category": "exact_table_value",
+      "query": "2024 EIC Table 2,450 2,500 189 842 990 1,114",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 16,
+          "evidence_type": "table",
+          "anchors": [
+            "2,450",
+            "2,500",
+            "189",
+            "842",
+            "990",
+            "1,114"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q19",
+      "category": "exact_table_value",
+      "query": "Mistral 7B Pretrained MMLU 60.1% HellaSwag 81.3% GSM8K 52.2% Table 2",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "60.1%",
+            "81.3%",
+            "52.2%"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q20",
+      "category": "exact_table_value",
+      "query": "LLaMA 2 7B Pretrained MMLU 44.4% HellaSwag 77.1% HumanEval 11.6%",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "44.4%",
+            "77.1%",
+            "11.6%"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q21",
+      "category": "exact_table_value",
+      "query": "LLaMA 2 13B Pretrained MMLU 55.6% HellaSwag 80.7% GSM8K 34.3%",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "55.6%",
+            "80.7%",
+            "34.3%"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q22",
+      "category": "exact_table_value",
+      "query": "Table 1 Change in real GDP Median 2024 2.5 2025 2.1 2026 2.0 2027 1.9 Longer run 1.8",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Change in real GDP",
+            "2.5",
+            "2.1",
+            "2.0",
+            "1.9",
+            "1.8"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q23",
+      "category": "exact_table_value",
+      "query": "Table 1 Unemployment rate Median 2024 4.2 2025 4.3 2026 4.3 2027 4.3 Longer run 4.2",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Unemployment rate",
+            "4.2",
+            "4.3"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q24",
+      "category": "exact_table_value",
+      "query": "Table 1 PCE inflation Median 2024 2.4 2025 2.5 2026 2.1 2027 2.0 Longer run 2.0",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "PCE inflation",
+            "2.4",
+            "2.5",
+            "2.1",
+            "2.0"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q25",
+      "category": "exact_table_value",
+      "query": "Table 1 Federal funds rate Median 2024 4.4 2025 3.9 2026 3.4 2027 3.1 Longer run 3.0",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Federal funds rate",
+            "4.4",
+            "3.9",
+            "3.4",
+            "3.1",
+            "3.0"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q26",
+      "category": "exact_table_value",
+      "query": "Table 2 Average Historical Projection Error Ranges Change in real GDP 2024 0.8 2025 1.7 2026 2.1 2027 2.3",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 16,
+          "evidence_type": "table",
+          "anchors": [
+            "Table 2",
+            "0.8",
+            "1.7",
+            "2.1",
+            "2.3"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q27",
+      "category": "formula",
+      "query": "Rolling buffer cache fixed size W = 4 position i mod W overwritten",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "evidence_type": "formula",
+          "anchors": [
+            "W = 4",
+            "i mod W"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q28",
+      "category": "formula",
+      "query": "Sliding Window Attention hidden state at layer k attends to window size W",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 2,
+          "evidence_type": "formula",
+          "anchors": [
+            "Sliding Window Attention",
+            "window"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q29",
+      "category": "formula",
+      "query": "MT Bench score 6.84 plus minus 0.07 no system prompt vs 6.58 plus minus 0.05 Mistral system prompt",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "formula",
+          "anchors": [
+            "6.84",
+            "0.07",
+            "6.58",
+            "0.05"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q30",
+      "category": "formula",
+      "query": "Llama 2 system prompt MT Bench 6.38 plus minus 0.07",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "formula",
+          "anchors": [
+            "6.38",
+            "0.07",
+            "Llama 2 system prompt"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q31",
+      "category": "formula",
+      "query": "plus or minus root mean squared error Short-term interest rates 0.1 1.4 2.0 2.3",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 16,
+          "evidence_type": "formula",
+          "anchors": [
+            "root mean squared error",
+            "Short-term interest rates",
+            "0.1",
+            "1.4",
+            "2.0",
+            "2.3"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q32",
+      "category": "formula",
+      "query": "Unemployment rate historical projection error range plus or minus 0.1 1.1 1.6 2.0",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 16,
+          "evidence_type": "formula",
+          "anchors": [
+            "Unemployment rate",
+            "0.1",
+            "1.1",
+            "1.6",
+            "2.0"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q33",
+      "category": "figure",
+      "query": "Figure 1 Sliding Window Attention",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 2,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 1",
+            "Sliding Window Attention"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q34",
+      "category": "figure",
+      "query": "Figure 2 Rolling buffer cache latest generated tokens colored in orange",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 2",
+            "Rolling buffer cache",
+            "orange"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q35",
+      "category": "figure",
+      "query": "Figure 3 attention mask works over both the cache and the chunk",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 3",
+            "attention mask",
+            "cache",
+            "chunk"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q36",
+      "category": "figure",
+      "query": "Figure 4 Performance of Mistral 7B and different Llama models on benchmarks",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 4",
+            "Performance of Mistral 7B"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q37",
+      "category": "figure",
+      "query": "Figure 5 Results on MMLU commonsense reasoning world knowledge reading comprehension",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 5",
+            "MMLU",
+            "commonsense reasoning"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q38",
+      "category": "figure",
+      "query": "Figure 6 Human evaluation of Mistral 7B Instruct vs Llama 2 13B Chat Example",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 7,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 6",
+            "Human evaluation"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q39",
+      "category": "figure",
+      "query": "Figure 1 Medians central tendencies and ranges of economic projections 2024-27 PCE inflation Unemployment rate",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 3,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 1",
+            "Medians",
+            "PCE inflation",
+            "Unemployment rate"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q40",
+      "category": "figure",
+      "query": "Figure 2 FOMC participants assessments of appropriate monetary policy",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 4,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 2",
+            "appropriate monetary policy"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q41",
+      "category": "csv_schema_or_row",
+      "query": "world_bank_population Country Name Country Code Year Value",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "world_bank_population",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Country Name",
+            "Country Code",
+            "Year",
+            "Value"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q42",
+      "category": "csv_schema_or_row",
+      "query": "population dataset Aruba ABW 1960 54922",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "world_bank_population",
+          "page": null,
+          "row": 1,
+          "evidence_type": "dataset_row",
+          "anchors": [
+            "Aruba",
+            "ABW",
+            "1960",
+            "54922"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q43",
+      "category": "csv_schema_or_row",
+      "query": "population Zimbabwe ZWE 2025 16950795",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "world_bank_population",
+          "page": null,
+          "row": 17460,
+          "evidence_type": "dataset_row",
+          "anchors": [
+            "Zimbabwe",
+            "ZWE",
+            "2025",
+            "16950795"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q44",
+      "category": "csv_schema_or_row",
+      "query": "How many rows are in the world_bank_population CSV dataset?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "world_bank_population",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "17460"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q45",
+      "category": "csv_schema_or_row",
+      "query": "unseen_gdp Country Name Country Code Year Value",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_gdp",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Country Name",
+            "Country Code",
+            "Year",
+            "Value"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q46",
+      "category": "csv_schema_or_row",
+      "query": "gdp Aruba ABW 1986 405586592.178771",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_gdp",
+          "page": null,
+          "row": 1,
+          "evidence_type": "dataset_row",
+          "anchors": [
+            "Aruba",
+            "ABW",
+            "1986",
+            "405586592.178771"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q47",
+      "category": "csv_schema_or_row",
+      "query": "gdp Zimbabwe ZWE 2025 51215643905.5886",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_gdp",
+          "page": null,
+          "row": 14811,
+          "evidence_type": "dataset_row",
+          "anchors": [
+            "Zimbabwe",
+            "ZWE",
+            "2025",
+            "51215643905.5886"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q48",
+      "category": "csv_schema_or_row",
+      "query": "Which columns are in unseen_gdp?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_gdp",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Country Name",
+            "Country Code",
+            "Year",
+            "Value"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q49",
+      "category": "csv_schema_or_row",
+      "query": "unseen_sp500 Date SP500 Dividend Earnings Consumer Price Index Long Interest Rate Real Price Real Dividend Real Earnings PE10",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_sp500",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Date",
+            "SP500",
+            "Consumer Price Index",
+            "PE10"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q50",
+      "category": "csv_schema_or_row",
+      "query": "sp500 1871-01-01 4.44 0.26 0.4 12.46",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_sp500",
+          "page": null,
+          "row": 1,
+          "evidence_type": "dataset_row",
+          "anchors": [
+            "1871-01-01",
+            "4.44",
+            "0.26",
+            "0.4",
+            "12.46"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q51",
+      "category": "csv_schema_or_row",
+      "query": "sp500 2026-12-01 7405.98 PE10 38.33",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_sp500",
+          "page": null,
+          "row": 1872,
+          "evidence_type": "dataset_row",
+          "anchors": [
+            "2026-12-01",
+            "7405.98",
+            "38.33"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q52",
+      "category": "csv_schema_or_row",
+      "query": "Consumer Price Index Long Interest Rate Real Dividend Real Earnings PE10",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_sp500",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Consumer Price Index",
+            "Long Interest Rate",
+            "Real Dividend",
+            "Real Earnings",
+            "PE10"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q53",
+      "category": "ambiguous",
+      "query": "Country Name Country Code Year Value",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "world_bank_population",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Country Name",
+            "Country Code",
+            "Year",
+            "Value"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_gdp",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Country Name",
+            "Country Code",
+            "Year",
+            "Value"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q54",
+      "category": "ambiguous",
+      "query": "What is the longer run projection?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Longer run",
+            "1.8",
+            "4.2",
+            "2.0",
+            "3.0"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 1,
+          "evidence_type": "narrative",
+          "anchors": [
+            "longer-run projections"
+          ],
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "case_id": "Q55",
+      "category": "ambiguous",
+      "query": "25,300 25,350 tax",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 6,
+          "evidence_type": "table",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,807",
+            "2,575",
+            "2,708"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,575"
+          ],
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "case_id": "Q56",
+      "category": "ambiguous",
+      "query": "MMLU",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "MMLU",
+            "60.1%",
+            "55.6%",
+            "44.4%"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 5",
+            "MMLU"
+          ],
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "case_id": "Q57",
+      "category": "cross_document",
+      "query": "Compare Aruba ABW population and GDP datasets",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "world_bank_population",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Country Name",
+            "Country Code",
+            "Year",
+            "Value"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_gdp",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Country Name",
+            "Country Code",
+            "Year",
+            "Value"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q58",
+      "category": "cross_document",
+      "query": "How do FOMC 2024 real GDP projections relate to the country GDP CSV dataset?",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Change in real GDP",
+            "2.5"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_gdp",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Country Name",
+            "Country Code",
+            "Year",
+            "Value"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q59",
+      "category": "cross_document",
+      "query": "Inflation measures across FOMC PCE inflation and S&P 500 Consumer Price Index",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "PCE inflation",
+            "2.4"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_sp500",
+          "page": null,
+          "row": "schema",
+          "evidence_type": "dataset_schema",
+          "anchors": [
+            "Consumer Price Index"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q60",
+      "category": "cross_document",
+      "query": "Compare 2024 tax tables filing status with 2024 FOMC economic projections",
+      "unanswerable": false,
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "2024",
+            "Tax Table"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Table 1",
+            "2024"
+          ],
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "case_id": "Q61",
+      "category": "unanswerable_or_absent",
+      "query": "What is the quantum error correction surface code logical error rate threshold?",
+      "unanswerable": true,
+      "source_status": "absent_from_all_sources",
+      "expected_targets": []
+    },
+    {
+      "case_id": "Q62",
+      "category": "unanswerable_or_absent",
+      "query": "What was Apple Inc Q3 2025 iPhone hardware gross margin?",
+      "unanswerable": true,
+      "source_status": "absent_from_all_sources",
+      "expected_targets": []
+    },
+    {
+      "case_id": "Q63",
+      "category": "unanswerable_or_absent",
+      "query": "Page 27 of 27 i1040x XML cycle06 source 17:22 13-Nov-2024 departmental reproduction proofs",
+      "unanswerable": true,
+      "source_status": "present_in_source_excluded_as_page_furniture",
+      "expected_targets": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 27,
+          "evidence_type": "page_furniture",
+          "anchors": [
+            "Page 27 of 27",
+            "MUST be removed before printing"
+          ],
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "case_id": "Q64",
+      "category": "unanswerable_or_absent",
+      "query": "How many FOMC participants projected a federal funds rate of exactly 3.875 percent in 2026 on the Figure 2 dot plot?",
+      "unanswerable": true,
+      "source_status": "present_in_source_chart_dots_unindexed",
+      "expected_targets": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 4,
+          "evidence_type": "figure_chart_dots",
+          "anchors": [
+            "Figure 2",
+            "2026"
+          ],
+          "grade": 1
+        }
+      ]
+    }
+  ]
+}
