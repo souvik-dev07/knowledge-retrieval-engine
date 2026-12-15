@@ -1,0 +1,90 @@
+"""Typed contracts for Phase 3 Slice 2 retrieval, hydration, and coverage."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from phase2.contracts import EvidenceType
+
+from .exact_evidence import CitationRef
+
+RequirementKind = Literal["lookup", "narrative", "compare", "unbound"]
+CoverageStatus = Literal["supported", "missing", "unavailable"]
+QueryStatus = Literal["answered", "partial", "insufficient_evidence", "unavailable"]
+
+
+class Slice2QueryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    query: str = Field(min_length=1, max_length=1024)
+    document_ids: tuple[str, ...] = ()
+    max_requirements: int = Field(default=6, ge=1, le=6)
+    hydrate_context: bool = True
+
+
+class Requirement(BaseModel, frozen=True):
+    id: str
+    text: str
+    offset_start: int
+    offset_end: int
+    kind: RequirementKind
+    terms: tuple[str, ...]
+    document_hints: tuple[str, ...] = ()
+    expected_roles: tuple[str, ...] = ()
+    dependencies: tuple[str, ...] = ()
+    required: bool = True
+
+
+class QueryPlan(BaseModel, frozen=True):
+    query_id: str
+    original_query: str
+    hard_document_ids: tuple[str, ...] = ()
+    requirements: tuple[Requirement, ...]
+    topological_order: tuple[str, ...]
+
+
+class HydratedEvidence(BaseModel, frozen=True):
+    requirement_id: str
+    document_id: str
+    evidence_id: str
+    input_id: str
+    evidence_type: EvidenceType
+    pages: tuple[int, ...]
+    section_path: tuple[str, ...] = ()
+    text: str
+    citations: tuple[CitationRef, ...]
+    hydrated_from: tuple[str, ...] = ("canonical_hit",)
+
+
+class RequirementCoverage(BaseModel, frozen=True):
+    requirement_id: str
+    status: CoverageStatus
+    evidence_ids: tuple[str, ...] = ()
+    reason: str | None = None
+
+
+class Slice2Telemetry(BaseModel, frozen=True):
+    elapsed_ms: float
+    discovery_ms: float
+    retrieval_ms: float
+    hydration_ms: float
+    fallback_used: bool
+    hydrated_anchors: int
+    context_bytes: int
+    provider_calls: Literal[0] = 0
+    input_tokens: Literal[0] = 0
+    output_tokens: Literal[0] = 0
+    cost_usd: Literal["0"] = "0"
+
+
+class Slice2QueryResult(BaseModel, frozen=True):
+    execution_id: str
+    status: QueryStatus
+    plan: QueryPlan
+    evidence: tuple[HydratedEvidence, ...] = ()
+    coverage: tuple[RequirementCoverage, ...] = ()
+    citations: tuple[CitationRef, ...] = ()
+    reason: str | None = None
+    telemetry: Slice2Telemetry
