@@ -27,3 +27,13 @@ The request is a literal narrative passage lookup. Structured execution, synthes
 ## Regression result
 
 The final offline backend regression suite completed with `426 passed, 1 skipped in 155.57s`. It ran with `AWS_EC2_METADATA_DISABLED=true LAYA_ENABLED=false PHASE1_LIVE_TEST=0` and local ASGI socketpair support for HTTP integration. The exact lookup route was absent at the starting HEAD. The new tests cover request authentication, workspace isolation, live replacement and deletion fences, immutable artifact retention, and withholding missing or tampered evidence.
+
+## Slice 1 acceptance follow up
+
+The scorer correction is isolated in commit `23045c2`. It validates committed PDF identities and chunked artifact digests, checks every eligible narrative input span against its anchor, text and physical pages, and refuses to score when a required saved artifact or index generation is missing. The original benchmark hash, both historical reports, and the byte identical recomputed report hash recorded above were preserved.
+
+An additional lookup regression reproduced a page citation error for a paragraph merged across pages 3 and 4. Slice 1 now intersects the selected input span with the physical source spans and emits only the matching page's exact substring. The regression checks page 4, offsets, and a digest of the emitted text. A match that crosses physical pages is withheld by this single passage slice. A missing committed lexical generation returns 503 instead of an ordinary search miss. Tests also verify that a hard source selector cannot widen to a second authorized document and that excluded or unresolved text cannot supply the passage.
+
+The offline Mistral probe retained page 2 block `72` and page 1 block `55`, with unchanged passage hashes and zero provider calls. The focused suite passed all 17 tests. Acceptance applies to offline Slice 1 only. Spec 0009 remains Proposed.
+
+The complete offline backend suite after this follow up finished with `433 passed, 1 skipped in 153.44s`. LAYA remained off and no provider calls or query embeddings ran.

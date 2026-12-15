@@ -42,19 +42,24 @@ def lookup(tmp_path, monkeypatch):
     app.include_router(routes.router)
     app.dependency_overrides[routes.get_boundary_repo] = lambda: boundary
 
-    def publish(workspace, doc, content, version="1"):
+    def publish(workspace, doc, content, version="1", *, block_fields=None, control=None):
         folder = tmp_path / workspace / doc
         if folder.exists():
             shutil.rmtree(folder)
         folder.mkdir(parents=True)
-        (folder / "repaired.md").write_text(f"# Calibration\n\n{content}\n")
+        markdown = f"# Calibration\n\n{content}\n"
+        if control:
+            markdown += f"\n{control}\n"
+        (folder / "repaired.md").write_text(markdown)
         (folder / "blocks.json").write_text(json.dumps({
             "publication_schema": 2, "document_id": doc, "filename": f"{doc}.pdf",
             "source_version": f"source-{version}", "published_version": f"publication-{version}",
             "blocks": [
                 {"id": "h1", "type": "heading", "level": 1, "content": "Calibration", "page": 3,
                  "status": "container"},
-                {"id": "p1", "type": "paragraph", "content": content, "page": 3, "status": "evidence"},
+                {"id": "p1", "type": "paragraph", "content": content, "page": 3, "status": "evidence", **(block_fields or {})},
+                *([{"id": "p2", "type": "paragraph", "content": control, "page": 3,
+                    "status": "evidence"}] if control else []),
             ],
         }))
         result = pipeline.publish_document(workspace_id=workspace, doc_dir=folder, allow_degraded_lexical=True)
@@ -172,3 +177,56 @@ def test_replacement_before_scoring_preserves_query_pin_but_blocks_delivery(look
     with sqlite3.connect(commits.db_path) as conn:
         assert conn.execute("SELECT count(*) FROM workspace_pins_v1").fetchone() == (0,)
         assert conn.execute("SELECT count(*) FROM reader_pins_v1").fetchone() == (0,)
+
+
+def test_hard_source_scope_never_widens_to_another_authorized_document(lookup):
+    ws, _, _, publish, query, _, _ = lookup
+    publish(ws, "requested", "This manual covers the pump lever.")
+    publish(ws, "other", TEXT)
+    assert query().json()["answer"] == TEXT
+    result = query(document_id="requested").json()
+    assert result["status"] == "insufficient_evidence"
+    assert result["answer"] is None and result["citations"] == []
+
+
+@pytest.mark.parametrize("status", ["excluded", "unresolved"])
+def test_excluded_or_unresolved_passages_cannot_be_cited(lookup, status):
+    ws, _, _, publish, query, _, _ = lookup
+    reason_key = "exclusion_reason" if status == "excluded" else "structural_unresolved_reason"
+    control = "The inspection schedule starts in spring."
+    publish(ws, "manual", TEXT, block_fields={"status": status, reason_key: "fixture_withheld_evidence"},
+            control=control)
+    assert query(query="inspection schedule", document_id="manual").json()["answer"] == control
+    result = query(document_id="manual").json()
+    assert result["status"] == "insufficient_evidence"
+    assert result["answer"] is None and result["citations"] == []
+
+
+def test_joined_paragraph_cites_only_the_physical_page_containing_the_match(lookup):
+    from hashlib import sha256
+
+    ws, _, _, publish, query, _, _ = lookup
+    previous_page = "The prior page describes the pump assembly. "
+    body = previous_page + TEXT
+    publish(ws, "manual", body, block_fields={
+        "source_spans": [
+            {"page": 3, "start": 0, "end": len(previous_page)},
+            {"page": 4, "start": len(previous_page), "end": len(body)},
+        ],
+    })
+    result = query(document_id="manual").json()
+    assert result["answer"] == TEXT
+    citation, = result["citations"]
+    assert (citation["page"], citation["start"], citation["end"]) == (4, len(previous_page), len(body))
+    assert citation["passage_sha256"] == sha256(TEXT.encode()).hexdigest()
+
+
+def test_missing_committed_lexical_generation_reports_unavailable(lookup):
+    ws, _, commits, publish, query, _, _ = lookup
+    publish(ws, "manual", TEXT)
+    for generation in (commits.db_path.parent / "bm25" / "generations").rglob("*.json"):
+        generation.unlink()
+    response = query(document_id="manual")
+    assert response.status_code == 503
+    assert response.json()["reason"] == "authority_unavailable"
+    assert response.json()["answer"] is None and response.json()["citations"] == []

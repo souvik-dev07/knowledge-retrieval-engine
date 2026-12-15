@@ -121,6 +121,10 @@ class ExactLookup:
                                 and (not request.section or sections.intersection(ev.heading_ids))
                                 for input_id in ev.embedding_input_ids}
                     if evidence:
+                        if not self.lexical.list_generation_records(
+                            workspace, pointer.search_key, pointer.bm25_generation,
+                        ):
+                            return result("unavailable", "authority_unavailable")
                         candidates[pointer.search_key] = (pointer, evidence)
 
                 if self._access_revision(auth) != initial_revision:
