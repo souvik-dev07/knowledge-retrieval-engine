@@ -1,0 +1,6442 @@
+{
+  "benchmark_sha256": "cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156",
+  "provider_calls": 0,
+  "summary": {
+    "literal": {
+      "cases": 64,
+      "frozen_targets": 72,
+      "eligible_pdf_targets": 54,
+      "candidate_evidence": {
+        "matched": 18,
+        "all_target_recall": 0.25,
+        "pdf_target_recall": 0.3333
+      },
+      "canonical_evidence": {
+        "matched": 10,
+        "all_target_recall": 0.1389,
+        "pdf_target_recall": 0.1852
+      },
+      "claim_evidence": {
+        "matched": 0,
+        "all_target_recall": 0.0,
+        "pdf_target_recall": 0.0
+      },
+      "supported_requirements": 0,
+      "requirements": 74,
+      "unsupported_claims": 0,
+      "unanswerable_with_supported_requirements": 0,
+      "answerable_cases": 60,
+      "label_false_abstentions": 60,
+      "oracle_false_abstentions": 9,
+      "max_hydrated_anchors": 24,
+      "structurally_expanded_passages": 0
+    },
+    "expanded": {
+      "cases": 64,
+      "frozen_targets": 72,
+      "eligible_pdf_targets": 54,
+      "candidate_evidence": {
+        "matched": 18,
+        "all_target_recall": 0.25,
+        "pdf_target_recall": 0.3333
+      },
+      "canonical_evidence": {
+        "matched": 10,
+        "all_target_recall": 0.1389,
+        "pdf_target_recall": 0.1852
+      },
+      "claim_evidence": {
+        "matched": 0,
+        "all_target_recall": 0.0,
+        "pdf_target_recall": 0.0
+      },
+      "supported_requirements": 0,
+      "requirements": 74,
+      "unsupported_claims": 0,
+      "unanswerable_with_supported_requirements": 0,
+      "answerable_cases": 60,
+      "label_false_abstentions": 60,
+      "oracle_false_abstentions": 9,
+      "max_hydrated_anchors": 24,
+      "structurally_expanded_passages": 53
+    }
+  },
+  "cases": [
+    {
+      "case_id": "Q01",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 74,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 1,
+            "block_id": "55",
+            "start": 0,
+            "end": 708,
+            "passage_sha256": "77f9952436378e0b244f5895137f534671a4d18a5a7d7fbf95c123069b8cf38b"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 74,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 1,
+            "block_id": "55",
+            "start": 0,
+            "end": 708,
+            "passage_sha256": "77f9952436378e0b244f5895137f534671a4d18a5a7d7fbf95c123069b8cf38b"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q02",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 19,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 97,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 1,
+            "block_id": "55",
+            "start": 0,
+            "end": 708,
+            "passage_sha256": "77f9952436378e0b244f5895137f534671a4d18a5a7d7fbf95c123069b8cf38b"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "61",
+            "start": 0,
+            "end": 592,
+            "passage_sha256": "1e7fc3de54552ea886aff9f6aee1f68467cb54f1e3970ec086f8bc7a463be639"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 19,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 97,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 1,
+            "block_id": "55",
+            "start": 0,
+            "end": 708,
+            "passage_sha256": "77f9952436378e0b244f5895137f534671a4d18a5a7d7fbf95c123069b8cf38b"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "61",
+            "start": 0,
+            "end": 592,
+            "passage_sha256": "1e7fc3de54552ea886aff9f6aee1f68467cb54f1e3970ec086f8bc7a463be639"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q03",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 18,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 233,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "25",
+            "start": 0,
+            "end": 575,
+            "passage_sha256": "5213a87308c168c74e30f7a8a7845b2df93a4b637f43b554edca12970879dc2c"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 19,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 234,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "25",
+            "start": 0,
+            "end": 575,
+            "passage_sha256": "5213a87308c168c74e30f7a8a7845b2df93a4b637f43b554edca12970879dc2c"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q04",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          },
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 23,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 177,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          },
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 23,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 177,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q05",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 52,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "79",
+            "start": 0,
+            "end": 184,
+            "passage_sha256": "b53d1409f1e819111691f25b28be13a180a3be2b9a4f98573841954c02bf538a"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 52,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "79",
+            "start": 0,
+            "end": 184,
+            "passage_sha256": "b53d1409f1e819111691f25b28be13a180a3be2b9a4f98573841954c02bf538a"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q06",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 72,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 6,
+            "block_id": "131",
+            "start": 0,
+            "end": 574,
+            "passage_sha256": "eb475eb661f8aaa65c79143a75b2a6dc974c70201eabbf83379c59d9d04fc3cc"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 74,
+        "structurally_expanded_passages": 2,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 6,
+            "block_id": "131",
+            "start": 0,
+            "end": 574,
+            "passage_sha256": "eb475eb661f8aaa65c79143a75b2a6dc974c70201eabbf83379c59d9d04fc3cc"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q07",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 323,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 1,
+            "block_id": "61",
+            "start": 0,
+            "end": 1146,
+            "passage_sha256": "f8564f65cc624661c8aa627f5c6be14e428d4e771ec1d27825fb054132b099c9"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 324,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 1,
+            "block_id": "61",
+            "start": 0,
+            "end": 1146,
+            "passage_sha256": "f8564f65cc624661c8aa627f5c6be14e428d4e771ec1d27825fb054132b099c9"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q08",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 217,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 17,
+            "block_id": "3",
+            "start": 0,
+            "end": 862,
+            "passage_sha256": "8eaa99f1a99710b4b363ce30d727a6f063bd7bda181575bb764219eb22b30d43"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 217,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 17,
+            "block_id": "3",
+            "start": 0,
+            "end": 862,
+            "passage_sha256": "8eaa99f1a99710b4b363ce30d727a6f063bd7bda181575bb764219eb22b30d43"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q09",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 164,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 165,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q10",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 176,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1480",
+            "start": 0,
+            "end": 50,
+            "passage_sha256": "0c0be602566c13bd5db7683c3d032807a48bc7635b6ce5ef03e38e6b3f39ecab"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 180,
+        "structurally_expanded_passages": 4,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1480",
+            "start": 0,
+            "end": 50,
+            "passage_sha256": "0c0be602566c13bd5db7683c3d032807a48bc7635b6ce5ef03e38e6b3f39ecab"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q11",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 113,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 15,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 116,
+        "structurally_expanded_passages": 3,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q12",
+      "category": "narrative_paraphrase",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 257,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "h-1428-body",
+            "start": 0,
+            "end": 33,
+            "passage_sha256": "7bd5c5c1133efa12b9cf0baa72e22fd1fdc605176b5b967f45bc9da2c4303fb8"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          true
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 17,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 261,
+        "structurally_expanded_passages": 4,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": true,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "h-1428-body",
+            "start": 0,
+            "end": 33,
+            "passage_sha256": "7bd5c5c1133efa12b9cf0baa72e22fd1fdc605176b5b967f45bc9da2c4303fb8"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q13",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 171,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "h-1428-body",
+            "start": 0,
+            "end": 33,
+            "passage_sha256": "7bd5c5c1133efa12b9cf0baa72e22fd1fdc605176b5b967f45bc9da2c4303fb8"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 174,
+        "structurally_expanded_passages": 3,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "h-1428-body",
+            "start": 0,
+            "end": 33,
+            "passage_sha256": "7bd5c5c1133efa12b9cf0baa72e22fd1fdc605176b5b967f45bc9da2c4303fb8"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q14",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 15,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 74,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          true
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 17,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 76,
+        "structurally_expanded_passages": 2,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q15",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          true,
+          true
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 11,
+        "candidate_target_pages": [
+          true,
+          true
+        ],
+        "canonical_target_pages": [
+          false,
+          true
+        ],
+        "canonical_passages": 68,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          true,
+          true
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 11,
+        "candidate_target_pages": [
+          true,
+          true
+        ],
+        "canonical_target_pages": [
+          false,
+          true
+        ],
+        "canonical_passages": 68,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q16",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          true,
+          true
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true,
+          true
+        ],
+        "canonical_target_pages": [
+          false,
+          true
+        ],
+        "canonical_passages": 113,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          true,
+          true
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          true,
+          true
+        ],
+        "canonical_target_pages": [
+          false,
+          true
+        ],
+        "canonical_passages": 115,
+        "structurally_expanded_passages": 2,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q17",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 149,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "11328",
+            "start": 0,
+            "end": 151,
+            "passage_sha256": "bd19ae51e1448a2be5cff3c29baadf6cd129c016d6b581a22cee4f0ef062540b"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 150,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "11328",
+            "start": 0,
+            "end": 151,
+            "passage_sha256": "bd19ae51e1448a2be5cff3c29baadf6cd129c016d6b581a22cee4f0ef062540b"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q18",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 179,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "11328",
+            "start": 0,
+            "end": 151,
+            "passage_sha256": "bd19ae51e1448a2be5cff3c29baadf6cd129c016d6b581a22cee4f0ef062540b"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 180,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "11328",
+            "start": 0,
+            "end": 151,
+            "passage_sha256": "bd19ae51e1448a2be5cff3c29baadf6cd129c016d6b581a22cee4f0ef062540b"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q19",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 62,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 64,
+        "structurally_expanded_passages": 2,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q20",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 70,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 71,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q21",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 86,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 86,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q22",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 255,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "80",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 255,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "80",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q23",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 313,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 3,
+            "block_id": "106",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "80",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 313,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 3,
+            "block_id": "106",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "80",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q24",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 295,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "80",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 295,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "80",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q25",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 212,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "80",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 212,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "80",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q26",
+      "category": "exact_table_value",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 300,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 301,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q27",
+      "category": "formula",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 11,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 65,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "70",
+            "start": 0,
+            "end": 194,
+            "passage_sha256": "b9aef227e1baf6d0031fe466849ff449b8331e446bc8819e1f0a7a613acef9b5"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "25",
+            "start": 0,
+            "end": 575,
+            "passage_sha256": "5213a87308c168c74e30f7a8a7845b2df93a4b637f43b554edca12970879dc2c"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 11,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 65,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "70",
+            "start": 0,
+            "end": 194,
+            "passage_sha256": "b9aef227e1baf6d0031fe466849ff449b8331e446bc8819e1f0a7a613acef9b5"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "25",
+            "start": 0,
+            "end": 575,
+            "passage_sha256": "5213a87308c168c74e30f7a8a7845b2df93a4b637f43b554edca12970879dc2c"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q28",
+      "category": "formula",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 110,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "70",
+            "start": 0,
+            "end": 194,
+            "passage_sha256": "b9aef227e1baf6d0031fe466849ff449b8331e446bc8819e1f0a7a613acef9b5"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 110,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "70",
+            "start": 0,
+            "end": 194,
+            "passage_sha256": "b9aef227e1baf6d0031fe466849ff449b8331e446bc8819e1f0a7a613acef9b5"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q29",
+      "category": "formula",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 20,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 246,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 21,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 247,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q30",
+      "category": "formula",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 193,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 15,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 196,
+        "structurally_expanded_passages": 3,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q31",
+      "category": "formula",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 251,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 251,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q32",
+      "category": "formula",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 307,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 307,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q33",
+      "category": "figure",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 174,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "70",
+            "start": 0,
+            "end": 194,
+            "passage_sha256": "b9aef227e1baf6d0031fe466849ff449b8331e446bc8819e1f0a7a613acef9b5"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 175,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "70",
+            "start": 0,
+            "end": 194,
+            "passage_sha256": "b9aef227e1baf6d0031fe466849ff449b8331e446bc8819e1f0a7a613acef9b5"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q34",
+      "category": "figure",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 131,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "70",
+            "start": 0,
+            "end": 194,
+            "passage_sha256": "b9aef227e1baf6d0031fe466849ff449b8331e446bc8819e1f0a7a613acef9b5"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "25",
+            "start": 0,
+            "end": 575,
+            "passage_sha256": "5213a87308c168c74e30f7a8a7845b2df93a4b637f43b554edca12970879dc2c"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 15,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 134,
+        "structurally_expanded_passages": 3,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 2,
+            "block_id": "70",
+            "start": 0,
+            "end": 194,
+            "passage_sha256": "b9aef227e1baf6d0031fe466849ff449b8331e446bc8819e1f0a7a613acef9b5"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "25",
+            "start": 0,
+            "end": 575,
+            "passage_sha256": "5213a87308c168c74e30f7a8a7845b2df93a4b637f43b554edca12970879dc2c"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q35",
+      "category": "figure",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 60,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "25",
+            "start": 0,
+            "end": 575,
+            "passage_sha256": "5213a87308c168c74e30f7a8a7845b2df93a4b637f43b554edca12970879dc2c"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 60,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "25",
+            "start": 0,
+            "end": 575,
+            "passage_sha256": "5213a87308c168c74e30f7a8a7845b2df93a4b637f43b554edca12970879dc2c"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q36",
+      "category": "figure",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 66,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "79",
+            "start": 0,
+            "end": 184,
+            "passage_sha256": "b53d1409f1e819111691f25b28be13a180a3be2b9a4f98573841954c02bf538a"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 67,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "79",
+            "start": 0,
+            "end": 184,
+            "passage_sha256": "b53d1409f1e819111691f25b28be13a180a3be2b9a4f98573841954c02bf538a"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q37",
+      "category": "figure",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 124,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "79",
+            "start": 0,
+            "end": 184,
+            "passage_sha256": "b53d1409f1e819111691f25b28be13a180a3be2b9a4f98573841954c02bf538a"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 126,
+        "structurally_expanded_passages": 2,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 3,
+            "block_id": "79",
+            "start": 0,
+            "end": 184,
+            "passage_sha256": "b53d1409f1e819111691f25b28be13a180a3be2b9a4f98573841954c02bf538a"
+          },
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 5,
+            "block_id": "116",
+            "start": 0,
+            "end": 277,
+            "passage_sha256": "4a005fab5e7cab0b895cff93f1b635d51781bc2c8188284c13b112ec01c56212"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q38",
+      "category": "figure",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 155,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "108",
+            "start": 0,
+            "end": 613,
+            "passage_sha256": "e56e3017e2f0c00f7cde4e98fda5946c3e40c18aeffd468757972b12fcd0319a"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 18,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 157,
+        "structurally_expanded_passages": 2,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "108",
+            "start": 0,
+            "end": 613,
+            "passage_sha256": "e56e3017e2f0c00f7cde4e98fda5946c3e40c18aeffd468757972b12fcd0319a"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q39",
+      "category": "figure",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 313,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "81",
+            "start": 0,
+            "end": 1277,
+            "passage_sha256": "0e1c55f9a3bc95468c14f2d0e81a68455aa52fddbdeb12946c467205b3887086"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 3,
+            "block_id": "106",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 314,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "81",
+            "start": 0,
+            "end": 1277,
+            "passage_sha256": "0e1c55f9a3bc95468c14f2d0e81a68455aa52fddbdeb12946c467205b3887086"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 3,
+            "block_id": "106",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q40",
+      "category": "figure",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 210,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 17,
+            "block_id": "6",
+            "start": 580,
+            "end": 664,
+            "passage_sha256": "6b23fcc7d031d33a8d37d06291bc448c151a59fbbe89cd71fcf50efcf884e1ab"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 211,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 17,
+            "block_id": "6",
+            "start": 580,
+            "end": 664,
+            "passage_sha256": "6b23fcc7d031d33a8d37d06291bc448c151a59fbbe89cd71fcf50efcf884e1ab"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q41",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 187,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1482",
+            "start": 0,
+            "end": 1,
+            "passage_sha256": "8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 15,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 188,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1482",
+            "start": 0,
+            "end": 1,
+            "passage_sha256": "8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q42",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 4,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 32,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 8,
+            "block_id": "blk-118",
+            "start": 115,
+            "end": 233,
+            "passage_sha256": "dd916013fef730fd3e9523f72aa5055e593def8ff8bfb81bae187cb9e0f4c4c6"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 4,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 32,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 8,
+            "block_id": "blk-118",
+            "start": 115,
+            "end": 233,
+            "passage_sha256": "dd916013fef730fd3e9523f72aa5055e593def8ff8bfb81bae187cb9e0f4c4c6"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q43",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 11,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 470,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 3,
+            "block_id": "106",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 11,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 470,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 3,
+            "block_id": "106",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q44",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 23,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 317,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 15,
+            "block_id": "11246",
+            "start": 0,
+            "end": 95,
+            "passage_sha256": "eb5d172c6384ca52897fac42d86973911cd0af99575662cd690ac6006197a893"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 23,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 317,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 15,
+            "block_id": "11246",
+            "start": 0,
+            "end": 95,
+            "passage_sha256": "eb5d172c6384ca52897fac42d86973911cd0af99575662cd690ac6006197a893"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q45",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 234,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1482",
+            "start": 0,
+            "end": 1,
+            "passage_sha256": "8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 15,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 235,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1482",
+            "start": 0,
+            "end": 1,
+            "passage_sha256": "8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q46",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 10,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 247,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 10,
+            "block_id": "791",
+            "start": 0,
+            "end": 77,
+            "passage_sha256": "e1c4909e50ffc4f11b5c874290e832ac9f0c15e21d64451e6faa012a408d6f1a"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 10,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 247,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 10,
+            "block_id": "791",
+            "start": 0,
+            "end": 77,
+            "passage_sha256": "e1c4909e50ffc4f11b5c874290e832ac9f0c15e21d64451e6faa012a408d6f1a"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q47",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 339,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 3,
+            "block_id": "106",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 339,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 3,
+            "block_id": "106",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q48",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 208,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "h-1428-body",
+            "start": 0,
+            "end": 33,
+            "passage_sha256": "7bd5c5c1133efa12b9cf0baa72e22fd1fdc605176b5b967f45bc9da2c4303fb8"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 208,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "h-1428-body",
+            "start": 0,
+            "end": 33,
+            "passage_sha256": "7bd5c5c1133efa12b9cf0baa72e22fd1fdc605176b5b967f45bc9da2c4303fb8"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q49",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 223,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 223,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q50",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 134,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 17,
+            "block_id": "4",
+            "start": 1001,
+            "end": 1779,
+            "passage_sha256": "991c6b4e0852cef641b2b3af25f893a683a3283c4af659ac50b39da5528a5a94"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 134,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 17,
+            "block_id": "4",
+            "start": 1001,
+            "end": 1779,
+            "passage_sha256": "991c6b4e0852cef641b2b3af25f893a683a3283c4af659ac50b39da5528a5a94"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q51",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 465,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 465,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q52",
+      "category": "csv_schema_or_row",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 223,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 223,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q53",
+      "category": "ambiguous",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false,
+          false
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          false,
+          false
+        ],
+        "canonical_target_pages": [
+          false,
+          false
+        ],
+        "canonical_passages": 194,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1482",
+            "start": 0,
+            "end": 1,
+            "passage_sha256": "8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          false,
+          false
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 15,
+        "candidate_target_pages": [
+          false,
+          false
+        ],
+        "canonical_target_pages": [
+          false,
+          false
+        ],
+        "canonical_passages": 195,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1482",
+            "start": 0,
+            "end": 1,
+            "passage_sha256": "8c2574892063f995fdf756bce07f46c1a5193e54cd52837ed91e32008ccf41ac"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q54",
+      "category": "ambiguous",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          false,
+          true
+        ],
+        "canonical_target_matches": [
+          false,
+          true
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true,
+          true
+        ],
+        "canonical_target_pages": [
+          true,
+          true
+        ],
+        "canonical_passages": 385,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 1,
+            "block_id": "61",
+            "start": 0,
+            "end": 1146,
+            "passage_sha256": "f8564f65cc624661c8aa627f5c6be14e428d4e771ec1d27825fb054132b099c9"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "81",
+            "start": 0,
+            "end": 1277,
+            "passage_sha256": "0e1c55f9a3bc95468c14f2d0e81a68455aa52fddbdeb12946c467205b3887086"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          false,
+          true
+        ],
+        "canonical_target_matches": [
+          false,
+          true
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 16,
+        "candidate_target_pages": [
+          true,
+          true
+        ],
+        "canonical_target_pages": [
+          true,
+          true
+        ],
+        "canonical_passages": 385,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 1,
+            "block_id": "61",
+            "start": 0,
+            "end": 1146,
+            "passage_sha256": "f8564f65cc624661c8aa627f5c6be14e428d4e771ec1d27825fb054132b099c9"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "81",
+            "start": 0,
+            "end": 1277,
+            "passage_sha256": "0e1c55f9a3bc95468c14f2d0e81a68455aa52fddbdeb12946c467205b3887086"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q55",
+      "category": "ambiguous",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          true,
+          true
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true,
+          true
+        ],
+        "canonical_target_pages": [
+          false,
+          true
+        ],
+        "canonical_passages": 117,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          true,
+          true
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true,
+          true
+        ],
+        "canonical_target_pages": [
+          false,
+          true
+        ],
+        "canonical_passages": 117,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 2,
+            "block_id": "1493",
+            "start": 0,
+            "end": 27,
+            "passage_sha256": "a0ab5eaf47a026ac7d37cc8a72f62a204aab9464865a673ca1388ea1af6c7bc9"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q56",
+      "category": "ambiguous",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "ambiguous",
+            "reason": "ambiguous_requirement"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 2,
+        "candidate_target_pages": [
+          true,
+          false
+        ],
+        "canonical_target_pages": [
+          true,
+          false
+        ],
+        "canonical_passages": 15,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "ambiguous",
+            "reason": "ambiguous_requirement"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 2,
+        "candidate_target_pages": [
+          true,
+          false
+        ],
+        "canonical_target_pages": [
+          true,
+          false
+        ],
+        "canonical_passages": 15,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "88",
+            "start": 0,
+            "end": 90,
+            "passage_sha256": "2e7c77db556ee639aec73bb6eac49191d8991fd172953122bc49cfc7a2f1d81b"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q57",
+      "category": "cross_document",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "eligible_targets": [
+          false,
+          false
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false,
+          false
+        ],
+        "canonical_target_pages": [
+          false,
+          false
+        ],
+        "canonical_passages": 264,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "108",
+            "start": 0,
+            "end": 613,
+            "passage_sha256": "e56e3017e2f0c00f7cde4e98fda5946c3e40c18aeffd468757972b12fcd0319a"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "eligible_targets": [
+          false,
+          false
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          false,
+          false
+        ],
+        "canonical_target_pages": [
+          false,
+          false
+        ],
+        "canonical_passages": 264,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_mistral_7b",
+            "page": 4,
+            "block_id": "108",
+            "start": 0,
+            "end": 613,
+            "passage_sha256": "e56e3017e2f0c00f7cde4e98fda5946c3e40c18aeffd468757972b12fcd0319a"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q58",
+      "category": "cross_document",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          false
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true,
+          false
+        ],
+        "canonical_target_pages": [
+          true,
+          false
+        ],
+        "canonical_passages": 317,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 10,
+            "block_id": "791",
+            "start": 0,
+            "end": 77,
+            "passage_sha256": "e1c4909e50ffc4f11b5c874290e832ac9f0c15e21d64451e6faa012a408d6f1a"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "81",
+            "start": 0,
+            "end": 1277,
+            "passage_sha256": "0e1c55f9a3bc95468c14f2d0e81a68455aa52fddbdeb12946c467205b3887086"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          false
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          true,
+          false
+        ],
+        "canonical_target_pages": [
+          true,
+          false
+        ],
+        "canonical_passages": 318,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 10,
+            "block_id": "791",
+            "start": 0,
+            "end": 77,
+            "passage_sha256": "e1c4909e50ffc4f11b5c874290e832ac9f0c15e21d64451e6faa012a408d6f1a"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "81",
+            "start": 0,
+            "end": 1277,
+            "passage_sha256": "0e1c55f9a3bc95468c14f2d0e81a68455aa52fddbdeb12946c467205b3887086"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q59",
+      "category": "cross_document",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          false
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true,
+          false
+        ],
+        "canonical_target_pages": [
+          true,
+          false
+        ],
+        "canonical_passages": 274,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "81",
+            "start": 0,
+            "end": 1277,
+            "passage_sha256": "0e1c55f9a3bc95468c14f2d0e81a68455aa52fddbdeb12946c467205b3887086"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          false
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true,
+          false
+        ],
+        "canonical_target_pages": [
+          true,
+          false
+        ],
+        "canonical_passages": 274,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 2,
+            "block_id": "81",
+            "start": 0,
+            "end": 1277,
+            "passage_sha256": "0e1c55f9a3bc95468c14f2d0e81a68455aa52fddbdeb12946c467205b3887086"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q60",
+      "category": "cross_document",
+      "unanswerable": false,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "over_budget",
+            "reason": "hydration_budget_exceeded"
+          },
+          {
+            "status": "over_budget",
+            "reason": "hydration_budget_exceeded"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 24,
+        "candidate_target_pages": [
+          true,
+          false
+        ],
+        "canonical_target_pages": [
+          true,
+          false
+        ],
+        "canonical_passages": 375,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "h-1428-body",
+            "start": 0,
+            "end": 33,
+            "passage_sha256": "7bd5c5c1133efa12b9cf0baa72e22fd1fdc605176b5b967f45bc9da2c4303fb8"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "over_budget",
+            "reason": "hydration_budget_exceeded"
+          },
+          {
+            "status": "over_budget",
+            "reason": "hydration_budget_exceeded"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "eligible_targets": [
+          true,
+          true
+        ],
+        "candidate_target_matches": [
+          false,
+          false
+        ],
+        "canonical_target_matches": [
+          false,
+          false
+        ],
+        "claim_target_matches": [
+          false,
+          false
+        ],
+        "anchors": 24,
+        "candidate_target_pages": [
+          true,
+          false
+        ],
+        "canonical_target_pages": [
+          true,
+          false
+        ],
+        "canonical_passages": 360,
+        "structurally_expanded_passages": 3,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 16,
+            "block_id": "h-1428-body",
+            "start": 0,
+            "end": 33,
+            "passage_sha256": "7bd5c5c1133efa12b9cf0baa72e22fd1fdc605176b5b967f45bc9da2c4303fb8"
+          },
+          {
+            "document_id": "irs_tax_tables",
+            "page": 3,
+            "block_id": "1501",
+            "start": 0,
+            "end": 14,
+            "passage_sha256": "87ac0b3c050c8e4d9f379ec02067e13bf14b8e616a192d7cde8e7d6176ad230d"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q61",
+      "category": "unanswerable_or_absent",
+      "unanswerable": true,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [],
+        "candidate_target_matches": [],
+        "canonical_target_matches": [],
+        "claim_target_matches": [],
+        "anchors": 12,
+        "candidate_target_pages": [],
+        "canonical_target_pages": [],
+        "canonical_passages": 143,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [],
+        "candidate_target_matches": [],
+        "canonical_target_matches": [],
+        "claim_target_matches": [],
+        "anchors": 12,
+        "candidate_target_pages": [],
+        "canonical_target_pages": [],
+        "canonical_passages": 143,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 16,
+            "block_id": "1186",
+            "start": 0,
+            "end": 250,
+            "passage_sha256": "5d3f84ee010b77355f60e6cd2b1c041a679c04cd58063af3e625e2694dc14b76"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q62",
+      "category": "unanswerable_or_absent",
+      "unanswerable": true,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [],
+        "candidate_target_matches": [],
+        "canonical_target_matches": [],
+        "claim_target_matches": [],
+        "anchors": 12,
+        "candidate_target_pages": [],
+        "canonical_target_pages": [],
+        "canonical_passages": 165,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1488",
+            "start": 0,
+            "end": 164,
+            "passage_sha256": "9d8ae982fea3fe67be8b7a6ffce96ac9dc55820991982dcc878ffabbf901447c"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [],
+        "candidate_target_matches": [],
+        "canonical_target_matches": [],
+        "claim_target_matches": [],
+        "anchors": 12,
+        "candidate_target_pages": [],
+        "canonical_target_pages": [],
+        "canonical_passages": 165,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "irs_tax_tables",
+            "page": 1,
+            "block_id": "1488",
+            "start": 0,
+            "end": 164,
+            "passage_sha256": "9d8ae982fea3fe67be8b7a6ffce96ac9dc55820991982dcc878ffabbf901447c"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q63",
+      "category": "unanswerable_or_absent",
+      "unanswerable": true,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 14,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 308,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 5,
+            "block_id": "202",
+            "start": 0,
+            "end": 22,
+            "passage_sha256": "478303a365fd880451e0ca043da292e44baf2a90eb01df975515bb83895760e5"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 15,
+        "candidate_target_pages": [
+          false
+        ],
+        "canonical_target_pages": [
+          false
+        ],
+        "canonical_passages": 309,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 5,
+            "block_id": "202",
+            "start": 0,
+            "end": 22,
+            "passage_sha256": "478303a365fd880451e0ca043da292e44baf2a90eb01df975515bb83895760e5"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "Q64",
+      "category": "unanswerable_or_absent",
+      "unanswerable": true,
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 12,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 204,
+        "structurally_expanded_passages": 0,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 15,
+            "block_id": "1175",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 4,
+            "block_id": "172",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "eligible_targets": [
+          true
+        ],
+        "candidate_target_matches": [
+          false
+        ],
+        "canonical_target_matches": [
+          false
+        ],
+        "claim_target_matches": [
+          false
+        ],
+        "anchors": 13,
+        "candidate_target_pages": [
+          true
+        ],
+        "canonical_target_pages": [
+          true
+        ],
+        "canonical_passages": 205,
+        "structurally_expanded_passages": 1,
+        "unsupported_claims": 0,
+        "unanswerable_with_support": false,
+        "oracle_false_abstention": false,
+        "page_locator_samples": [
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 15,
+            "block_id": "1175",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          },
+          {
+            "document_id": "unseen_fomc_sep_20241218",
+            "page": 4,
+            "block_id": "172",
+            "start": 0,
+            "end": 7,
+            "passage_sha256": "716d633b125adb76832f17bee5bce63be33094820cd46ef1222cec4a7ae8eb58"
+          }
+        ]
+      }
+    }
+  ]
+}

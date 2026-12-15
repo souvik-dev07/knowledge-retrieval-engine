@@ -9,18 +9,17 @@ import json
 
 from pydantic import TypeAdapter
 
-from phase2.contracts import CanonicalArtifact, EmbeddingManifest, EvidenceType
+from phase2.contracts import CanonicalArtifact, CanonicalBlock, EmbeddingManifest, EvidenceType, RelationshipKind
 from phase2.embedding.sanitization import sanitize_admitted_record
 from phase2.indexing.lexical_contracts import LexicalSearchHit
 from phase2.knowledge_map.contracts import DocumentMap, EvidenceRef
 from phase2.pipeline.canonical import CanonicalPublication
 from phase2.pipeline.contracts import CommitPointer, CorruptedArtifactError
 
-from .contracts import HydratedEvidence, Requirement
+from .contracts import EvidencePassage, HydratedEvidence, Requirement
 from .exact_evidence import CitationRef, _physical_ranges
-from .support import (
-    literal_present, measurement, normalized, reference_description, requested_phrase, requested_reference,
-)
+from .support import literal_present
+
 
 _manifest_adapter = TypeAdapter(EmbeddingManifest)
 
@@ -30,6 +29,7 @@ class HydrationBudget:
     deadline: float
     limit: int = 24
     anchors: set[tuple[str, str, str]] = field(default_factory=set)
+    denials: int = 0
 
     @property
     def exhausted(self) -> bool:
@@ -38,6 +38,7 @@ class HydrationBudget:
     def claim(self, pointer: CommitPointer, anchor: str) -> bool:
         key = (pointer.document_id, pointer.publication_id, anchor)
         if monotonic() >= self.deadline or (key not in self.anchors and len(self.anchors) >= self.limit):
+            self.denials += 1
             return False
         self.anchors.add(key)
         return True
@@ -83,6 +84,11 @@ class CanonicalDocumentReader:
         self.inputs = {item["id"]: item for item in manifest["inputs"]}
         self.chunks = {chunk.id: chunk for chunk in self.artifact.chunks}
         self.sections_by_id = {sec.id: sec for sec in doc_map.sections}
+        self.block_refs = {block.id: block for block in doc_map.blocks}
+        self.edges = {}
+        for edge in doc_map.edges:
+            if edge.strength == "explicit":
+                self.edges.setdefault((edge.source.kind, edge.source.id), []).append(edge)
 
     def hydrate_hit(
         self,
@@ -93,7 +99,7 @@ class CanonicalDocumentReader:
         *,
         hydrate_context: bool,
     ) -> HydratedEvidence | None:
-        """Verify a hit and bind a supported claim to exact canonical spans."""
+        """Verify source integrity and return attributed passages without assessing the request."""
         pointer = self.pointer
         item = self.inputs.get(hit.input_id)
         if item is None or item["status"] != "eligible":
@@ -110,14 +116,7 @@ class CanonicalDocumentReader:
         ):
             raise CorruptedArtifactError("Lexical hit does not bind to canonical input")
 
-        phrase = requested_phrase(requirement)
-        target = requested_reference(phrase)
-        operand = measurement(phrase)
         chunk = self.chunks.get(evidence.id)
-        if target and evidence.type != target[0]:
-            return None
-        if operand and evidence.type != EvidenceType.NARRATIVE:
-            return None
         spans = source["spans"]
         anchor_spans = {str(span["block_id"]): span for span in chunk.spans} if chunk else {}
         if item["type"] == EvidenceType.NARRATIVE and (
@@ -132,8 +131,7 @@ class CanonicalDocumentReader:
             spans = [{"block_id": evidence.id, "start": 0, "end": len(block.content)}]
             anchor_spans = {evidence.id: spans[0]}
 
-        section_path = tuple(self.sections_by_id[hid].title for hid in evidence.heading_ids
-                             if hid in self.sections_by_id)
+        passages: list[EvidencePassage] = []
         for span in spans:
             block_id = str(span["block_id"])
             block = self.artifact.blocks.get(block_id)
@@ -145,52 +143,74 @@ class CanonicalDocumentReader:
                 or not parent_span["start"] <= left < right <= parent_span["end"] <= len(block.content)
             ):
                 raise CorruptedArtifactError("Canonical input span differs from its anchor")
-            for page, start, end in _physical_ranges(block, left, right):
+            for passage in self._passages(block, left, right, "primary"):
+                page = passage.citation.page
                 if page not in evidence.page_refs or page not in source["page_refs"]:
                     raise CorruptedArtifactError("Canonical input span differs from its physical page")
-                text = block.content[start:end]
-                if target and requested_reference(normalized(text)) != target:
-                    continue
-                if target and target[0] == "table" and not (block.model_extra or {}).get("grid_verified"):
-                    continue
-                if operand:
-                    value = measurement(text)
-                    supported = value is not None and value.identity == operand.identity
-                elif target:
-                    description = reference_description(phrase)
-                    supported = not description or literal_present(description, reference_description(text))
-                else:
-                    supported = literal_present(phrase, text)
-                context = None
-                if not supported and hydrate_context and not (target or operand) and evidence.heading_ids:
-                    context = self._section_context(evidence.heading_ids[-1], phrase, text, page, budget)
-                if not supported and context is None:
-                    continue
-                citation = _mint_citation(pointer, self.digest, page, block_id, start, end, text)
-                return HydratedEvidence(
-                    requirement_id=requirement.id, document_id=pointer.document_id,
-                    evidence_id=evidence.id, input_id=hit.input_id, evidence_type=evidence.type,
-                    pages=(page,), section_path=section_path,
-                    text=f"{context[0]}\n{text}" if context else text,
-                    citations=(context[1], citation) if context else (citation,),
-                    hydrated_from=("canonical_hit", "parent_section") if context else ("canonical_hit",),
-                )
-        return None
-
-    def _section_context(
-        self, heading_id: str, phrase: str, text: str, page: int, budget: HydrationBudget,
-    ) -> tuple[str, CitationRef] | None:
-        section = self.sections_by_id.get(heading_id)
-        if not section or not normalized(phrase).startswith(normalized(section.title) + " "):
+                passages.append(passage)
+        if not passages:
             return None
-        heading = self.artifact.blocks.get(heading_id)
-        if not heading or heading.page != page or heading.status != "evidence":
-            return None
-        if not heading.content or normalized(heading.content) != normalized(section.title):
-            return None
-        remainder = normalized(phrase)[len(normalized(section.title)):].strip()
-        if not literal_present(remainder, text) or not budget.claim(self.pointer, heading_id):
-            return None
-        return heading.content, _mint_citation(
-            self.pointer, self.digest, page, heading_id, 0, len(heading.content), heading.content,
+        if hydrate_context:
+            passages.extend(self._context(evidence, passages, requirement, budget))
+        return HydratedEvidence(
+            requirement_id=requirement.id, document_id=pointer.document_id,
+            evidence_id=evidence.id, input_id=hit.input_id, evidence_type=evidence.type,
+            pages=tuple(sorted({part.citation.page for part in passages})),
+            section_path=tuple(self.sections_by_id[hid].title for hid in evidence.heading_ids
+                               if hid in self.sections_by_id),
+            text="\n".join(part.text for part in passages),
+            citations=tuple(part.citation for part in passages),
+            hydrated_from=("canonical_hit", *dict.fromkeys(part.role for part in passages if part.role != "primary")),
+            passages=tuple(passages),
         )
+
+    def _passages(self, block: CanonicalBlock, left: int, right: int, role: str):
+        if not block.content:
+            return
+        for page, start, end in _physical_ranges(block, left, right):
+            text = block.content[start:end]
+            yield EvidencePassage(
+                text=text, role=role, grid_verified=bool((block.model_extra or {}).get("grid_verified")),
+                citation=_mint_citation(self.pointer, self.digest, page, str(block.id), start, end, text),
+            )
+
+    def _context(self, evidence: EvidenceRef, passages: list[EvidencePassage],
+                 requirement: Requirement, budget: HydrationBudget):
+        """One immediate section and one explicit caption or continuation from the pinned map."""
+        expanded = set()
+        primary = {part.citation.block_id for part in passages}
+        anchor_edges = self.edges.get(("evidence", evidence.id), ())
+        if evidence.heading_ids:
+            heading_id = evidence.heading_ids[-1]
+            section = self.sections_by_id.get(heading_id)
+            heading = self.artifact.blocks.get(heading_id)
+            if (
+                section and heading and heading.status == "evidence" and heading.type == "heading"
+                and heading.content == section.title
+                and any(literal_present(term, section.title) for term in requirement.terms)
+                and any(edge.kind == RelationshipKind.SECTION and edge.target.kind == "section"
+                        and edge.target.id == heading_id for edge in anchor_edges)
+                and budget.claim(self.pointer, heading_id)
+            ):
+                expanded.add(heading_id)
+                yield from self._passages(heading, 0, len(heading.content), "parent_section")
+        for source_id in sorted(primary):
+            source = self.artifact.blocks[source_id]
+            references = source.model_extra or {}
+            for kind in ("block", "evidence"):
+                for edge in self.edges.get((kind, source_id), ()):
+                    role = {RelationshipKind.CAPTION: "caption", RelationshipKind.CONTINUATION: "continuation"}.get(edge.kind)
+                    target_id = edge.target.id
+                    if (role is None or edge.target.kind not in {"block", "evidence"}
+                            or str(references.get(edge.kind.value)) != target_id
+                            or target_id in primary | expanded):
+                        continue
+                    if role == "caption" and not {"caption", "figure", "chart", "table"} & set(requirement.terms):
+                        continue
+                    node = self.block_refs.get(target_id)
+                    block = self.artifact.blocks.get(target_id)
+                    if (not node or not block or node.status != "evidence" or block.status != "evidence"
+                            or not block.content or not budget.claim(self.pointer, target_id)):
+                        continue
+                    yield from self._passages(block, 0, len(block.content), role)
+                    return

@@ -46,6 +46,21 @@ class QueryPlan(BaseModel, frozen=True):
     topological_order: tuple[str, ...]
 
 
+class CandidateHit(BaseModel, frozen=True):
+    """A ranked locator with no assertion of canonical integrity or support."""
+
+    requirement_id: str
+    document_id: str
+    input_id: str
+
+
+class EvidencePassage(BaseModel, frozen=True):
+    text: str
+    citation: CitationRef
+    role: Literal["primary", "parent_section", "caption", "continuation"] = "primary"
+    grid_verified: bool = False
+
+
 class HydratedEvidence(BaseModel, frozen=True):
     requirement_id: str
     document_id: str
@@ -57,6 +72,7 @@ class HydratedEvidence(BaseModel, frozen=True):
     text: str
     citations: tuple[CitationRef, ...]
     hydrated_from: tuple[str, ...] = ("canonical_hit",)
+    passages: tuple[EvidencePassage, ...] = ()
 
 
 class RequirementCoverage(BaseModel, frozen=True):
@@ -64,6 +80,7 @@ class RequirementCoverage(BaseModel, frozen=True):
     status: CoverageStatus
     evidence_ids: tuple[str, ...] = ()
     reason: str | None = None
+    candidate_evidence_ids: tuple[str, ...] = ()
 
 
 class Slice2Telemetry(BaseModel, frozen=True):
@@ -84,7 +101,9 @@ class Slice2QueryResult(BaseModel, frozen=True):
     execution_id: str
     status: QueryStatus
     plan: QueryPlan
+    candidate_hits: tuple[CandidateHit, ...] = ()
     evidence: tuple[HydratedEvidence, ...] = ()
+    claim_evidence: tuple[HydratedEvidence, ...] = ()
     coverage: tuple[RequirementCoverage, ...] = ()
     citations: tuple[CitationRef, ...] = ()
     reason: str | None = None

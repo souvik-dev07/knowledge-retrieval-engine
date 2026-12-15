@@ -10,6 +10,7 @@ from phase2.pipeline.contracts import CommitPointer
 from src.db.workspace_boundary_repo import WorkspaceBoundaryRepositoryBase
 
 from .contracts import QueryPlan, Requirement
+from .planner import can_discover
 
 
 def _score_document(doc: DocumentMap, req: Requirement) -> tuple[int, str]:
@@ -101,7 +102,7 @@ def discover_candidates(
     all_keys = sorted(eligible.keys(), key=lambda k: eligible[k][0].document_id)
 
     for req in plan.requirements:
-        if req.kind == "compare" or req.planning_reason:
+        if not can_discover(req):
             continue
         scored = [
             (_score_document(doc, req), search_key)

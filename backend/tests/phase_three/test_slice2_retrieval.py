@@ -153,7 +153,7 @@ def test_progressive_hydration_recovers_split_heading_and_caption_without_unveri
         Slice2QueryRequest(query="Forecast Uncertainty imperfect descriptions", hydrate_context=False),
     )
     assert res_no_hyd.status == "insufficient_evidence"
-    assert not res_no_hyd.evidence
+    assert res_no_hyd.evidence and not res_no_hyd.claim_evidence
 
     # With progressive hydration: parent section heading is recovered, unresolved block is never included
     res_hyd = retriever.execute(
@@ -277,7 +277,7 @@ def test_relevance_cannot_establish_an_inference_or_union_of_terms(tmp_path):
     _text_document(p, tmp_path, "unrelated", "Temperature changes the reading. The coolant valve is open.")
     for phrase in ("Why does the coolant valve change temperature?", "coolant temperature valve reading"):
         result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query=phrase))
-        assert result.status == "insufficient_evidence" and not result.citations
+        assert result.status == "insufficient_evidence" and result.evidence and not result.claim_evidence
 
 
 @pytest.mark.parametrize("right, outcome, reason", [
@@ -304,7 +304,8 @@ def test_conflicting_values_for_one_operand_keep_both_attributions(tmp_path):
     result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Alpha: capacity = 12 kW in 2024"))
     assert result.status == "insufficient_evidence"
     assert result.coverage[0].status == "conflicting"
-    assert {c.document_id for c in result.citations} == {"first", "second"}
+    assert not result.citations
+    assert {c.document_id for ev in result.evidence for c in ev.citations} == {"first", "second"}
 
 
 @pytest.mark.parametrize("change", ["replace", "source_revoke", "workspace_revoke"])
@@ -353,7 +354,7 @@ def test_context_expansion_charges_shared_budget_and_keeps_page_citations(tmp_pa
     monkeypatch.setattr(implementation, "HydrationBudget", lambda deadline: HydrationBudget(deadline, limit=1))
     result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Findings pump valve"))
     assert result.telemetry.hydrated_anchors == 1
-    assert result.coverage[0].status == "over_budget" and not result.citations
+    assert result.coverage[0].status == "over_budget" and result.evidence and not result.claim_evidence
     monkeypatch.setattr(implementation, "HydrationBudget", HydrationBudget)
     result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Findings pump valve"))
     assert result.telemetry.hydrated_anchors == 2
@@ -392,7 +393,8 @@ def test_nearby_unbound_caption_cannot_complete_figure_requirement(tmp_path):
         ],
     )
     result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Figure 7 red coolant valve motor"))
-    assert result.status == "insufficient_evidence" and not result.evidence and not result.citations
+    assert result.status == "insufficient_evidence" and result.evidence and not result.claim_evidence
+    assert not {"c", "f"} & {c.block_id for ev in result.evidence for c in ev.citations}
 
 
 def test_slice2_cites_the_physical_page_of_a_joined_passage(tmp_path):
@@ -411,8 +413,10 @@ def test_slice2_cites_the_physical_page_of_a_joined_passage(tmp_path):
         ],
     )
     result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="pump valve opens"))
-    citation, = result.citations
-    assert result.evidence[0].text == second and result.evidence[0].pages == (3,)
+    support, = result.claim_evidence
+    citation, = support.citations
+    assert support.text == second and support.pages == (3,)
+    assert result.evidence[0].pages == (2, 3)
     assert (citation.page, citation.start, citation.end) == (3, len(first), len(text))
 
 
@@ -432,6 +436,90 @@ def test_bare_keyword_needs_a_requirement_but_explicit_quote_can_match(tmp_path)
     p, _, _, _, _, retriever = _setup_env(tmp_path)
     _text_document(p, tmp_path, "alpha", "The first outlet valve is open.")
     broad = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="outlet"))
-    assert broad.coverage[0].status == "ambiguous" and not broad.citations
+    assert broad.coverage[0].status == "ambiguous" and broad.evidence and not broad.claim_evidence
     quoted = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="quote outlet"))
     assert quoted.status == "answered" and quoted.citations
+
+
+def test_natural_question_returns_canonical_evidence_without_claiming_entailment(tmp_path):
+    pipeline, _, _, _, _, retriever = _setup_env(tmp_path)
+    body = "The emergency shutoff protects the pump when the coolant level drops."
+    _text_document(pipeline, tmp_path, "manual", body)
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Why is the emergency shutoff important?"))
+    assert result.status == "insufficient_evidence"
+    assert result.coverage[0].status == "unsupported"
+    assert result.candidate_hits
+    assert result.evidence[0].passages[0].text == body
+    assert result.evidence[0].citations[0].passage_sha256 == sha256(body.encode()).hexdigest()
+    assert not result.claim_evidence and not result.citations and not result.coverage[0].evidence_ids
+
+
+def test_candidate_only_evidence_is_withheld_if_its_publication_changes(tmp_path, monkeypatch):
+    pipeline, commits, _, _, _, retriever = _setup_env(tmp_path)
+    _text_document(pipeline, tmp_path, "manual", "The relief valve prevents overpressure.")
+    atomic = commits.publications_are_current
+
+    def revoke_before_delivery(workspace, pointers):
+        assert {pointer.document_id for pointer in pointers} == {"manual"}
+        commits.mark_deleted(workspace, "manual")
+        return atomic(workspace, pointers)
+
+    monkeypatch.setattr(commits, "publications_are_current", revoke_before_delivery)
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Why use a relief valve?"))
+    assert result.status == "unavailable" and result.reason == "publication_changed"
+    assert not (result.candidate_hits or result.evidence or result.claim_evidence or result.citations)
+
+
+@pytest.mark.parametrize("expand", [False, True])
+def test_verified_section_context_does_not_resolve_a_natural_language_claim(tmp_path, expand):
+    pipeline, _, _, _, _, retriever = _setup_env(tmp_path)
+    _text_document(pipeline, tmp_path, "manual", "The bypass lowers coolant pressure.")
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(
+        query="Why do the findings mention the bypass?", hydrate_context=expand,
+    ))
+    assert result.status == "insufficient_evidence"
+    assert result.evidence and not result.claim_evidence
+    assert result.telemetry.hydrated_anchors == (2 if expand else 1)
+    assert {part.role for part in result.evidence[0].passages} == (
+        {"primary", "parent_section"} if expand else {"primary"}
+    )
+
+
+def test_caption_expansion_follows_only_the_verified_relationship(tmp_path):
+    pipeline, _, _, _, _, retriever = _setup_env(tmp_path)
+    body = "The coolant bypass lowers intake pressure."
+    linked = "Figure 3. The coolant bypass."
+    unrelated = "Figure 4. The backup coolant pump."
+    _publish_pdf(
+        pipeline, tmp_path / "docs", workspace_id="ws_1", doc_id="manual", filename="manual.pdf",
+        md=f"# Routing\n\n{body}\n\n{linked}\n\n{unrelated}",
+        blocks=[
+            {"id": "h", "type": "heading", "level": 1, "content": "Routing", "page": 2},
+            {"id": "p", "type": "paragraph", "content": body, "caption_id": "linked", "page": 2},
+            {"id": "linked", "type": "caption", "content": linked, "page": 2},
+            {"id": "other", "type": "caption", "content": unrelated, "page": 2},
+        ],
+    )
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="How does the figure show the coolant bypass?"))
+    assert result.status == "insufficient_evidence" and not result.claim_evidence
+    assert [(part.role, part.text) for part in result.evidence[0].passages] == [
+        ("primary", body), ("caption", linked),
+    ]
+    assert result.telemetry.hydrated_anchors == 2
+    assert {citation.block_id for ev in result.evidence for citation in ev.citations} == {"p", "linked"}
+
+
+def test_retrieval_and_hydration_are_independent_of_claim_verification(tmp_path, monkeypatch):
+    import phase3.retrieval as implementation
+
+    pipeline, _, _, _, _, retriever = _setup_env(tmp_path)
+    _text_document(pipeline, tmp_path, "manual", "The coolant bypass is open.")
+    _text_document(pipeline, tmp_path, "notice", "A coolant bypass prevents overpressure.")
+    request = Slice2QueryRequest(query="quote coolant bypass")
+    supported = retriever.execute(_auth("ws_1"), request)
+    monkeypatch.setattr(implementation, "verify_claim", lambda *_: None)
+    withheld = retriever.execute(_auth("ws_1"), request)
+    assert supported.status == "answered" and supported.claim_evidence
+    assert withheld.status == "insufficient_evidence" and not withheld.claim_evidence and not withheld.citations
+    assert withheld.candidate_hits == supported.candidate_hits
+    assert withheld.evidence == supported.evidence

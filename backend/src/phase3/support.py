@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from unicodedata import normalize
 
-from .contracts import Requirement
+from phase2.contracts import EvidenceType
+
+from .contracts import HydratedEvidence, Requirement
 
 _REFERENCE = re.compile(r"^(table|figure|chart)\s+(\d+[a-z]?(?:\.\d+)*)\b", re.I)
 _QUOTE = re.compile(r"^(?:find|show|quote)(?:\s+the\s+(?:passage|text))?\s+", re.I)
@@ -63,3 +65,50 @@ def measurement(text: str) -> Measurement | None:
     unit = match["unit"]
     return Measurement(match["subject"], match["metric"], match["period"], Decimal(match["value"]),
                        "%" if unit == "percent" else unit)
+
+
+def verify_claim(req: Requirement, candidate: HydratedEvidence) -> HydratedEvidence | None:
+    """Accept only an exact supported form. Related context is never a free standing claim."""
+    if req.planning_reason:
+        return None
+    phrase = requested_phrase(req)
+    target = requested_reference(phrase)
+    operand = measurement(phrase)
+    for part in candidate.passages:
+        if part.role != "primary":
+            continue
+        related = ()
+        if operand:
+            value = measurement(part.text)
+            supports = (candidate.evidence_type == EvidenceType.NARRATIVE
+                        and value is not None and value.identity == operand.identity)
+        elif target:
+            description = reference_description(phrase)
+            supports = (
+                candidate.evidence_type == target[0]
+                and requested_reference(normalized(part.text)) == target
+                and (target[0] != "table" or part.grid_verified)
+                and (not description or literal_present(description, reference_description(part.text)))
+            )
+        else:
+            supports = literal_present(phrase, part.text)
+            if not supports:
+                for context in candidate.passages:
+                    heading = normalized(context.text)
+                    sought = normalized(phrase)
+                    if (context.role == "parent_section" and context.citation.page == part.citation.page
+                            and sought.startswith(heading + " ")
+                            and literal_present(sought[len(heading):], part.text)):
+                        related = (context,)
+                        supports = True
+                        break
+        if supports:
+            passages = (*related, part)
+            return candidate.model_copy(update={
+                "pages": (part.citation.page,),
+                "text": "\n".join(p.text for p in passages),
+                "citations": tuple(p.citation for p in passages),
+                "hydrated_from": ("canonical_hit", "parent_section") if related else ("canonical_hit",),
+                "passages": passages,
+            })
+    return None

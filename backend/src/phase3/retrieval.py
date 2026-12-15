@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import zip_longest
 import logging
 import sqlite3
 from time import monotonic
@@ -20,6 +21,7 @@ from src.schemas.contracts.boundary import StorageUnavailableError
 from src.schemas.contracts.envelope import TrustedAuthContext
 
 from .contracts import (
+    CandidateHit,
     CoverageStatus,
     HydratedEvidence,
     QueryPlan,
@@ -32,8 +34,8 @@ from .contracts import (
 from .discovery import discover_candidates
 from .exact_evidence import CitationRef
 from .hydration import CanonicalDocumentReader, HydrationBudget
-from .planner import decompose_query
-from .support import measurement, requested_phrase
+from .planner import can_discover, decompose_query
+from .support import measurement, requested_phrase, verify_claim
 
 logger = logging.getLogger(__name__)
 
@@ -140,6 +142,8 @@ class Slice2Retriever:
             status,
             *,
             evidence: tuple[HydratedEvidence, ...] = (),
+            candidate_hits: tuple[CandidateHit, ...] = (),
+            claim_evidence: tuple[HydratedEvidence, ...] = (),
             coverage: tuple[RequirementCoverage, ...] = (),
             citations: tuple[CitationRef, ...] = (),
             reason: str | None = None,
@@ -156,6 +160,8 @@ class Slice2Retriever:
                 status=status,
                 plan=plan,
                 evidence=evidence,
+                candidate_hits=candidate_hits,
+                claim_evidence=claim_evidence,
                 coverage=coverage,
                 citations=citations,
                 reason=reason,
@@ -201,20 +207,27 @@ class Slice2Retriever:
                 readers: dict[str, CanonicalDocumentReader | None] = {}
                 missing_artifact: set[str] = set()
                 budget_blocked: set[str] = set()
+                ranked: dict[tuple[str, str, str], CandidateHit] = {}
+                verified: dict[str, list[HydratedEvidence]] = {}
 
-                def process_hits(req, hits, seen, found):
+                def valid_hit(hit):
+                    pair = pdfs.get(hit.document)
+                    if pair is None:
+                        return False
+                    pointer = pair[0]
+                    return (hit.workspace_id, hit.index_generation, hit.source_version, hit.published_version) == (
+                        workspace, pointer.bm25_generation, pointer.source_version, pointer.published_version,
+                    )
+
+                def process_hits(req, hits, seen):
                     nonlocal hydration_ms
                     started = monotonic()
                     for hit in hits:
                         if monotonic() >= budget.deadline:
                             break
-                        if hit.document not in pdfs or (hit.document, hit.input_id) in seen:
+                        if (hit.document, hit.input_id) in seen:
                             continue
                         pointer, doc_map = pdfs[hit.document]
-                        if (hit.workspace_id, hit.index_generation, hit.source_version, hit.published_version) != (
-                            workspace, pointer.bm25_generation, pointer.source_version, pointer.published_version,
-                        ):
-                            continue
                         ev_ref = ev_maps[hit.document].get(hit.input_id)
                         if ev_ref is None:
                             continue
@@ -229,46 +242,55 @@ class Slice2Retriever:
                         if reader is None:
                             missing_artifact.add(req.id)
                             continue
+                        denied_before = budget.denials
                         hyd = reader.hydrate_hit(hit, ev_ref, req, budget, hydrate_context=request.hydrate_context)
                         if hyd is not None:
-                            found.append(hyd)
-                            if measurement(requested_phrase(req)) is None:
-                                break
-                        elif budget.exhausted:
+                            verified[req.id].append(hyd)
+                        if budget.denials != denied_before:
                             budget_blocked.add(req.id)
                     hydration_ms += (monotonic() - started) * 1000.0
 
                 def search(req, generations):
                     nonlocal retrieval_ms
                     started = monotonic()
+                    if started >= budget.deadline:
+                        return []
                     hits = self.lexical.search(
                         LexicalIndexConfig(), workspace, req.text, limit=12, generation_by_document=generations,
                     ) if generations else []
                     retrieval_ms += (monotonic() - started) * 1000.0
-                    return hits
+                    valid = [hit for hit in hits if valid_hit(hit)]
+                    for hit in valid:
+                        doc_id = pdfs[hit.document][0].document_id
+                        key = (req.id, doc_id, hit.input_id)
+                        ranked.setdefault(key, CandidateHit(requirement_id=req.id, document_id=doc_id, input_id=hit.input_id))
+                    return valid
 
-                active = [req for req in plan.requirements if req.kind != "compare" and not req.planning_reason]
-                by_req = {req.id: [] for req in active}
+                def hydrate_round(reqs, lists):
+                    for row in zip_longest(*lists):
+                        for req, hit in zip(reqs, row, strict=True):
+                            if hit is not None:
+                                process_hits(req, (hit,), seen[req.id])
+
+                active = [req for req in plan.requirements if can_discover(req)]
+                verified = {req.id: [] for req in active}
                 seen = {req.id: set() for req in active}
                 scoped = {req.id: {k: gen_map[k] for k in soft_by_req.get(req.id, ()) if k in gen_map}
                           or gen_map for req in active}
-                for req in active:
-                    if not budget.exhausted:
-                        process_hits(req, search(req, scoped[req.id]), seen[req.id], by_req[req.id])
-                    elif scoped[req.id]:
-                        budget_blocked.add(req.id)
+                hydrate_round(active, [search(req, scoped[req.id]) for req in active])
 
-                for req in active:
-                    if scoped[req.id] == gen_map or not gen_map:
-                        continue
-                    if by_req[req.id] and measurement(requested_phrase(req)) is None:
-                        continue
-                    if budget.exhausted:
-                        budget_blocked.add(req.id)
-                        continue
+                # A narrower discovery set can miss relevant evidence even when it contains a valid passage.
+                wider = [req for req in active if scoped[req.id] != gen_map]
+                if wider and not budget.exhausted:
                     fallback_used = True
-                    process_hits(req, search(req, gen_map), seen[req.id], by_req[req.id])
+                    hydrate_round(wider, [search(req, gen_map) for req in wider])
+                elif wider:
+                    budget_blocked.update(req.id for req in wider)
 
+                claims = {
+                    req.id: [claim for ev in verified[req.id] if (claim := verify_claim(req, ev)) is not None]
+                    for req in active
+                }
                 coverage_by_id = {}
                 evidence_by_id = {}
                 requirements = {req.id: req for req in plan.requirements}
@@ -286,18 +308,23 @@ class Slice2Retriever:
                             missing = ("over_budget", "hydration_budget_exceeded")
                         elif not pdfs and eligible:
                             missing = ("unsupported", "dataset_schema_discovery_only")
-                        rc, evidence_by_id[rid] = _operand_coverage(req, by_req[rid], missing)
-                    coverage_by_id[rid] = rc
+                        rc, evidence_by_id[rid] = _operand_coverage(req, claims.get(rid, []), missing)
+                    ids = tuple(dict.fromkeys(
+                        f"{ev.document_id}:{ev.evidence_id}" for ev in verified.get(rid, ())
+                    ))
+                    coverage_by_id[rid] = rc.model_copy(update={"candidate_evidence_ids": ids})
 
                 coverage = tuple(coverage_by_id[r.id] for r in plan.requirements)
-                evidence = tuple(ev for r in plan.requirements for ev in evidence_by_id.get(r.id, ()))
-                contributing = {ev.document_id for ev in evidence}
+                evidence = tuple(ev for r in plan.requirements for ev in verified.get(r.id, ()))
+                claim_evidence = tuple(ev for r in plan.requirements if coverage_by_id[r.id].status == "supported"
+                                       for ev in evidence_by_id.get(r.id, ()))
+                contributing = {hit.document_id for hit in ranked.values()} | {ev.document_id for ev in evidence}
                 dependencies = tuple(p for p in pointers if p.document_id in contributing)
                 if dependencies and not self._deliverable(auth, dependencies):
                     return make_result("unavailable", reason="publication_changed")
                 if monotonic() >= budget.deadline:
                     return make_result("unavailable", reason="deadline_exceeded")
-                citations = {citation.citation_id: citation for ev in evidence for citation in ev.citations}
+                citations = {citation.citation_id: citation for ev in claim_evidence for citation in ev.citations}
                 if coverage and all(c.status == "supported" for c in coverage):
                     status = "answered"
                 elif any(c.status == "supported" for c in coverage):
@@ -306,7 +333,8 @@ class Slice2Retriever:
                     status = "unavailable"
                 else:
                     status = "insufficient_evidence"
-                return make_result(status, evidence=evidence, coverage=coverage, citations=tuple(citations.values()))
+                return make_result(status, evidence=evidence, coverage=coverage, citations=tuple(citations.values()),
+                                   candidate_hits=tuple(ranked.values()), claim_evidence=claim_evidence)
         except FileNotFoundError:
             raise
         except (ValueError, TypeError, KeyError):

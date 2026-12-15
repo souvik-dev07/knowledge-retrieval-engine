@@ -35,6 +35,13 @@ def extract_terms(text: str) -> tuple[str, ...]:
     return tuple(seen)
 
 
+
+def can_discover(requirement: Requirement) -> bool:
+    """A limit on answer verification does not disable lexical discovery."""
+    return (requirement.kind != "compare" and bool(requirement.terms)
+            and requirement.planning_reason != "requirement_budget_exceeded")
+
+
 def validate_dag(requirements: Sequence[Requirement]) -> tuple[str, ...]:
     """Validate topological order over requirement dependencies and reject cycles."""
     by_id = {req.id: req for req in requirements}
