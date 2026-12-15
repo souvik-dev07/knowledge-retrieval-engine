@@ -26,8 +26,11 @@ from .index_refs import dense_reference, lexical_reference
 
 _TYPED_ALIASES = {
     "algorithm": EvidenceType.CODE,
+    "caption": EvidenceType.NARRATIVE,
     "equation": EvidenceType.FORMULA,
     "image": EvidenceType.FIGURE,
+    "key_value": EvidenceType.NARRATIVE,
+    "sidenote": EvidenceType.NARRATIVE,
 }
 
 
@@ -83,6 +86,8 @@ def _evidence(document: CanonicalArtifact, memberships, records: list[dict]) -> 
     for typed_id in document.typed_evidence_ids:
         block_id = str(typed_id)
         block = document.blocks[block_id]
+        if getattr(block, "status", None) != "evidence":
+            continue
         kinds = {r["type"] for r in by_anchor[block_id]} & set(EvidenceType)
         evidence_type = next(iter(kinds)) if len(kinds) == 1 else _TYPED_ALIASES.get(block.type, block.type)
         if evidence_type not in set(EvidenceType):
@@ -124,7 +129,8 @@ def _relationships(document, sections, evidence, records) -> tuple[LocalRelation
         for kind in (RelationshipKind.CAPTION, RelationshipKind.PARENT, RelationshipKind.CONTINUATION):
             target = (block.model_extra or {}).get(kind.value)
             if target is not None:
-                edges.add(_edge(source, target_kind(str(target)), target, kind))
+                t_kind: EndpointKind = "block" if kind == RelationshipKind.CAPTION else target_kind(str(target))
+                edges.add(_edge(source, t_kind, target, kind))
         for child in (block.model_extra or {}).get("child_ids", ()):
             edges.add(_edge(source, target_kind(str(child)), child, RelationshipKind.CHILD))
     for record in records:

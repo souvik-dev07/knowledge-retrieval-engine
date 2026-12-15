@@ -185,6 +185,7 @@ def embed_document(
     ledger: UsageLedger | None = None,
     budget_state_path: Path | None = None,
     doc_budget: Usage | None = None,
+    global_budget: Usage | None = None,
     readiness_dir: Path | None = None,
     max_workers: int = 2,
     timeout_s: float = 120.0,
@@ -211,6 +212,8 @@ def embed_document(
         else (PersistentUsageLedger(budget_state_path) if budget_state_path is not None else UsageLedger())
     )
     scope = Scope(workspace_id, doc_dir.name)
+    if global_budget is not None:
+        active_ledger.configure_global(global_budget)
     if doc_budget is not None:
         active_ledger.configure(scope, doc_budget)
     rate = lookup_rate(cfg.model_id, cfg.region)

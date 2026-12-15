@@ -13,8 +13,11 @@ from threading import Event, Lock, Semaphore
 from typing import Any, Literal
 
 from aws.infra import AWSClient
+from aws.payroll import Pricing, Scope, Usage, UsageLedger
 from botocore.exceptions import BotoCoreError, ClientError
 from config import settings
+from phase1.audit.pricing import lookup_rate
+from token_count import proven_token_upper_bound
 
 logger = logging.getLogger(__name__)
 
@@ -193,11 +196,35 @@ class TitanEmbeddingClient:
         deadline: float | None = None,
         cancel_event: Event | None = None,
         before_attempt: Callable[[int], Callable[[int | None, AttemptOutcome | bool], None]] | None = None,
+        ledger: UsageLedger | None = None,
+        scope: Scope | None = None,
     ) -> TitanEmbeddingVector:
         if not text or not text.strip():
             raise ValueError("Input text must not be empty")
         if len(text) > TITAN_V2_MAX_INPUT_CHARS:
             raise ValueError(f"Input text exceeds Titan V2 max characters ({TITAN_V2_MAX_INPUT_CHARS})")
+        if (ledger is None) != (scope is None):
+            raise ValueError("Provide both ledger and scope together")
+        if ledger is not None and scope is not None and before_attempt is None:
+            rate = lookup_rate(self.config.model_id, self.config.region)
+            pricing = Pricing(rate.input_per_million, rate.output_per_million) if rate is not None else None
+            est_tokens = max(1, proven_token_upper_bound(text))
+
+            def _ledger_before_attempt(_attempt: int):
+                reserved = pricing.usage(est_tokens, 0) if pricing is not None else Usage(calls=1, input_tokens=est_tokens)
+                ticket = ledger._reserve(scope, reserved)
+
+                def _finish(actual_tokens: int | None, outcome: AttemptOutcome | bool) -> None:
+                    if outcome == "uncertain" or outcome is False:
+                        ledger._settle(scope, ticket, None)
+                    else:
+                        toks = actual_tokens if actual_tokens is not None else est_tokens
+                        actual = pricing.usage(toks, 0) if pricing is not None else Usage(calls=1, input_tokens=toks)
+                        ledger._settle(scope, ticket, actual)
+
+                return _finish
+
+            before_attempt = _ledger_before_attempt
 
         body = json.dumps({
             "inputText": text,

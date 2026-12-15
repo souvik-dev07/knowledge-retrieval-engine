@@ -142,9 +142,18 @@ class UsageLedger:
                 if self._global.limit != limit:
                     raise ValueError('Global budget already configured')
                 return
+            global_account = _Account(limit)
             if self._accounts:
-                raise ValueError('Configure global budget before registering jobs')
-            self._global = _Account(limit)
+                existing_confirmed = sum((a.confirmed for a in self._accounts.values()), Usage())
+                existing_uncertain = sum((a.uncertain for a in self._accounts.values()), Usage())
+                existing_pending = {k: v for a in self._accounts.values() for k, v in a.pending.items()}
+                existing_total = existing_confirmed + existing_uncertain + sum(existing_pending.values(), Usage())
+                if not existing_total.fits(limit):
+                    raise BudgetExceeded('Existing job usage exceeds global budget limit')
+                global_account.confirmed = existing_confirmed
+                global_account.uncertain = existing_uncertain
+                global_account.pending = existing_pending
+            self._global = global_account
 
     def snapshot(self, scope: Scope):
         with self._lock:

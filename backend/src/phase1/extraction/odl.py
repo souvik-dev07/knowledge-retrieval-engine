@@ -94,14 +94,22 @@ class PDFExtractor:
     def __init__(
         self, aws_client: AWSClient, function_name: str | None = None, *,
         attempt_path: Path | None = None, max_attempts: int | None = None,
+        cumulative_path: Path | None = None, cumulative_max_attempts: int | None = None,
     ) -> None:
         self.aws_client = aws_client
         self.function_name = function_name or settings.ODL_PARSER_LAMBDA_NAME
         path = attempt_path if attempt_path is not None else settings.ODL_ATTEMPT_JOURNAL
         limit = max_attempts if max_attempts is not None else settings.ODL_MAX_ATTEMPTS
+        cum_path = cumulative_path if cumulative_path is not None else settings.ODL_CUMULATIVE_JOURNAL
+        cum_limit = cumulative_max_attempts if cumulative_max_attempts is not None else settings.ODL_CUMULATIVE_MAX_ATTEMPTS
         if (path is None) != (limit is None):
             raise ValueError("Configure both the ODL attempt journal and its invocation limit")
-        self.attempts = ODLAttemptJournal(path, limit) if path is not None and limit is not None else None
+        if (cum_path is None) != (cum_limit is None):
+            raise ValueError("Configure both the cumulative ODL journal and its limit")
+        self.attempts = (
+            ODLAttemptJournal(path, limit, cumulative_path=cum_path, cumulative_limit=cum_limit)
+            if path is not None and limit is not None else None
+        )
 
     def extract_pdf(
         self,
