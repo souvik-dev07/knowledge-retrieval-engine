@@ -14,6 +14,7 @@ from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.pipeline import CombinedBaselinePipeline, PublicationCommitStore
 from phase3.contracts import Slice2QueryRequest
+from phase3.hydration import verify_canonical_passage
 from phase3.retrieval import Slice2Retriever
 from src.db.workspace_boundary_repo import SQLiteWorkspaceBoundaryRepository
 from src.schemas.contracts.envelope import TrustedAuthContext
@@ -41,28 +42,7 @@ def _canonical_match(target, evidence):
 
 
 def _valid_passage(part, canonical):
-    citation = part.citation
-    block = canonical.get(citation.document_id, {}).get(citation.block_id)
-    if not block or block.get("status") != "evidence":
-        return False
-    digest_ok = sha256(part.text.encode()).hexdigest() == citation.passage_sha256
-    if citation.start is None and citation.end is None and citation.row_index is not None:
-        return (
-            block.get("type") == "table"
-            and block.get("grid_verified") is not False
-            and block.get("page") == citation.page
-            and digest_ok
-        )
-    if not isinstance(block.get("content"), str) or citation.start is None or citation.end is None:
-        return False
-    start, end = citation.start, citation.end
-    content = block["content"]
-    ranges = block.get("source_spans")
-    physical = (
-        any(span["page"] == citation.page and span["start"] <= start < end <= span["end"] for span in ranges)
-        if ranges is not None else block["page"] == citation.page
-    )
-    return physical and 0 <= start < end <= len(content) and content[start:end] == part.text and digest_ok
+    return verify_canonical_passage(part, canonical)
 
 
 def _unsupported_claims(result, canonical):

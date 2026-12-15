@@ -585,3 +585,75 @@ def test_verified_table_rows_hydrate_without_fabricated_offsets_and_reject_unver
         Slice2QueryRequest(query="9,999 10,000 999"),
     )
     assert not any("9,999" in e.text for e in res_unv.evidence)
+
+
+def test_multipage_table_cell_coordinates_and_tamper_rejection(tmp_path: Path) -> None:
+    from phase3.hydration import verify_canonical_passage as _valid_passage
+
+    pipeline, _commits, _kmap, _lex, _bnd, retriever = _setup_env(tmp_path)
+    md = "# Multi Page Table\n\n| Bracket | Tax |\n|---|---|\n| 2,975 | 299 |\n| 3,000 | 303 |"
+    doc_dir = _publish_pdf(
+        pipeline,
+        tmp_path / "docs",
+        workspace_id="ws_1",
+        doc_id="mp_table",
+        filename="mp_table.pdf",
+        md=md,
+        blocks=[
+            {"id": "h1", "type": "heading", "level": 1, "content": "Multi Page Table", "page": 3, "status": "evidence"},
+            {
+                "id": "tbl_mp",
+                "type": "table",
+                "page": 3,
+                "status": "evidence",
+                "content": None,
+                "headers": ["Bracket", "Tax"],
+                "rows": [
+                    {"row number": 1, "cells": [
+                        {"row number": 1, "column number": 1, "page number": 3, "kids": [{"content": "2,975"}]},
+                        {"row number": 1, "column number": 2, "page number": 3, "kids": [{"content": "299"}]},
+                    ]},
+                    {"row number": 2, "cells": [
+                        {"row number": 2, "column number": 1, "page number": 4, "kids": [{"content": "3,000"}]},
+                        {"row number": 2, "column number": 2, "page number": 4, "kids": [{"content": "303"}]},
+                    ]},
+                ],
+            },
+        ],
+    )
+    canonical = {"mp_table": json.loads((doc_dir / "chunked.json").read_text())["blocks"]}
+
+    res = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="2,975 3,000 303"))
+    assert res.evidence
+    tbl_ev = next(e for e in res.evidence if e.evidence_id == "tbl_mp")
+    assert tbl_ev.pages == (3, 4)
+    p1, p2 = tbl_ev.passages[0], tbl_ev.passages[1]
+    assert p1.citation.page == 3 and p1.citation.row_index == 1
+    assert p1.citation.cell_coordinates == ((1, 1, 3), (1, 2, 3))
+    assert p2.citation.page == 4 and p2.citation.row_index == 2
+    assert p2.citation.cell_coordinates == ((2, 1, 4), (2, 2, 4))
+    assert _valid_passage(p1, canonical)
+    assert _valid_passage(p2, canonical)
+
+    # Negative 1: incorrect row_index
+    bad_row = p1.model_copy(update={"citation": p1.citation.model_copy(update={"row_index": 2})})
+    assert not _valid_passage(bad_row, canonical)
+
+    # Negative 2: altered cell text
+    bad_cell = p1.model_copy(update={"text": p1.text.replace("299", "999")})
+    assert not _valid_passage(bad_cell, canonical)
+
+    # Negative 3: mismatched page
+    bad_page = p2.model_copy(update={"citation": p2.citation.model_copy(update={"page": 3})})
+    assert not _valid_passage(bad_page, canonical)
+
+    # Negative 4: fabricated text WITH recomputed passage_sha256
+    fake_text = "Headers: Bracket | Tax\nRow 1: 9,999 | 999"
+    fake_hash = sha256(fake_text.encode()).hexdigest()
+    fabricated = p1.model_copy(
+        update={
+            "text": fake_text,
+            "citation": p1.citation.model_copy(update={"passage_sha256": fake_hash}),
+        }
+    )
+    assert not _valid_passage(fabricated, canonical)

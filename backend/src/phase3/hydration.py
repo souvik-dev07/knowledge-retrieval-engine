@@ -56,6 +56,7 @@ def _mint_citation(
     *,
     row_index: int | None = None,
     col_index: int | None = None,
+    cell_coordinates: tuple[tuple[int, int, int], ...] = (),
 ) -> CitationRef:
     loc = {
         "document_id": pointer.document_id,
@@ -69,10 +70,99 @@ def _mint_citation(
         "end": right,
         "row_index": row_index,
         "col_index": col_index,
+        "cell_coordinates": cell_coordinates,
         "passage_sha256": sha256(text.encode()).hexdigest(),
     }
     citation_id = sha256(json.dumps([pointer.workspace_id, loc], sort_keys=True).encode()).hexdigest()
     return CitationRef(citation_id=citation_id, **loc)
+
+
+def reconstruct_verified_table_rows(
+    block_dict: dict,
+    filename: str,
+    caption: str | None,
+) -> list[tuple[int, int, tuple[tuple[int, int, int], ...], str]]:
+    """Reconstruct (row_index, row_page, cell_coordinates, text) from a verified canonical table block."""
+    if block_dict.get("type") != "table" or block_dict.get("status") != "evidence":
+        return []
+    kind, context_lines, row_lines, reason = typed_content(block_dict, filename, caption)
+    if kind != "table" or reason is not None or not row_lines:
+        return []
+    default_page = block_dict.get("page")
+    if type(default_page) is not int or default_page < 1:
+        return []
+    raw_rows = block_dict.get("rows") or []
+    header_prefix = "\n".join(context_lines)
+    out: list[tuple[int, int, tuple[tuple[int, int, int], ...], str]] = []
+    for idx, row_text in enumerate(row_lines, start=1):
+        row_page = default_page
+        row_num = idx
+        coords: list[tuple[int, int, int]] = []
+        raw_row = raw_rows[idx - 1] if idx - 1 < len(raw_rows) else None
+        if isinstance(raw_row, dict):
+            rn = raw_row.get("row number")
+            if type(rn) is int and rn > 0:
+                row_num = rn
+            cells = raw_row.get("cells") or []
+            cell_pages: list[int] = []
+            for c_idx, cell in enumerate(cells, start=1):
+                if not isinstance(cell, dict):
+                    continue
+                cr = cell.get("row number") if type(cell.get("row number")) is int else row_num
+                cc = cell.get("column number") if type(cell.get("column number")) is int else c_idx
+                cp = cell.get("page number") if type(cell.get("page number")) is int and cell.get("page number") > 0 else default_page
+                cell_pages.append(cp)
+                coords.append((cr, cc, cp))
+            if cell_pages:
+                row_page = cell_pages[0]
+        elif isinstance(raw_row, list):
+            for c_idx in range(1, len(raw_row) + 1):
+                coords.append((row_num, c_idx, default_page))
+        full_text = f"{header_prefix}\n{row_text}" if (idx == 1 and header_prefix) else row_text
+        out.append((row_num, row_page, tuple(coords), full_text))
+    return out
+
+
+def verify_canonical_passage(part: EvidencePassage, canonical: dict[str, dict[str, dict]], filename: str = "doc.pdf") -> bool:
+    """Independently verify a text span or table row passage against retained canonical blocks."""
+    citation = part.citation
+    doc_blocks = canonical.get(citation.document_id, {})
+    block = doc_blocks.get(citation.block_id)
+    if not block or block.get("status") != "evidence":
+        return False
+    if citation.start is None and citation.end is None and citation.row_index is not None:
+        cap_id = block.get("caption_id")
+        caption = None
+        if cap_id is not None:
+            cap_blk = doc_blocks.get(str(cap_id))
+            if cap_blk and cap_blk.get("status") == "evidence":
+                caption = cap_blk.get("content")
+        reconstructed = reconstruct_verified_table_rows(block, filename, caption)
+        for row_num, row_page, coords, expected_text in reconstructed:
+            if row_num == citation.row_index:
+                expected_hash = sha256(expected_text.encode()).hexdigest()
+                return (
+                    row_page == citation.page
+                    and coords == citation.cell_coordinates
+                    and part.text == expected_text
+                    and citation.passage_sha256 == expected_hash
+                )
+        return False
+    if not isinstance(block.get("content"), str) or citation.start is None or citation.end is None:
+        return False
+    start, end = citation.start, citation.end
+    content = block["content"]
+    ranges = block.get("source_spans")
+    physical = (
+        any(span["page"] == citation.page and span["start"] <= start < end <= span["end"] for span in ranges)
+        if ranges is not None else block.get("page") == citation.page
+    )
+    return (
+        physical
+        and 0 <= start < end <= len(content)
+        and content[start:end] == part.text
+        and sha256(part.text.encode()).hexdigest() == citation.passage_sha256
+    )
 
 
 class CanonicalDocumentReader:
@@ -198,31 +288,15 @@ class CanonicalDocumentReader:
             cap_blk = self.artifact.blocks.get(str(cap_id))
             if cap_blk and cap_blk.status == "evidence":
                 caption = cap_blk.content
-        _kind, context_lines, row_lines, reason = typed_content(block_dict, self.artifact.filename, caption)
-        if reason is not None or not row_lines:
-            return []
         default_page = block.page if block.page and block.page > 0 else (evidence.page_refs[0] if evidence.page_refs else None)
         if default_page is None or default_page not in evidence.page_refs:
             return []
-        raw_rows = block_dict.get("rows") or []
-        header_prefix = "\n".join(context_lines)
+        rows = reconstruct_verified_table_rows(block_dict, self.artifact.filename, caption)
         passages: list[EvidencePassage] = []
-        for idx, row_text in enumerate(row_lines, start=1):
-            row_page = default_page
-            row_num = idx
-            if idx - 1 < len(raw_rows) and isinstance(raw_rows[idx - 1], dict):
-                rn = raw_rows[idx - 1].get("row number")
-                if isinstance(rn, int) and rn > 0:
-                    row_num = rn
-                cells = raw_rows[idx - 1].get("cells") or []
-                for cell in cells:
-                    cp = cell.get("page number") if isinstance(cell, dict) else None
-                    if isinstance(cp, int) and cp in evidence.page_refs:
-                        row_page = cp
-                        break
-            full_text = f"{header_prefix}\n{row_text}" if (idx == 1 and header_prefix) else row_text
+        for row_num, row_page, coords, full_text in rows:
             cit = _mint_citation(
-                self.pointer, self.digest, row_page, str(block.id), None, None, full_text, row_index=row_num
+                self.pointer, self.digest, row_page, str(block.id), None, None, full_text,
+                row_index=row_num, cell_coordinates=coords,
             )
             passages.append(EvidencePassage(text=full_text, role="primary", grid_verified=True, citation=cit))
         return passages

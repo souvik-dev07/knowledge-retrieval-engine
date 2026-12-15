@@ -28,6 +28,7 @@ class CitationRef(BaseModel, frozen=True):
     end: int | None = None
     row_index: int | None = None
     col_index: int | None = None
+    cell_coordinates: tuple[tuple[int, int, int], ...] = ()
     passage_sha256: str
 
 
