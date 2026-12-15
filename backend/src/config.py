@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     ODL_MAX_ATTEMPTS: int | None = None
     ODL_CUMULATIVE_JOURNAL: Path | None = None
     ODL_CUMULATIVE_MAX_ATTEMPTS: int | None = None
+    ODL_REQUIRE_BOUNDED_JOURNAL: bool = False
     PHASE1_REPAIR_BUDGET_STATE: Path | None = None
     
     PDF_MAX_SIZE_BYTES: int = 50 * 1024 * 1024

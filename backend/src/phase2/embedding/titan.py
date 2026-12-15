@@ -13,7 +13,7 @@ from threading import Event, Lock, Semaphore
 from typing import Any, Literal
 
 from aws.infra import AWSClient
-from aws.payroll import Pricing, Scope, Usage, UsageLedger
+from aws.payroll import BudgetExceeded, Pricing, Scope, UsageLedger
 from botocore.exceptions import BotoCoreError, ClientError
 from config import settings
 from phase1.audit.pricing import lookup_rate
@@ -205,22 +205,25 @@ class TitanEmbeddingClient:
             raise ValueError(f"Input text exceeds Titan V2 max characters ({TITAN_V2_MAX_INPUT_CHARS})")
         if (ledger is None) != (scope is None):
             raise ValueError("Provide both ledger and scope together")
-        if ledger is not None and scope is not None and before_attempt is None:
+        if ledger is not None and before_attempt is not None:
+            raise ValueError("Provide either ledger/scope or before_attempt, not both")
+        if ledger is not None and scope is not None:
             rate = lookup_rate(self.config.model_id, self.config.region)
-            pricing = Pricing(rate.input_per_million, rate.output_per_million) if rate is not None else None
+            if rate is None:
+                raise BudgetExceeded(f"Unknown rate for model={self.config.model_id} region={self.config.region}")
+            pricing = Pricing(rate.input_per_million, rate.output_per_million)
             est_tokens = max(1, proven_token_upper_bound(text))
 
             def _ledger_before_attempt(_attempt: int):
-                reserved = pricing.usage(est_tokens, 0) if pricing is not None else Usage(calls=1, input_tokens=est_tokens)
-                ticket = ledger._reserve(scope, reserved)
+                ticket = ledger._reserve(scope, pricing.usage(est_tokens, 0))
 
                 def _finish(actual_tokens: int | None, outcome: AttemptOutcome | bool) -> None:
-                    if outcome == "uncertain" or outcome is False:
-                        ledger._settle(scope, ticket, None)
+                    if outcome == "throttled":
+                        ledger._settle(scope, ticket, pricing.usage(0, 0))
+                    elif outcome in ("ok", False) and actual_tokens is not None:
+                        ledger._settle(scope, ticket, pricing.usage(actual_tokens, 0))
                     else:
-                        toks = actual_tokens if actual_tokens is not None else est_tokens
-                        actual = pricing.usage(toks, 0) if pricing is not None else Usage(calls=1, input_tokens=toks)
-                        ledger._settle(scope, ticket, actual)
+                        ledger._settle(scope, ticket, None)
 
                 return _finish
 
