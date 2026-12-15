@@ -1,5 +1,6 @@
 """Offline tests for Phase 3 Slice 2 decomposition, KMap discovery, BM25, fallback, hydration, and coverage."""
 
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -151,8 +152,8 @@ def test_progressive_hydration_recovers_split_heading_and_caption_without_unveri
         _auth("ws_1"),
         Slice2QueryRequest(query="Forecast Uncertainty imperfect descriptions", hydrate_context=False),
     )
-    assert res_no_hyd.evidence
-    assert "forecast uncertainty" not in res_no_hyd.evidence[0].text.casefold()
+    assert res_no_hyd.status == "insufficient_evidence"
+    assert not res_no_hyd.evidence
 
     # With progressive hydration: parent section heading is recovered, unresolved block is never included
     res_hyd = retriever.execute(
@@ -207,18 +208,19 @@ def test_cross_document_comparison_partial_and_hard_scope_isolation(tmp_path: Pa
         ],
     )
 
-    # Cross-doc comparison: both supported -> answered
+    # Both excerpts can be attributed without asserting compatible operands.
     res_ok = retriever.execute(
         _auth("ws_1"),
-        Slice2QueryRequest(query="Compare Mistral 7B 60.1% with Real GDP median 2.5"),
+        Slice2QueryRequest(query="Compare Mistral 7B achieves 60.1% with Real GDP median is 2.5"),
     )
-    assert res_ok.status == "answered"
+    assert res_ok.status == "partial"
+    assert res_ok.coverage[-1].reason == "comparison_operand_not_typed"
     assert {e.document_id for e in res_ok.evidence} == {"mistral", "fomc"}
 
     # One operand missing -> partial
     res_part = retriever.execute(
         _auth("ws_1"),
-        Slice2QueryRequest(query="Compare Mistral 7B 60.1% with Quantum Error Rate"),
+        Slice2QueryRequest(query="Compare Mistral 7B achieves 60.1% with Quantum Error Rate"),
     )
     assert res_part.status == "partial"
     assert res_part.coverage[0].status == "supported"
@@ -227,7 +229,7 @@ def test_cross_document_comparison_partial_and_hard_scope_isolation(tmp_path: Pa
     # Hard scope blocks mistral -> insufficient_evidence
     res_scoped = retriever.execute(
         _auth("ws_1"),
-        Slice2QueryRequest(query="Mistral 7B 60.1%", document_ids=("fomc",)),
+        Slice2QueryRequest(query="Mistral 7B achieves 60.1%", document_ids=("fomc",)),
     )
     assert res_scoped.status == "insufficient_evidence"
 
@@ -242,6 +244,194 @@ def test_cross_document_comparison_partial_and_hard_scope_isolation(tmp_path: Pa
     boundary.record_source_tombstone("ws_1", "mistral", "user-1")
     res_tomb = retriever.execute(
         _auth("ws_1"),
-        Slice2QueryRequest(query="Mistral 7B 60.1%"),
+        Slice2QueryRequest(query="Mistral 7B achieves 60.1%"),
     )
     assert res_tomb.status == "insufficient_evidence"
+
+
+
+def _text_document(pipeline, tmp_path, doc, text):
+    return _publish_pdf(
+        pipeline, tmp_path / "docs", workspace_id="ws_1", doc_id=doc, filename=f"{doc}.pdf",
+        md=f"# Findings\n\n{text}",
+        blocks=[
+            {"id": "head", "type": "heading", "level": 1, "content": "Findings", "page": 1, "status": "evidence"},
+            {"id": "body", "type": "paragraph", "content": text, "page": 1, "status": "evidence"},
+        ],
+    )
+
+
+def test_planning_reports_unbound_and_unexecuted_requirements():
+    plan = decompose_query("pump design; count failures; which heater; quote outlet valve", max_requirements=3)
+    assert len(plan.requirements) == 4
+    assert [r.planning_reason for r in plan.requirements] == [
+        None, "unsupported_execution", "unsupported_inference", "requirement_budget_exceeded",
+    ]
+    assert all(plan.original_query[r.offset_start:r.offset_end] == r.text for r in plan.requirements)
+    cmp = decompose_query("Compare A with B", max_requirements=1)
+    assert len(cmp.requirements) == 3 and all(r.planning_reason for r in cmp.requirements)
+
+
+def test_relevance_cannot_establish_an_inference_or_union_of_terms(tmp_path):
+    p, _, _, _, _, retriever = _setup_env(tmp_path)
+    _text_document(p, tmp_path, "unrelated", "Temperature changes the reading. The coolant valve is open.")
+    for phrase in ("Why does the coolant valve change temperature?", "coolant temperature valve reading"):
+        result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query=phrase))
+        assert result.status == "insufficient_evidence" and not result.citations
+
+
+@pytest.mark.parametrize("right, outcome, reason", [
+    ("Beta: capacity = 14 kW in 2024.", "answered", None),
+    ("Beta: capacity = 14 MW in 2024.", "partial", "incompatible_comparison_operands"),
+    ("Beta: capacity = 14 kW in 2025.", "partial", "incompatible_comparison_operands"),
+    ("Beta: consumption = 14 kW in 2024.", "partial", "incompatible_comparison_operands"),
+])
+def test_comparison_checks_same_metric_unit_and_period(tmp_path, right, outcome, reason):
+    p, _, _, _, _, retriever = _setup_env(tmp_path)
+    left = "Alpha: capacity = 12 kW in 2024"
+    _text_document(p, tmp_path, "alpha", left + ".")
+    _text_document(p, tmp_path, "beta", right)
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query=f"Compare {left} with {right}"))
+    assert result.status == outcome
+    assert result.coverage[-1].reason == reason
+    assert {c.document_id for c in result.citations} == {"alpha", "beta"}
+
+
+def test_conflicting_values_for_one_operand_keep_both_attributions(tmp_path):
+    p, _, _, _, _, retriever = _setup_env(tmp_path)
+    for doc, value in (("first", 12), ("second", 15)):
+        _text_document(p, tmp_path, doc, f"Alpha: capacity = {value} kW in 2024.")
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Alpha: capacity = 12 kW in 2024"))
+    assert result.status == "insufficient_evidence"
+    assert result.coverage[0].status == "conflicting"
+    assert {c.document_id for c in result.citations} == {"first", "second"}
+
+
+@pytest.mark.parametrize("change", ["replace", "source_revoke", "workspace_revoke"])
+def test_delivery_fences_all_contributors_against_one_authoritative_read(tmp_path, monkeypatch, change):
+    p, commits, _, _, boundary, retriever = _setup_env(tmp_path)
+    _text_document(p, tmp_path, "alpha", "The first outlet valve is open.")
+    _text_document(p, tmp_path, "beta", "The second throttle is closed.")
+    atomic = commits.publications_are_current
+
+    def mutate():
+        if change == "replace":
+            _text_document(p, tmp_path, "alpha", "This replaces the previous outlet passage.")
+        elif change == "source_revoke":
+            boundary.record_source_tombstone("ws_1", "alpha", "user-1")
+        else:
+            commits.revoke_workspace("ws_1")
+
+    def change_at_publication_read(workspace, pointers):
+        assert {ptr.document_id for ptr in pointers} == {"alpha", "beta"}
+        with ThreadPoolExecutor(max_workers=1) as writer:
+            writer.submit(mutate).result(timeout=5)
+        return atomic(workspace, pointers)
+
+    monkeypatch.setattr(commits, "publications_are_current", change_at_publication_read)
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="first outlet valve; second throttle"))
+    assert result.status == "unavailable" and result.reason == "publication_changed"
+    assert len(result.coverage) == 2 and not result.evidence and not result.citations
+
+
+def test_missing_committed_generation_fails_closed(tmp_path):
+    p, commits, _, lexical, _, retriever = _setup_env(tmp_path)
+    _text_document(p, tmp_path, "alpha", "The first outlet valve is open.")
+    ptr = commits.get_pointer("ws_1", "alpha")
+    lexical.delete_generation("ws_1", ptr.search_key, ptr.bm25_generation)
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="first outlet valve"))
+    assert result.status == "unavailable" and result.reason == "missing_committed_lexical_generation"
+    assert not result.citations
+
+
+def test_context_expansion_charges_shared_budget_and_keeps_page_citations(tmp_path, monkeypatch):
+    from phase3.hydration import HydrationBudget
+    import phase3.retrieval as implementation
+
+    p, _, _, _, _, retriever = _setup_env(tmp_path)
+    _text_document(p, tmp_path, "pipe", "The pump valve opens in spring.")
+    monkeypatch.setattr(implementation, "HydrationBudget", lambda deadline: HydrationBudget(deadline, limit=1))
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Findings pump valve"))
+    assert result.telemetry.hydrated_anchors == 1
+    assert result.coverage[0].status == "over_budget" and not result.citations
+    monkeypatch.setattr(implementation, "HydrationBudget", HydrationBudget)
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Findings pump valve"))
+    assert result.telemetry.hydrated_anchors == 2
+    assert result.status == "answered" and all(c.page == 1 for c in result.citations)
+
+
+def test_dataset_schema_is_discovery_only(tmp_path):
+    from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
+
+    _, commits, kmap, lexical, _, retriever = _setup_env(tmp_path)
+    registry = DatasetRegistry(tmp_path / "datasets.sqlite")
+    p = CombinedBaselinePipeline(commit_store=commits, knowledge_map=kmap, lexical_store=lexical,
+                                 dataset_registry=registry, dataset_provider=JsonlDatasetProvider(registry))
+    source = tmp_path / "metrics.csv"
+    source.write_text("Period,Revenue\n2024,12\n")
+    published = p.publish_dataset(workspace_id="ws_1", document_id="metrics", source_path=source,
+                                  artifact_output_root=tmp_path / "artifacts", header_policy="first_row")
+    assert published.commit_pointer
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="quote Revenue", document_ids=("metrics",)))
+    assert result.coverage[0].reason == "dataset_schema_discovery_only"
+    assert not result.evidence and not result.citations
+
+
+def test_nearby_unbound_caption_cannot_complete_figure_requirement(tmp_path):
+    pipeline, _, _, _, _, retriever = _setup_env(tmp_path)
+    text = "The red coolant valve opens when the motor rotates."
+    caption = "Figure 7. The coolant valve and motor."
+    _publish_pdf(
+        pipeline, tmp_path / "docs", workspace_id="ws_1", doc_id="manual", filename="manual.pdf",
+        md=f"# Calibration\n\n{text}\n\n{caption}",
+        blocks=[
+            {"id": "h", "type": "heading", "level": 1, "content": "Calibration", "page": 2},
+            {"id": "p", "type": "paragraph", "content": text, "page": 2},
+            {"id": "c", "type": "caption", "content": caption, "page": 2},
+            {"id": "f", "type": "image", "content": caption, "caption_id": "c", "page": 2},
+        ],
+    )
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Figure 7 red coolant valve motor"))
+    assert result.status == "insufficient_evidence" and not result.evidence and not result.citations
+
+
+def test_slice2_cites_the_physical_page_of_a_joined_passage(tmp_path):
+    pipeline, _, _, _, _, retriever = _setup_env(tmp_path)
+    first = "One page describes the housing. "
+    second = "The pump valve opens in spring."
+    text = first + second
+    _publish_pdf(
+        pipeline, tmp_path / "docs", workspace_id="ws_1", doc_id="joined", filename="joined.pdf",
+        md=f"# Calibration\n\n{text}",
+        blocks=[
+            {"id": "h", "type": "heading", "level": 1, "content": "Calibration", "page": 2},
+            {"id": "p", "type": "paragraph", "page": 2, "content": text, "source_spans": [
+                {"page": 2, "start": 0, "end": len(first)}, {"page": 3, "start": len(first), "end": len(text)},
+            ]},
+        ],
+    )
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="pump valve opens"))
+    citation, = result.citations
+    assert result.evidence[0].text == second and result.evidence[0].pages == (3,)
+    assert (citation.page, citation.start, citation.end) == (3, len(first), len(text))
+
+
+def test_returns_a_coverage_row_for_every_clause(tmp_path):
+    pipeline, _, _, _, _, retriever = _setup_env(tmp_path)
+    _text_document(pipeline, tmp_path, "pipe", "The outlet valve is open.")
+    result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(
+        query="outlet valve; find alpha or find beta; count pumps; quote more evidence", max_requirements=3,
+    ))
+    assert result.status == "partial"
+    assert [c.requirement_id for c in result.coverage] == [r.id for r in result.plan.requirements]
+    assert [c.status for c in result.coverage] == ["supported", "ambiguous", "unsupported", "over_budget"]
+
+
+
+def test_bare_keyword_needs_a_requirement_but_explicit_quote_can_match(tmp_path):
+    p, _, _, _, _, retriever = _setup_env(tmp_path)
+    _text_document(p, tmp_path, "alpha", "The first outlet valve is open.")
+    broad = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="outlet"))
+    assert broad.coverage[0].status == "ambiguous" and not broad.citations
+    quoted = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="quote outlet"))
+    assert quoted.status == "answered" and quoted.citations

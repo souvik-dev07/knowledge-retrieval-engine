@@ -381,6 +381,24 @@ class PublicationCommitStore:
             ).fetchone()
         return row is not None and CommitPointer.model_validate_json(row["pointer_json"]) == pointer
 
+    def publications_are_current(
+        self, workspace_id: str, pointers: tuple[CommitPointer, ...],
+    ) -> bool:
+        """Check every cited publication and workspace revocation in one SQLite read."""
+        expected = {p.document_id: p for p in pointers}
+        if not expected or any(p.workspace_id != workspace_id or p.status == "DELETED" for p in pointers):
+            return False
+        placeholders = ", ".join("?" for _ in expected)
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT cp.pointer_json FROM commit_pointers_v1 cp "
+                "JOIN workspace_pointers_v1 wp ON wp.workspace_id=cp.workspace_id "
+                f"WHERE cp.workspace_id=? AND wp.revoked=0 AND cp.document_id IN ({placeholders})",
+                (workspace_id, *expected),
+            ).fetchall()
+        current = (CommitPointer.model_validate_json(row["pointer_json"]) for row in rows)
+        return {p.document_id: p for p in current} == expected
+
     def commit(
         self,
         pointer: CommitPointer,

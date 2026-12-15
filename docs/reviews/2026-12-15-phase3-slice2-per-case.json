@@ -1,0 +1,2274 @@
+{
+  "benchmark_sha256": "cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156",
+  "provider_calls": 0,
+  "cases": [
+    {
+      "case_id": "Q01",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q02",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 15,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 15,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q03",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q04",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          },
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          },
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q05",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q06",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q07",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q08",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q09",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q10",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q11",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q12",
+      "category": "narrative_paraphrase",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q13",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 13,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 13,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q14",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 15,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 15,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q15",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 11,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 11,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q16",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q17",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q18",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q19",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q20",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q21",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q22",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q23",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q24",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q25",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q26",
+      "category": "exact_table_value",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q27",
+      "category": "formula",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 11,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 11,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q28",
+      "category": "formula",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 16,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 16,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q29",
+      "category": "formula",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 20,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 20,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q30",
+      "category": "formula",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q31",
+      "category": "formula",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q32",
+      "category": "formula",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q33",
+      "category": "figure",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q34",
+      "category": "figure",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q35",
+      "category": "figure",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 16,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 16,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q36",
+      "category": "figure",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q37",
+      "category": "figure",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q38",
+      "category": "figure",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 16,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 16,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q39",
+      "category": "figure",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q40",
+      "category": "figure",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q41",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q42",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 4,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 4,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q43",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 11,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 11,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q44",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q45",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q46",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 10,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 10,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q47",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q48",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q49",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q50",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q51",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q52",
+      "category": "csv_schema_or_row",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q53",
+      "category": "ambiguous",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q54",
+      "category": "ambiguous",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q55",
+      "category": "ambiguous",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q56",
+      "category": "ambiguous",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "ambiguous",
+            "reason": "ambiguous_requirement"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "ambiguous",
+            "reason": "ambiguous_requirement"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q57",
+      "category": "cross_document",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q58",
+      "category": "cross_document",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q59",
+      "category": "cross_document",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 12,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q60",
+      "category": "cross_document",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "over_budget",
+            "reason": "hydration_budget_exceeded"
+          },
+          {
+            "status": "over_budget",
+            "reason": "hydration_budget_exceeded"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 24,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "over_budget",
+            "reason": "hydration_budget_exceeded"
+          },
+          {
+            "status": "over_budget",
+            "reason": "hydration_budget_exceeded"
+          },
+          {
+            "status": "missing",
+            "reason": "missing_comparison_operand"
+          }
+        ],
+        "matched_targets": [
+          false,
+          false
+        ],
+        "anchors": 24,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q61",
+      "category": "unanswerable_or_absent",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q62",
+      "category": "unanswerable_or_absent",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [],
+        "anchors": 0,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q63",
+      "category": "unanswerable_or_absent",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "missing",
+            "reason": "no_verified_passage"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 14,
+        "citations": []
+      }
+    },
+    {
+      "case_id": "Q64",
+      "category": "unanswerable_or_absent",
+      "literal": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      },
+      "expanded": {
+        "status": "insufficient_evidence",
+        "reason": null,
+        "coverage": [
+          {
+            "status": "unsupported",
+            "reason": "unsupported_inference"
+          }
+        ],
+        "matched_targets": [
+          false
+        ],
+        "anchors": 0,
+        "citations": []
+      }
+    }
+  ]
+}

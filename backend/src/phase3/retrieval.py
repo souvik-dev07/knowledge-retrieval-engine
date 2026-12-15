@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from hashlib import sha256
+from collections.abc import Sequence
 import logging
 import sqlite3
 from time import monotonic
 from uuid import uuid4
 
 from phase2.contracts import EvidenceType
-from phase2.indexing.lexical_contracts import LexicalIndexConfig, LexicalSearchHit
+from phase2.indexing.lexical_contracts import LexicalIndexConfig
 from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.knowledge_map.contracts import DocumentMap, EvidenceRef
@@ -20,6 +20,7 @@ from src.schemas.contracts.boundary import StorageUnavailableError
 from src.schemas.contracts.envelope import TrustedAuthContext
 
 from .contracts import (
+    CoverageStatus,
     HydratedEvidence,
     QueryPlan,
     Requirement,
@@ -30,22 +31,59 @@ from .contracts import (
 )
 from .discovery import discover_candidates
 from .exact_evidence import CitationRef
-from .hydration import CanonicalDocumentReader, _mint_citation
+from .hydration import CanonicalDocumentReader, HydrationBudget
 from .planner import decompose_query
+from .support import measurement, requested_phrase
 
 logger = logging.getLogger(__name__)
 
 
-def _normalize_for_match(text: str) -> str:
-    return " ".join((text or "").lower().replace("ﬂ", "fl").replace("ﬁ", "fi").split())
+_PLAN_STATUS = {"requirement_budget_exceeded": "over_budget", "ambiguous_requirement": "ambiguous",
+                "ambiguous_comparison": "ambiguous"}
 
 
-def _term_coverage_ratio(text: str, terms: tuple[str, ...]) -> float:
-    if not terms:
-        return 1.0
-    norm = _normalize_for_match(text)
-    matched = sum(1 for t in terms if _normalize_for_match(t) in norm)
-    return matched / len(terms)
+def _coverage(
+    req: Requirement, status: CoverageStatus, reason: str | None = None,
+    evidence: Sequence[HydratedEvidence] = (),
+) -> RequirementCoverage:
+    return RequirementCoverage(requirement_id=req.id, status=status, reason=reason,
+                               evidence_ids=tuple(f"{ev.document_id}:{ev.evidence_id}" for ev in evidence))
+
+
+def _operand_coverage(req, found, missing):
+    asked = measurement(requested_phrase(req))
+    if not found:
+        return _coverage(req, *missing), ()
+    if asked is None:
+        selected = tuple(found[:1])
+        return _coverage(req, "supported", evidence=selected), selected
+    by_value = {}
+    for ev in found:
+        value = measurement(ev.text)
+        if value is not None:
+            by_value.setdefault((value.value, value.unit), ev)
+    if len(by_value) > 1:
+        selected = tuple(by_value.values())
+        return _coverage(req, "conflicting", "conflicting_operand_values", selected), selected
+    if selected := by_value.get((asked.value, asked.unit)):
+        return _coverage(req, "supported", evidence=(selected,)), (selected,)
+    return _coverage(req, "missing", "comparison_value_mismatch"), ()
+
+
+def _comparison_coverage(req, coverage, evidence):
+    if any(coverage[dep].status == "conflicting" for dep in req.dependencies):
+        return _coverage(req, "conflicting", "conflicting_comparison_operand")
+    if any(coverage[dep].status != "supported" for dep in req.dependencies):
+        return _coverage(req, "missing", "missing_comparison_operand")
+    operands = [measurement(evidence[dep][0].text) for dep in req.dependencies]
+    if any(value is None for value in operands):
+        return _coverage(req, "ambiguous", "comparison_operand_not_typed")
+    left, right = operands
+    if (left.metric, left.unit, left.period) != (right.metric, right.unit, right.period):
+        return _coverage(req, "unsupported", "incompatible_comparison_operands")
+    if left.subject == right.subject:
+        return _coverage(req, "ambiguous", "duplicate_comparison_operand")
+    return _coverage(req, "supported", evidence=tuple(ev for dep in req.dependencies for ev in evidence[dep]))
 
 
 class Slice2Retriever:
@@ -69,51 +107,17 @@ class Slice2Retriever:
             raise FileNotFoundError("Workspace unavailable")
         return workspace.manifest_generation
 
-    def _deliverable(self, auth: TrustedAuthContext, pointer: CommitPointer) -> bool:
+    def _deliverable(self, auth: TrustedAuthContext, pointers: tuple[CommitPointer, ...]) -> bool:
         before = self._access_revision(auth)
-        if self.boundary.has_tombstone(pointer.workspace_id, "source", pointer.document_id):
+        workspace = auth.authorized_workspace_id
+        if any(self.boundary.has_tombstone(workspace, "source", p.document_id) for p in pointers):
             return False
-        current = self.commits.publication_is_current(pointer)
+        current = self.commits.publications_are_current(workspace, pointers)
         return current and self._access_revision(auth) == before
 
     def _evidence_index(self, doc: DocumentMap) -> dict[str, EvidenceRef]:
-        idx: dict[str, EvidenceRef] = {}
-        for ev in doc.evidence:
-            for iid in ev.embedding_input_ids:
-                idx[iid] = ev
-        return idx
-
-    def _hydrate_dataset_schema_hit(
-        self,
-        pointer: CommitPointer,
-        doc_map: DocumentMap,
-        hit: LexicalSearchHit,
-        evidence: EvidenceRef,
-        req_id: str,
-    ) -> HydratedEvidence | None:
-        if sha256(hit.text.encode()).hexdigest() != hit.payload_sha256:
-            return None
-        cit = _mint_citation(
-            pointer,
-            pointer.bm25_digest or pointer.published_version,
-            1,
-            evidence.id,
-            0,
-            len(hit.text),
-            hit.text,
-        )
-        return HydratedEvidence(
-            requirement_id=req_id,
-            document_id=pointer.document_id,
-            evidence_id=evidence.id,
-            input_id=hit.input_id,
-            evidence_type=EvidenceType.DATASET_SCHEMA,
-            pages=(),
-            section_path=(),
-            text=hit.text,
-            citations=(cit,),
-            hydrated_from=("canonical_hit",),
-        )
+        return {iid: ev for ev in doc.evidence if ev.type != EvidenceType.DATASET_SCHEMA
+                for iid in ev.embedding_input_ids}
 
     def execute(self, auth: TrustedAuthContext, request: Slice2QueryRequest) -> Slice2QueryResult:
         t0 = monotonic()
@@ -130,7 +134,7 @@ class Slice2Retriever:
         retrieval_ms = 0.0
         hydration_ms = 0.0
         fallback_used = False
-        hydrated_anchors = 0
+        budget = HydrationBudget(deadline=t0 + 8)
 
         def make_result(
             status,
@@ -140,6 +144,12 @@ class Slice2Retriever:
             citations: tuple[CitationRef, ...] = (),
             reason: str | None = None,
         ) -> Slice2QueryResult:
+            if not coverage:
+                default = "unavailable" if status == "unavailable" else "missing"
+                coverage = tuple(_coverage(
+                    req, _PLAN_STATUS.get(req.planning_reason, "unsupported") if req.planning_reason else default,
+                    req.planning_reason or reason,
+                ) for req in plan.requirements)
             ctx_bytes = sum(len(ev.text.encode("utf-8")) for ev in evidence)
             return Slice2QueryResult(
                 execution_id=execution_id,
@@ -155,7 +165,7 @@ class Slice2Retriever:
                     retrieval_ms=round(retrieval_ms, 3),
                     hydration_ms=round(hydration_ms, 3),
                     fallback_used=fallback_used,
-                    hydrated_anchors=hydrated_anchors,
+                    hydrated_anchors=len(budget.anchors),
                     context_bytes=ctx_bytes,
                 ),
             )
@@ -182,35 +192,25 @@ class Slice2Retriever:
                     return make_result("unavailable", reason="authority_unavailable")
                 if self._access_revision(auth) != initial_revision:
                     return make_result("unavailable", reason="publication_changed")
-                if not eligible:
-                    cov = tuple(
-                        RequirementCoverage(requirement_id=r.id, status="missing", reason="no_eligible_sources")
-                        for r in plan.requirements
-                    )
-                    return make_result("insufficient_evidence", coverage=cov, reason="no_verified_passage")
-
-                ev_maps = {sk: self._evidence_index(doc) for sk, (_ptr, doc) in eligible.items()}
+                pdfs = {key: pair for key, pair in eligible.items() if pair[0].kind == "document"}
+                gen_map = {key: p.bm25_generation for key, (p, _) in pdfs.items()}
+                if any(not self.lexical.list_generation_records(workspace, key, generation)
+                       for key, generation in gen_map.items()):
+                    return make_result("unavailable", reason="missing_committed_lexical_generation")
+                ev_maps = {key: self._evidence_index(doc) for key, (_, doc) in pdfs.items()}
                 readers: dict[str, CanonicalDocumentReader | None] = {}
-                unavailable_artifact = False
+                missing_artifact: set[str] = set()
+                budget_blocked: set[str] = set()
 
-                def process_hits(
-                    req: Requirement,
-                    hits: list[LexicalSearchHit],
-                    seen_keys: set[tuple[str, str]],
-                ) -> tuple[list[HydratedEvidence], set[str]]:
-                    nonlocal hydrated_anchors, hydration_ms, unavailable_artifact
-                    found: list[HydratedEvidence] = []
-                    covered_terms: set[str] = set()
-                    th0 = monotonic()
+                def process_hits(req, hits, seen, found):
+                    nonlocal hydration_ms
+                    started = monotonic()
                     for hit in hits:
-                        if hydrated_anchors >= 24 or monotonic() - t0 >= 8.0:
+                        if monotonic() >= budget.deadline:
                             break
-                        if hit.document not in eligible:
+                        if hit.document not in pdfs or (hit.document, hit.input_id) in seen:
                             continue
-                        dedup_key = (hit.document, hit.input_id)
-                        if dedup_key in seen_keys:
-                            continue
-                        pointer, doc_map = eligible[hit.document]
+                        pointer, doc_map = pdfs[hit.document]
                         if (hit.workspace_id, hit.index_generation, hit.source_version, hit.published_version) != (
                             workspace, pointer.bm25_generation, pointer.source_version, pointer.published_version,
                         ):
@@ -218,147 +218,95 @@ class Slice2Retriever:
                         ev_ref = ev_maps[hit.document].get(hit.input_id)
                         if ev_ref is None:
                             continue
-
-                        if pointer.kind == "dataset":
-                            hyd = self._hydrate_dataset_schema_hit(pointer, doc_map, hit, ev_ref, req.id)
-                        else:
-                            if hit.document not in readers:
-                                retained = self.commits.canonical_publication(pointer)
-                                readers[hit.document] = (
-                                    CanonicalDocumentReader(pointer, doc_map, retained) if retained is not None else None
-                                )
-                            reader = readers[hit.document]
-                            if reader is None:
-                                unavailable_artifact = True
-                                continue
-                            missing_t = {t for t in req.terms if t not in covered_terms}
-                            hyd = reader.hydrate_hit(
-                                hit, ev_ref, req.id, missing_t, hydrate_context=request.hydrate_context
-                            )
-
-                        if hyd is None:
+                        if not budget.claim(pointer, ev_ref.id):
+                            budget_blocked.add(req.id)
                             continue
-                        seen_keys.add(dedup_key)
-                        hydrated_anchors += 1
-                        found.append(hyd)
-                        norm_h = _normalize_for_match(hyd.text)
-                        for t in req.terms:
-                            if _normalize_for_match(t) in norm_h:
-                                covered_terms.add(t)
-                        if len(covered_terms) == len(req.terms) and len(found) >= 1:
-                            break
-                    hydration_ms += (monotonic() - th0) * 1000.0
-                    return found, covered_terms
+                        seen.add((hit.document, hit.input_id))
+                        if hit.document not in readers:
+                            retained = self.commits.canonical_publication(pointer)
+                            readers[hit.document] = CanonicalDocumentReader(pointer, doc_map, retained) if retained else None
+                        reader = readers[hit.document]
+                        if reader is None:
+                            missing_artifact.add(req.id)
+                            continue
+                        hyd = reader.hydrate_hit(hit, ev_ref, req, budget, hydrate_context=request.hydrate_context)
+                        if hyd is not None:
+                            found.append(hyd)
+                            if measurement(requested_phrase(req)) is None:
+                                break
+                        elif budget.exhausted:
+                            budget_blocked.add(req.id)
+                    hydration_ms += (monotonic() - started) * 1000.0
 
-                by_req_evidence: dict[str, list[HydratedEvidence]] = {}
-                by_req_terms: dict[str, set[str]] = {}
-                seen_per_req: dict[str, set[tuple[str, str]]] = {}
-
-                # Pass 1: Requirement-aware BM25 over soft KMap candidates
-                tr0 = monotonic()
-                for req in plan.requirements:
-                    if req.kind == "compare":
-                        continue
-                    if monotonic() - t0 >= 8.0:
-                        return make_result("unavailable", reason="deadline_exceeded")
-                    soft_keys = soft_by_req.get(req.id, [])
-                    gen_map = {sk: eligible[sk][0].bm25_generation for sk in soft_keys if eligible[sk][0].bm25_generation}
+                def search(req, generations):
+                    nonlocal retrieval_ms
+                    started = monotonic()
                     hits = self.lexical.search(
-                        LexicalIndexConfig(), workspace, req.text, limit=12, generation_by_document=gen_map
-                    ) if gen_map else []
-                    seen: set[tuple[str, str]] = set()
-                    hyd_list, cov_t = process_hits(req, hits, seen)
-                    by_req_evidence[req.id] = hyd_list
-                    by_req_terms[req.id] = cov_t
-                    seen_per_req[req.id] = seen
+                        LexicalIndexConfig(), workspace, req.text, limit=12, generation_by_document=generations,
+                    ) if generations else []
+                    retrieval_ms += (monotonic() - started) * 1000.0
+                    return hits
 
-                # Pass 2: At most one coordinated broader fallback over all hard-scoped eligible docs
-                all_gen_map = {sk: ptr.bm25_generation for sk, (ptr, _doc) in eligible.items() if ptr.bm25_generation}
-                for req in plan.requirements:
-                    if req.kind == "compare" or hydrated_anchors >= 24:
+                active = [req for req in plan.requirements if req.kind != "compare" and not req.planning_reason]
+                by_req = {req.id: [] for req in active}
+                seen = {req.id: set() for req in active}
+                scoped = {req.id: {k: gen_map[k] for k in soft_by_req.get(req.id, ()) if k in gen_map}
+                          or gen_map for req in active}
+                for req in active:
+                    if not budget.exhausted:
+                        process_hits(req, search(req, scoped[req.id]), seen[req.id], by_req[req.id])
+                    elif scoped[req.id]:
+                        budget_blocked.add(req.id)
+
+                for req in active:
+                    if scoped[req.id] == gen_map or not gen_map:
                         continue
-                    if len(by_req_evidence.get(req.id, [])) > 0 and len(by_req_terms.get(req.id, set())) == len(req.terms):
+                    if by_req[req.id] and measurement(requested_phrase(req)) is None:
                         continue
-                    soft_set = set(soft_by_req.get(req.id, []))
-                    if soft_set == set(eligible.keys()):
+                    if budget.exhausted:
+                        budget_blocked.add(req.id)
                         continue
                     fallback_used = True
-                    wider_hits = self.lexical.search(
-                        LexicalIndexConfig(), workspace, req.text, limit=12, generation_by_document=all_gen_map
-                    )
-                    extra_hyd, extra_t = process_hits(req, wider_hits, seen_per_req[req.id])
-                    by_req_evidence[req.id].extend(extra_hyd)
-                    by_req_terms[req.id].update(extra_t)
-                retrieval_ms = (monotonic() - tr0) * 1000.0 - hydration_ms
+                    process_hits(req, search(req, gen_map), seen[req.id], by_req[req.id])
 
-                # Build coverage in topological order & verify delivery fence
-                coverage_list: list[RequirementCoverage] = []
-                cov_by_id: dict[str, RequirementCoverage] = {}
-                all_evidence: list[HydratedEvidence] = []
-                all_citations: list[CitationRef] = []
-                cited_pointers: dict[str, CommitPointer] = {}
-
+                coverage_by_id = {}
+                evidence_by_id = {}
+                requirements = {req.id: req for req in plan.requirements}
                 for rid in plan.topological_order:
-                    req = next(r for r in plan.requirements if r.id == rid)
-                    if req.kind == "compare":
-                        deps_ok = all(cov_by_id[d].status == "supported" for d in req.dependencies)
-                        dep_eids = tuple(eid for d in req.dependencies for eid in cov_by_id[d].evidence_ids)
-                        rc = RequirementCoverage(
-                            requirement_id=rid,
-                            status="supported" if deps_ok else "missing",
-                            evidence_ids=dep_eids,
-                            reason=None if deps_ok else "missing_comparison_operand",
-                        )
+                    req = requirements[rid]
+                    if req.planning_reason:
+                        rc = _coverage(req, _PLAN_STATUS.get(req.planning_reason, "unsupported"), req.planning_reason)
+                    elif req.kind == "compare":
+                        rc = _comparison_coverage(req, coverage_by_id, evidence_by_id)
                     else:
-                        evs = by_req_evidence.get(rid, [])
-                        # Require at least one hydrated item AND >= 50% of substantive terms covered
-                        best_ratio = max((_term_coverage_ratio(e.text, req.terms) for e in evs), default=0.0)
-                        union_ratio = len(by_req_terms.get(rid, set())) / max(1, len(req.terms))
-                        supported = bool(evs) and (union_ratio >= 0.5 or best_ratio >= 0.5)
-                        if supported:
-                            all_evidence.extend(evs)
-                            for e in evs:
-                                all_citations.extend(e.citations)
-                                for ptr, _ in eligible.values():
-                                    if ptr.document_id == e.document_id:
-                                        cited_pointers[ptr.document_id] = ptr
-                            rc = RequirementCoverage(
-                                requirement_id=rid,
-                                status="supported",
-                                evidence_ids=tuple(e.evidence_id for e in evs),
-                            )
-                        else:
-                            rc = RequirementCoverage(
-                                requirement_id=rid,
-                                status="missing",
-                                reason="canonical_artifact_unavailable" if unavailable_artifact else "no_verified_passage",
-                            )
-                    cov_by_id[rid] = rc
-                    coverage_list.append(rc)
+                        missing = ("missing", "no_verified_passage")
+                        if rid in missing_artifact:
+                            missing = ("unavailable", "canonical_artifact_unavailable")
+                        elif rid in budget_blocked:
+                            missing = ("over_budget", "hydration_budget_exceeded")
+                        elif not pdfs and eligible:
+                            missing = ("unsupported", "dataset_schema_discovery_only")
+                        rc, evidence_by_id[rid] = _operand_coverage(req, by_req[rid], missing)
+                    coverage_by_id[rid] = rc
 
-                # Live delivery fence across all cited pointers
-                for ptr in cited_pointers.values():
-                    if not self._deliverable(auth, ptr):
-                        return make_result("unavailable", reason="publication_changed")
-
-                if not all_evidence and unavailable_artifact:
-                    return make_result("unavailable", coverage=tuple(coverage_list), reason="canonical_artifact_unavailable")
-
-                leaf_covs = [c for c in coverage_list if next(r for r in plan.requirements if r.id == c.requirement_id).kind != "compare"]
-                supported_count = sum(1 for c in leaf_covs if c.status == "supported")
-                if supported_count == 0:
-                    status = "insufficient_evidence"
-                elif supported_count < len(leaf_covs):
-                    status = "partial"
-                else:
+                coverage = tuple(coverage_by_id[r.id] for r in plan.requirements)
+                evidence = tuple(ev for r in plan.requirements for ev in evidence_by_id.get(r.id, ()))
+                contributing = {ev.document_id for ev in evidence}
+                dependencies = tuple(p for p in pointers if p.document_id in contributing)
+                if dependencies and not self._deliverable(auth, dependencies):
+                    return make_result("unavailable", reason="publication_changed")
+                if monotonic() >= budget.deadline:
+                    return make_result("unavailable", reason="deadline_exceeded")
+                citations = {citation.citation_id: citation for ev in evidence for citation in ev.citations}
+                if coverage and all(c.status == "supported" for c in coverage):
                     status = "answered"
-
-                return make_result(
-                    status,
-                    evidence=tuple(all_evidence),
-                    coverage=tuple(coverage_list),
-                    citations=tuple(all_citations),
-                )
+                elif any(c.status == "supported" for c in coverage):
+                    status = "partial"
+                elif any(c.status == "unavailable" for c in coverage):
+                    status = "unavailable"
+                else:
+                    status = "insufficient_evidence"
+                return make_result(status, evidence=evidence, coverage=coverage, citations=tuple(citations.values()))
         except FileNotFoundError:
             raise
         except (ValueError, TypeError, KeyError):

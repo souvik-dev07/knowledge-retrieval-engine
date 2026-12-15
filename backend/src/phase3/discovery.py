@@ -101,7 +101,7 @@ def discover_candidates(
     all_keys = sorted(eligible.keys(), key=lambda k: eligible[k][0].document_id)
 
     for req in plan.requirements:
-        if req.kind == "compare":
+        if req.kind == "compare" or req.planning_reason:
             continue
         scored = [
             (_score_document(doc, req), search_key)

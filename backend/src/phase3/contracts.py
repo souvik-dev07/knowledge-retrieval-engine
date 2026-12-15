@@ -11,7 +11,7 @@ from phase2.contracts import EvidenceType
 from .exact_evidence import CitationRef
 
 RequirementKind = Literal["lookup", "narrative", "compare", "unbound"]
-CoverageStatus = Literal["supported", "missing", "unavailable"]
+CoverageStatus = Literal["supported", "missing", "unavailable", "unsupported", "ambiguous", "over_budget", "conflicting"]
 QueryStatus = Literal["answered", "partial", "insufficient_evidence", "unavailable"]
 
 
@@ -35,6 +35,7 @@ class Requirement(BaseModel, frozen=True):
     expected_roles: tuple[str, ...] = ()
     dependencies: tuple[str, ...] = ()
     required: bool = True
+    planning_reason: str | None = None
 
 
 class QueryPlan(BaseModel, frozen=True):

@@ -17,7 +17,7 @@ _STOPWORDS = frozenset({
 
 _TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.,/%±+-]*")
 _COMPARE_SPLIT_RE = re.compile(r"\s+(?:vs\.?|versus)\s+|(?:\s+with\s+|\s+and\s+)", re.IGNORECASE)
-_CLAUSE_SPLIT_RE = re.compile(r"\s*;\s*|\s+and\s+(?=[A-Z]|how\b|what\b|which\b|compare\b)", re.IGNORECASE)
+_CLAUSE_SPLIT_RE = re.compile(r"\s*;\s*|\s+and\s+(?=how\b|what\b|which\b|compare\b|find\b|show\b|quote\b|does\b|why\b|describe\b|explain\b|count\b|sum\b|average\b|calculate\b|list\b)", re.IGNORECASE)
 
 
 def extract_terms(text: str) -> tuple[str, ...]:
@@ -80,65 +80,44 @@ def decompose_query(
     qid = query_id or uuid4().hex
     hard_docs = tuple(dict.fromkeys(d.strip() for d in hard_document_ids if d.strip()))
 
-    spans: list[tuple[str, int, int]] = []
     low = cleaned.casefold()
-    is_compare = low.startswith("compare ") or " vs " in low or " versus " in low or " compare " in low
+    is_compare = low.startswith("compare ") or bool(re.search(r"\s+(?:vs\.?|versus)\s+", low))
+    body = cleaned[8:].strip() if low.startswith("compare ") else cleaned
+    split = _COMPARE_SPLIT_RE if is_compare else _CLAUSE_SPLIT_RE
+    parts = [part.strip(" ,;.") for part in split.split(body) if part.strip(" ,;.")] or [body]
+    cursor = len(cleaned) - len(body)
+    reqs: list[Requirement] = []
+    slots = max_requirements - (1 if is_compare else 0)
+    for idx, text in enumerate(parts, 1):
+        start = cleaned.index(text, cursor)
+        cursor = start + len(text)
+        terms = extract_terms(text)
+        reason = None
+        if idx > slots:
+            reason = "requirement_budget_exceeded"
+        elif (not terms or re.search(r"\bor\s+(?:find|quote|show|what|which|how|compare)\b", text, re.I)):
+            reason = "ambiguous_requirement"
+        elif re.match(r"^(?:why|how|what|when|where|who|does|did|do|is|are|which|describe|explain)\b", text, re.I):
+            reason = "unsupported_inference"
+        elif re.match(r"^(?:sum|average|count|calculate|total|aggregate|group by|list all)\b", text, re.I):
+            reason = "unsupported_execution"
+        elif len(terms) == 1 and not text.startswith(('"', "“")):
+            reason = "ambiguous_requirement"
+        reqs.append(Requirement(
+            id=f"req-{idx}", text=text, offset_start=start, offset_end=cursor,
+            kind="unbound" if reason else _classify_kind(text),
+            terms=terms, expected_roles=("evidence",), planning_reason=reason,
+        ))
 
     if is_compare:
-        body = cleaned[8:].strip() if low.startswith("compare ") else cleaned
-        base_offset = len(cleaned) - len(body)
-        parts = [p.strip(" ,;.") for p in _COMPARE_SPLIT_RE.split(body) if p.strip(" ,;.")]
-        if len(parts) >= 2:
-            cursor = base_offset
-            for part in parts[: max(1, max_requirements - 1)]:
-                idx = cleaned.find(part, cursor)
-                if idx < 0:
-                    idx = cursor
-                spans.append((part, idx, idx + len(part)))
-                cursor = idx + len(part)
-    else:
-        parts = [p.strip(" ,;.") for p in _CLAUSE_SPLIT_RE.split(cleaned) if p.strip(" ,;.")]
-        if len(parts) >= 2 and all(len(extract_terms(p)) >= 2 for p in parts):
-            cursor = 0
-            for part in parts[:max_requirements]:
-                idx = cleaned.find(part, cursor)
-                if idx < 0:
-                    idx = cursor
-                spans.append((part, idx, idx + len(part)))
-                cursor = idx + len(part)
-
-    if not spans:
-        spans = [(cleaned, 0, len(cleaned))]
-
-    reqs: list[Requirement] = []
-    for idx, (text, start, end) in enumerate(spans[:max_requirements], start=1):
-        terms = extract_terms(text)
-        reqs.append(
-            Requirement(
-                id=f"req-{idx}",
-                text=text,
-                offset_start=start,
-                offset_end=end,
-                kind=_classify_kind(text),
-                terms=terms if terms else (text.casefold(),),
-                expected_roles=("evidence",),
-            )
-        )
-
-    if is_compare and len(reqs) >= 2 and len(reqs) < max_requirements:
-        dep_ids = tuple(r.id for r in reqs)
-        reqs.append(
-            Requirement(
-                id=f"req-{len(reqs) + 1}",
-                text=cleaned,
-                offset_start=0,
-                offset_end=len(cleaned),
-                kind="compare",
-                terms=extract_terms(cleaned),
-                expected_roles=("comparison_operand",),
-                dependencies=dep_ids,
-            )
-        )
+        reason = "ambiguous_comparison" if len(reqs) != 2 else None
+        if any(req.planning_reason == "requirement_budget_exceeded" for req in reqs):
+            reason = "requirement_budget_exceeded"
+        reqs.append(Requirement(
+            id=f"req-{len(reqs) + 1}", text=cleaned, offset_start=0, offset_end=len(cleaned),
+            kind="compare", terms=extract_terms(cleaned), expected_roles=("comparison_operand",),
+            dependencies=tuple(r.id for r in reqs), planning_reason=reason,
+        ))
 
     topo = validate_dag(reqs)
     return QueryPlan(
