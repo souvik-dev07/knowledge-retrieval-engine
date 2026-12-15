@@ -523,3 +523,65 @@ def test_retrieval_and_hydration_are_independent_of_claim_verification(tmp_path,
     assert withheld.status == "insufficient_evidence" and not withheld.claim_evidence and not withheld.citations
     assert withheld.candidate_hits == supported.candidate_hits
     assert withheld.evidence == supported.evidence
+
+
+def test_verified_table_rows_hydrate_without_fabricated_offsets_and_reject_unverified_grid(tmp_path: Path) -> None:
+    pipeline, _commits, _kmap, _lex, _bnd, retriever = _setup_env(tmp_path)
+    md = "# 2024 Tax Table\n\n| At Least | But Less Than | Single |\n|---|---|---|\n| 2,975 | 3,000 | 299 |"
+    _publish_pdf(
+        pipeline,
+        tmp_path / "docs",
+        workspace_id="ws_1",
+        doc_id="irs_sample",
+        filename="irs_sample.pdf",
+        md=md,
+        blocks=[
+            {"id": "h1", "type": "heading", "level": 1, "content": "2024 Tax Table", "page": 3, "status": "evidence"},
+            {
+                "id": "tbl_verified",
+                "type": "table",
+                "page": 3,
+                "status": "evidence",
+                "content": None,
+                "headers": ["At Least", "But Less Than", "Single"],
+                "rows": [
+                    {"row number": 1, "cells": [
+                        {"row number": 1, "column number": 1, "page number": 3, "kids": [{"content": "2,975"}]},
+                        {"row number": 1, "column number": 2, "page number": 3, "kids": [{"content": "3,000"}]},
+                        {"row number": 1, "column number": 3, "page number": 3, "kids": [{"content": "299"}]},
+                    ]},
+                ],
+            },
+            {
+                "id": "tbl_unverified",
+                "type": "table",
+                "page": 4,
+                "status": "evidence",
+                "grid_verified": False,
+                "content": None,
+                "headers": ["At Least", "But Less Than", "Single"],
+                "rows": [["9,999", "10,000", "999"]],
+            },
+        ],
+    )
+
+    res = retriever.execute(
+        _auth("ws_1"),
+        Slice2QueryRequest(query="2,975 3,000 299"),
+    )
+    assert res.evidence, "Verified table hit must survive canonical hydration"
+    ev = res.evidence[0]
+    assert "2,975" in ev.text and "299" in ev.text
+    assert "At Least" in ev.text
+    assert ev.passages[0].grid_verified is True
+    cit = ev.passages[0].citation
+    assert cit.page == 3
+    assert cit.start is None and cit.end is None
+    assert cit.row_index is not None
+
+    # Unverified grid must never be admitted
+    res_unv = retriever.execute(
+        _auth("ws_1"),
+        Slice2QueryRequest(query="9,999 10,000 999"),
+    )
+    assert not any("9,999" in e.text for e in res_unv.evidence)

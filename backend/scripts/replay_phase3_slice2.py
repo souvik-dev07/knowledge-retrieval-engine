@@ -43,7 +43,17 @@ def _canonical_match(target, evidence):
 def _valid_passage(part, canonical):
     citation = part.citation
     block = canonical.get(citation.document_id, {}).get(citation.block_id)
-    if not block or block.get("status") != "evidence" or not isinstance(block.get("content"), str):
+    if not block or block.get("status") != "evidence":
+        return False
+    digest_ok = sha256(part.text.encode()).hexdigest() == citation.passage_sha256
+    if citation.start is None and citation.end is None and citation.row_index is not None:
+        return (
+            block.get("type") == "table"
+            and block.get("grid_verified") is not False
+            and block.get("page") == citation.page
+            and digest_ok
+        )
+    if not isinstance(block.get("content"), str) or citation.start is None or citation.end is None:
         return False
     start, end = citation.start, citation.end
     content = block["content"]
@@ -52,8 +62,7 @@ def _valid_passage(part, canonical):
         any(span["page"] == citation.page and span["start"] <= start < end <= span["end"] for span in ranges)
         if ranges is not None else block["page"] == citation.page
     )
-    return (physical and 0 <= start < end <= len(content) and content[start:end] == part.text
-            and sha256(part.text.encode()).hexdigest() == citation.passage_sha256)
+    return physical and 0 <= start < end <= len(content) and content[start:end] == part.text and digest_ok
 
 
 def _unsupported_claims(result, canonical):

@@ -24,8 +24,10 @@ class CitationRef(BaseModel, frozen=True):
     artifact_sha256: str
     page: int
     block_id: str
-    start: int
-    end: int
+    start: int | None = None
+    end: int | None = None
+    row_index: int | None = None
+    col_index: int | None = None
     passage_sha256: str
 
 

@@ -1,0 +1,1189 @@
+{
+  "benchmark_sha256": "cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156",
+  "provider_calls": 0,
+  "arms": {
+    "A": {
+      "strict_type_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.1667,
+          "recall_at_5": 0.25,
+          "recall_at_10": 0.25,
+          "recall_at_12": 0.25,
+          "mrr": 0.2014
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.2222,
+          "recall_at_5": 0.3333,
+          "recall_at_10": 0.3333,
+          "recall_at_12": 0.3333,
+          "mrr": 0.2685
+        }
+      },
+      "content_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.4028,
+          "recall_at_5": 0.4861,
+          "recall_at_10": 0.5,
+          "recall_at_12": 0.5,
+          "mrr": 0.4395
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.537,
+          "recall_at_5": 0.6481,
+          "recall_at_10": 0.6667,
+          "recall_at_12": 0.6667,
+          "mrr": 0.586
+        }
+      },
+      "avg_latency_ms": 1.08,
+      "avg_context_bytes": 16605.7
+    },
+    "B": {
+      "strict_type_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.1667,
+          "recall_at_5": 0.25,
+          "recall_at_10": 0.25,
+          "recall_at_12": 0.25,
+          "mrr": 0.2014
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.2222,
+          "recall_at_5": 0.3333,
+          "recall_at_10": 0.3333,
+          "recall_at_12": 0.3333,
+          "mrr": 0.2685
+        }
+      },
+      "content_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.4028,
+          "recall_at_5": 0.4861,
+          "recall_at_10": 0.5139,
+          "recall_at_12": 0.5139,
+          "mrr": 0.4418
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.537,
+          "recall_at_5": 0.6481,
+          "recall_at_10": 0.6852,
+          "recall_at_12": 0.6852,
+          "mrr": 0.5891
+        }
+      },
+      "avg_latency_ms": 0.65,
+      "avg_context_bytes": 17358.3
+    },
+    "C": {
+      "strict_type_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.1944,
+          "recall_at_5": 0.25,
+          "recall_at_10": 0.25,
+          "recall_at_12": 0.25,
+          "mrr": 0.2176
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.2593,
+          "recall_at_5": 0.3333,
+          "recall_at_10": 0.3333,
+          "recall_at_12": 0.3333,
+          "mrr": 0.2901
+        }
+      },
+      "content_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.4028,
+          "recall_at_5": 0.4722,
+          "recall_at_10": 0.4861,
+          "recall_at_12": 0.4861,
+          "mrr": 0.4352
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.537,
+          "recall_at_5": 0.6296,
+          "recall_at_10": 0.6481,
+          "recall_at_12": 0.6481,
+          "mrr": 0.5802
+        }
+      },
+      "avg_latency_ms": 36.48,
+      "avg_context_bytes": 13594.3
+    },
+    "D": {
+      "strict_type_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.1944,
+          "recall_at_5": 0.25,
+          "recall_at_10": 0.25,
+          "recall_at_12": 0.25,
+          "mrr": 0.2176
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.2593,
+          "recall_at_5": 0.3333,
+          "recall_at_10": 0.3333,
+          "recall_at_12": 0.3333,
+          "mrr": 0.2901
+        }
+      },
+      "content_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.4167,
+          "recall_at_5": 0.4861,
+          "recall_at_10": 0.5,
+          "recall_at_12": 0.5,
+          "mrr": 0.4491
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.5556,
+          "recall_at_5": 0.6481,
+          "recall_at_10": 0.6667,
+          "recall_at_12": 0.6667,
+          "mrr": 0.5988
+        }
+      },
+      "avg_latency_ms": 122.11,
+      "avg_context_bytes": 21192.0
+    },
+    "E": {
+      "strict_type_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.1944,
+          "recall_at_5": 0.25,
+          "recall_at_10": 0.25,
+          "recall_at_12": 0.25,
+          "mrr": 0.2176
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.2593,
+          "recall_at_5": 0.3333,
+          "recall_at_10": 0.3333,
+          "recall_at_12": 0.3333,
+          "mrr": 0.2901
+        }
+      },
+      "content_metrics": {
+        "all_targets": {
+          "count": 72,
+          "recall_at_1": 0.4167,
+          "recall_at_5": 0.4861,
+          "recall_at_10": 0.5,
+          "recall_at_12": 0.5,
+          "mrr": 0.4491
+        },
+        "eligible_pdf_targets": {
+          "count": 54,
+          "recall_at_1": 0.5556,
+          "recall_at_5": 0.6481,
+          "recall_at_10": 0.6667,
+          "recall_at_12": 0.6667,
+          "mrr": 0.5988
+        }
+      },
+      "avg_latency_ms": 92.64,
+      "avg_context_bytes": 21244.9
+    },
+    "E_canonical_evidence": {
+      "strict_all": 0.25,
+      "strict_pdf": 0.3333,
+      "content_all": 0.5139,
+      "content_pdf": 0.6852,
+      "strict_matched_count": 18,
+      "content_matched_count": 37
+    }
+  },
+  "failure_classes": {
+    "extraction_or_admission": 15,
+    "scorer_mismatch": 18,
+    "unsupported_route_capabilities": 18,
+    "ranking": 3
+  },
+  "evidence_conditioned_abstentions_count": 14,
+  "evidence_conditioned_abstentions": [
+    {
+      "case_id": "Q01",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q02",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        null,
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q03",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q04",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        "unsupported_inference",
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q06",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q07",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q09",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q11",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q12",
+      "category": "narrative_paraphrase",
+      "planning_reasons": [
+        "unsupported_inference"
+      ]
+    },
+    {
+      "case_id": "Q13",
+      "category": "exact_table_value",
+      "planning_reasons": [
+        null
+      ]
+    },
+    {
+      "case_id": "Q14",
+      "category": "exact_table_value",
+      "planning_reasons": [
+        null
+      ]
+    },
+    {
+      "case_id": "Q15",
+      "category": "exact_table_value",
+      "planning_reasons": [
+        null
+      ]
+    },
+    {
+      "case_id": "Q16",
+      "category": "exact_table_value",
+      "planning_reasons": [
+        null
+      ]
+    },
+    {
+      "case_id": "Q55",
+      "category": "ambiguous",
+      "planning_reasons": [
+        null
+      ]
+    }
+  ],
+  "per_target": [
+    {
+      "case_id": "Q01",
+      "document_id": "unseen_mistral_7b",
+      "page": 1,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q02",
+      "document_id": "unseen_mistral_7b",
+      "page": 2,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 2,
+      "content_candidate_rank": 2,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q03",
+      "document_id": "unseen_mistral_7b",
+      "page": 3,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q04",
+      "document_id": "unseen_mistral_7b",
+      "page": 5,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q05",
+      "document_id": "unseen_mistral_7b",
+      "page": 5,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q06",
+      "document_id": "unseen_mistral_7b",
+      "page": 6,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q07",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 1,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q08",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 17,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q09",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 16,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q10",
+      "document_id": "irs_tax_tables",
+      "page": 1,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q11",
+      "document_id": "irs_tax_tables",
+      "page": 3,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q12",
+      "document_id": "irs_tax_tables",
+      "page": 16,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q13",
+      "document_id": "irs_tax_tables",
+      "page": 3,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q14",
+      "document_id": "irs_tax_tables",
+      "page": 4,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q15",
+      "document_id": "irs_tax_tables",
+      "page": 6,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 3,
+      "content_candidate_rank": 3,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q15",
+      "document_id": "irs_tax_tables",
+      "page": 3,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q16",
+      "document_id": "irs_tax_tables",
+      "page": 6,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 3,
+      "content_candidate_rank": 3,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q16",
+      "document_id": "irs_tax_tables",
+      "page": 3,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q17",
+      "document_id": "irs_tax_tables",
+      "page": 16,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q18",
+      "document_id": "irs_tax_tables",
+      "page": 16,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q19",
+      "document_id": "unseen_mistral_7b",
+      "page": 4,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q20",
+      "document_id": "unseen_mistral_7b",
+      "page": 4,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q21",
+      "document_id": "unseen_mistral_7b",
+      "page": 4,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q22",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 2,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q23",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 2,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 2,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q24",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 2,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q25",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 2,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q26",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 16,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q27",
+      "document_id": "unseen_mistral_7b",
+      "page": 3,
+      "evidence_type": "formula",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q28",
+      "document_id": "unseen_mistral_7b",
+      "page": 2,
+      "evidence_type": "formula",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q29",
+      "document_id": "unseen_mistral_7b",
+      "page": 5,
+      "evidence_type": "formula",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q30",
+      "document_id": "unseen_mistral_7b",
+      "page": 5,
+      "evidence_type": "formula",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q31",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 16,
+      "evidence_type": "formula",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q32",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 16,
+      "evidence_type": "formula",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q33",
+      "document_id": "unseen_mistral_7b",
+      "page": 2,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q34",
+      "document_id": "unseen_mistral_7b",
+      "page": 3,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q35",
+      "document_id": "unseen_mistral_7b",
+      "page": 3,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q36",
+      "document_id": "unseen_mistral_7b",
+      "page": 4,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q37",
+      "document_id": "unseen_mistral_7b",
+      "page": 5,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q38",
+      "document_id": "unseen_mistral_7b",
+      "page": 7,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q39",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 3,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q40",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 4,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q41",
+      "document_id": "world_bank_population",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q42",
+      "document_id": "world_bank_population",
+      "page": null,
+      "evidence_type": "dataset_row",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q43",
+      "document_id": "world_bank_population",
+      "page": null,
+      "evidence_type": "dataset_row",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q44",
+      "document_id": "world_bank_population",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q45",
+      "document_id": "unseen_gdp",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q46",
+      "document_id": "unseen_gdp",
+      "page": null,
+      "evidence_type": "dataset_row",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q47",
+      "document_id": "unseen_gdp",
+      "page": null,
+      "evidence_type": "dataset_row",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q48",
+      "document_id": "unseen_gdp",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q49",
+      "document_id": "unseen_sp500",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q50",
+      "document_id": "unseen_sp500",
+      "page": null,
+      "evidence_type": "dataset_row",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q51",
+      "document_id": "unseen_sp500",
+      "page": null,
+      "evidence_type": "dataset_row",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q52",
+      "document_id": "unseen_sp500",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q53",
+      "document_id": "world_bank_population",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q53",
+      "document_id": "unseen_gdp",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q54",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 2,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "ranking"
+    },
+    {
+      "case_id": "Q54",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 1,
+      "evidence_type": "narrative",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q55",
+      "document_id": "irs_tax_tables",
+      "page": 6,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 2,
+      "content_candidate_rank": 2,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q55",
+      "document_id": "irs_tax_tables",
+      "page": 3,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": 1,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": true,
+      "canonical_content_match": true,
+      "failure_class": null
+    },
+    {
+      "case_id": "Q56",
+      "document_id": "unseen_mistral_7b",
+      "page": 4,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 1,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q56",
+      "document_id": "unseen_mistral_7b",
+      "page": 5,
+      "evidence_type": "figure",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q57",
+      "document_id": "world_bank_population",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q57",
+      "document_id": "unseen_gdp",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q58",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 2,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "ranking"
+    },
+    {
+      "case_id": "Q58",
+      "document_id": "unseen_gdp",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q59",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 2,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "ranking"
+    },
+    {
+      "case_id": "Q59",
+      "document_id": "unseen_sp500",
+      "page": null,
+      "evidence_type": "dataset_schema",
+      "eligible_pdf": false,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "unsupported_route_capabilities"
+    },
+    {
+      "case_id": "Q60",
+      "document_id": "irs_tax_tables",
+      "page": 3,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": 6,
+      "canonical_strict_match": false,
+      "canonical_content_match": true,
+      "failure_class": "scorer_mismatch"
+    },
+    {
+      "case_id": "Q60",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 2,
+      "evidence_type": "table",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q63",
+      "document_id": "irs_tax_tables",
+      "page": 27,
+      "evidence_type": "page_furniture",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    },
+    {
+      "case_id": "Q64",
+      "document_id": "unseen_fomc_sep_20241218",
+      "page": 4,
+      "evidence_type": "figure_chart_dots",
+      "eligible_pdf": true,
+      "strict_candidate_rank": null,
+      "content_candidate_rank": null,
+      "canonical_strict_match": false,
+      "canonical_content_match": false,
+      "failure_class": "extraction_or_admission"
+    }
+  ]
+}

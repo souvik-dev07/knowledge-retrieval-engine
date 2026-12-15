@@ -10,6 +10,7 @@ import json
 from pydantic import TypeAdapter
 
 from phase2.contracts import CanonicalArtifact, CanonicalBlock, EmbeddingManifest, EvidenceType, RelationshipKind
+from phase2.embedding.preparation.serializers.evidence import typed_content
 from phase2.embedding.sanitization import sanitize_admitted_record
 from phase2.indexing.lexical_contracts import LexicalSearchHit
 from phase2.knowledge_map.contracts import DocumentMap, EvidenceRef
@@ -49,9 +50,12 @@ def _mint_citation(
     digest: str,
     page: int,
     block_id: str,
-    left: int,
-    right: int,
+    left: int | None,
+    right: int | None,
     text: str,
+    *,
+    row_index: int | None = None,
+    col_index: int | None = None,
 ) -> CitationRef:
     loc = {
         "document_id": pointer.document_id,
@@ -63,6 +67,8 @@ def _mint_citation(
         "block_id": str(block_id),
         "start": left,
         "end": right,
+        "row_index": row_index,
+        "col_index": col_index,
         "passage_sha256": sha256(text.encode()).hexdigest(),
     }
     citation_id = sha256(json.dumps([pointer.workspace_id, loc], sort_keys=True).encode()).hexdigest()
@@ -126,7 +132,26 @@ class CanonicalDocumentReader:
             raise CorruptedArtifactError("Narrative input has no committed anchor")
         if chunk is None:
             block = self.artifact.blocks.get(evidence.id)
-            if not block or block.status != "evidence" or not block.content:
+            if not block or block.status != "evidence":
+                return None
+            if block.type == "table" and not block.content:
+                passages = self._table_passages(block, evidence)
+                if not passages:
+                    return None
+                if hydrate_context:
+                    passages.extend(self._context(evidence, passages, requirement, budget))
+                return HydratedEvidence(
+                    requirement_id=requirement.id, document_id=pointer.document_id,
+                    evidence_id=evidence.id, input_id=hit.input_id, evidence_type=evidence.type,
+                    pages=tuple(sorted({part.citation.page for part in passages})),
+                    section_path=tuple(self.sections_by_id[hid].title for hid in evidence.heading_ids
+                                       if hid in self.sections_by_id),
+                    text="\n".join(part.text for part in passages),
+                    citations=tuple(part.citation for part in passages),
+                    hydrated_from=("canonical_hit", *dict.fromkeys(part.role for part in passages if part.role != "primary")),
+                    passages=tuple(passages),
+                )
+            if not block.content:
                 return None
             spans = [{"block_id": evidence.id, "start": 0, "end": len(block.content)}]
             anchor_spans = {evidence.id: spans[0]}
@@ -163,6 +188,44 @@ class CanonicalDocumentReader:
             hydrated_from=("canonical_hit", *dict.fromkeys(part.role for part in passages if part.role != "primary")),
             passages=tuple(passages),
         )
+
+    def _table_passages(self, block: CanonicalBlock, evidence: EvidenceRef) -> list[EvidencePassage]:
+        """Serialize verified table rows using typed_content without fabricating text offsets."""
+        block_dict = block.model_dump(mode="python")
+        cap_id = block_dict.get("caption_id")
+        caption = None
+        if cap_id is not None:
+            cap_blk = self.artifact.blocks.get(str(cap_id))
+            if cap_blk and cap_blk.status == "evidence":
+                caption = cap_blk.content
+        _kind, context_lines, row_lines, reason = typed_content(block_dict, self.artifact.filename, caption)
+        if reason is not None or not row_lines:
+            return []
+        default_page = block.page if block.page and block.page > 0 else (evidence.page_refs[0] if evidence.page_refs else None)
+        if default_page is None or default_page not in evidence.page_refs:
+            return []
+        raw_rows = block_dict.get("rows") or []
+        header_prefix = "\n".join(context_lines)
+        passages: list[EvidencePassage] = []
+        for idx, row_text in enumerate(row_lines, start=1):
+            row_page = default_page
+            row_num = idx
+            if idx - 1 < len(raw_rows) and isinstance(raw_rows[idx - 1], dict):
+                rn = raw_rows[idx - 1].get("row number")
+                if isinstance(rn, int) and rn > 0:
+                    row_num = rn
+                cells = raw_rows[idx - 1].get("cells") or []
+                for cell in cells:
+                    cp = cell.get("page number") if isinstance(cell, dict) else None
+                    if isinstance(cp, int) and cp in evidence.page_refs:
+                        row_page = cp
+                        break
+            full_text = f"{header_prefix}\n{row_text}" if (idx == 1 and header_prefix) else row_text
+            cit = _mint_citation(
+                self.pointer, self.digest, row_page, str(block.id), None, None, full_text, row_index=row_num
+            )
+            passages.append(EvidencePassage(text=full_text, role="primary", grid_verified=True, citation=cit))
+        return passages
 
     def _passages(self, block: CanonicalBlock, left: int, right: int, role: str):
         if not block.content:
