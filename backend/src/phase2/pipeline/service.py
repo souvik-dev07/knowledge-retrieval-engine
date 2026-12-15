@@ -34,6 +34,7 @@ from phase2.indexing.store import QdrantDenseIndexStore
 from phase2.knowledge_map.builder import build_dataset_map_for_registration, build_document_map
 from phase2.knowledge_map.contracts import DocumentMap, SourceSummary
 from phase2.knowledge_map.store import KnowledgeMapStore, StaleKnowledgeMap
+from phase2.pipeline.canonical import CanonicalPublication
 from phase2.pipeline.commit_store import PublicationCommitStore
 from phase2.pipeline.contracts import (
     AttemptRecord,
@@ -588,6 +589,9 @@ class CombinedBaselinePipeline:
                 t0 = time.perf_counter()
                 prev = previous_pointer = self._commits.get_pointer(workspace_id, document_id)
                 degraded = dense_result is None or dense_result.status == "UNAVAILABLE"
+                filename = blocks.get("filename")
+                canonical = (CanonicalPublication.capture(doc_dir, (document_id, source_version, published_version))
+                             if isinstance(filename, str) and Path(filename).suffix.lower() == ".pdf" else None)
                 pointer = CommitPointer(
                     workspace_id=workspace_id,
                     document_id=document_id,
@@ -598,6 +602,7 @@ class CombinedBaselinePipeline:
                     kind="document",
                     status="DEGRADED" if degraded else "ACTIVE",
                     artifact_dir=str(doc_dir.resolve()),
+                    canonical_digest=canonical.digest if canonical else None,
                     dense_generation=new_dense_gen,
                     dense_status=dense_result.status if dense_result else "UNAVAILABLE",
                     dense_digest=dense_result.index_sha256 if dense_result else None,
@@ -624,6 +629,7 @@ class CombinedBaselinePipeline:
                     pointer,
                     expected_previous_publication_id=expected_pub_id,
                     expected_fence_revision=expected_fence,
+                    canonical=canonical,
                 )
             except Exception as exc:
                 setattr(exc, "_pipeline_stage", stage)

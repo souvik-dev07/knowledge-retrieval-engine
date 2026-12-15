@@ -6,7 +6,7 @@ or tombstoned resources, and supports deterministic query delivery gate rechecks
 
 import logging
 from typing import Any
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
@@ -24,6 +24,7 @@ from src.db.workspace_boundary_repo import get_workspace_boundary_repo
 from src.security.auth import require_auth_context
 from src.services.cache_delivery import evaluate_query_delivery_and_recomputation
 from src.api.boundary_adapters import ProductionExecutionEngine, RedisCacheAdapter
+from src.phase3.exact_lookup import ExactLookup, ExactLookupRequest, ExactLookupResult
 
 router = APIRouter(prefix="", tags=["workspace-boundary"])
 
@@ -358,3 +359,44 @@ def query_workspace_boundary_endpoint(
         "citations": [c.model_dump(mode="json") for c in outcome.citations],
         "surviving_source_ids": list(outcome.surviving_source_ids),
     }
+
+
+def get_exact_lookup(repo: Any = Depends(get_boundary_repo)):
+    """Open the configured Phase 2 stores for the exact lookup request."""
+    from contextlib import closing
+    import sqlite3
+
+    from config import settings
+    from phase2.indexing.lexical_store import BM25LexicalIndexStore
+    from phase2.knowledge_map import KnowledgeMapStore
+    from phase2.pipeline import PublicationCommitStore
+
+    root = settings.PHASE3_STORE_DIR
+    if root is None or not all((root / name).is_file() for name in ("commits.sqlite", "kmap.sqlite")):
+        raise HTTPException(status_code=503, detail="Committed evidence service unavailable")
+    if not (root / "bm25").is_dir():
+        raise HTTPException(status_code=503, detail="Committed evidence service unavailable")
+    try:
+        with (closing(PublicationCommitStore(root / "commits.sqlite")) as commits,
+              closing(KnowledgeMapStore(root / "kmap.sqlite")) as knowledge):
+            yield ExactLookup(commits, knowledge, BM25LexicalIndexStore(path=root / "bm25"), repo)
+    except (OSError, ValueError, sqlite3.Error):
+        raise HTTPException(status_code=503, detail="Committed evidence service unavailable")
+
+
+@router.post("/workspaces/{workspace_id}/query/exact")
+def query_exact_passage(
+    workspace_id: str,
+    payload: ExactLookupRequest,
+    response: Response,
+    auth_context: TrustedAuthContext = Depends(require_auth_context),
+    service: ExactLookup = Depends(get_exact_lookup),
+) -> ExactLookupResult:
+    _enforce_workspace_boundary(workspace_id, auth_context)
+    try:
+        result = service.execute(auth_context, payload)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Resource not found")
+    if result.status == "unavailable":
+        response.status_code = 503
+    return result

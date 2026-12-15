@@ -80,6 +80,7 @@ class CommitPointer(BaseModel):
     kind: PipelineMode
     status: Literal["ACTIVE", "DEGRADED", "DELETED"]
     artifact_dir: str | None = None
+    canonical_digest: str | None = None
     dataset_id: str | None = None
     dataset_artifact_id: str | None = None
     dense_generation: str | None = None

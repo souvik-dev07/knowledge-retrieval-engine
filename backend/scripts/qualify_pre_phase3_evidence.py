@@ -8,11 +8,19 @@ against an existing persistent qualification directory.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
+from shutil import copytree
+from tempfile import TemporaryDirectory
 import hashlib
 import json
 import math
 from pathlib import Path
 from typing import Any
+
+from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
+from phase2.indexing.lexical_store import BM25LexicalIndexStore, LexicalIndexConfig
+from phase2.indexing.store import DenseIndexConfig, QdrantDenseIndexStore
+from phase2.pipeline import PublicationCommitStore
 
 FROZEN_BENCHMARK_SHA256 = "cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156"
 SCORER_VERSION = "2.0"
@@ -155,34 +163,114 @@ def aggregate_metrics(subset: list[dict[str, Any]], mode: str) -> dict[str, Any]
     }
 
 
+def _ranked_items(hits, documents):
+    return [(documents[h.document], str(h.input_id), h.text or "", h.score) for h in hits]
+
+
+def _hybrid(bm25, dense):
+    scores = {}
+    items = {}
+    for ranked in (bm25, dense):
+        for rank, item in enumerate(ranked, 1):
+            key = item[:2]
+            scores[key] = scores.get(key, 0.0) + 1.0 / (60 + rank)
+            items.setdefault(key, item)
+    return [(*items[key][:3], score) for key, score in
+            sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))[:10]]
+
+
+def _structured_match(provider, pointer, target):
+    if not pointer.dataset_id or not pointer.dataset_artifact_id:
+        return False
+    rows = provider.stream_records(
+        pointer.workspace_id, pointer.dataset_id,
+        expected_source_version=pointer.source_version, expected_artifact_id=pointer.dataset_artifact_id,
+    )
+    try:
+        for index, row in enumerate(rows, 1):
+            if index == target["row"]:
+                values = {normalize_text(str(cell.value)) for cell in row.cells if cell.value is not None}
+                return all(normalize_text(anchor) in values for anchor in target["anchors"])
+    finally:
+        rows.close()
+    return False
+
+
+def replay(qual_dir: Path, workspace_id: str) -> dict[str, Any]:
+    raw = (qual_dir / "benchmark_cases.json").read_bytes()
+    actual_sha = hashlib.sha256(raw).hexdigest()
+    if actual_sha != FROZEN_BENCHMARK_SHA256:
+        raise ValueError(f"Benchmark SHA-256 mismatch: expected {FROZEN_BENCHMARK_SHA256}, got {actual_sha}")
+    cases = json.loads(raw)["cases"]
+    store = qual_dir / "store"
+    vectors = json.loads((store / "query_vectors.json").read_bytes())
+    if set(vectors) != {case["case_id"] for case in cases}:
+        raise ValueError("Saved query vectors must cover exactly the frozen case IDs")
+    locators = build_canonical_locator_map(qual_dir / "artifacts/pdfs")
+
+    # SQLite and local Qdrant may open writable sidecars even for read workloads.
+    with TemporaryDirectory(prefix="kre-scorer-v2-") as scratch:
+        work = Path(scratch) / "store"
+        copytree(store, work)
+        with (closing(PublicationCommitStore(work / "commits.sqlite")) as commits,
+              closing(QdrantDenseIndexStore(path=work / "qdrant")) as dense,
+              closing(DatasetRegistry(work / "datasets.sqlite")) as registry):
+            bm25 = BM25LexicalIndexStore(path=work / "bm25")
+            provider = JsonlDatasetProvider(registry)
+            pointers = commits.list_active_pointers(workspace_id)
+            documents = {p.search_key: p.document_id for p in pointers}
+            by_doc = {p.document_id: p for p in pointers}
+            bm25_generations = {p.search_key: p.bm25_generation for p in pointers if p.bm25_generation}
+            dense_generations = [p.dense_generation for p in pointers if p.dense_generation]
+            if not pointers or not bm25_generations or not dense_generations or not locators:
+                raise ValueError("Saved committed indexes or canonical locators are missing")
+            lex_cfg, dense_cfg = LexicalIndexConfig(), DenseIndexConfig()
+            reports = []
+            for case in cases:
+                cid, query, targets = case["case_id"], case["query"], case["expected_targets"]
+                lexical = _ranked_items(bm25.search(
+                    lex_cfg, workspace_id, query, limit=10, generation_by_document=bm25_generations,
+                ), documents)
+                semantic = _ranked_items(dense.search(
+                    dense_cfg, workspace_id, vectors[cid], limit=10, allowed_generations=dense_generations,
+                ), documents)
+                routes = {"bm25": lexical, "dense": semantic, "hybrid": _hybrid(lexical, semantic)}
+                row = {"case_id": cid, "category": case["category"], "unanswerable": case["unanswerable"]}
+                if case["unanswerable"]:
+                    row["candidate_counts"] = {key: len(items) for key, items in routes.items()}
+                else:
+                    row.update({key: score_ranked_items(items, targets, locators) for key, items in routes.items()})
+                    exact = [t for t in targets if t["evidence_type"] == "dataset_row"]
+                    if exact:
+                        row["structured_exact"] = all(_structured_match(provider, by_doc[t["document_id"]], t)
+                                                      for t in exact)
+                reports.append(row)
+
+    answerable = [r for r in reports if not r["unanswerable"]]
+    indexed = [r for r in answerable if "structured_exact" not in r]
+    structured = [r for r in answerable if "structured_exact" in r]
+    pdf = [r for r in indexed if r["category"] in {"narrative_paraphrase", "exact_table_value", "formula", "figure"}]
+    schema = [r for r in indexed if r["category"] == "csv_schema_or_row"]
+    slices = {"pdf_only_40": pdf, "index_eligible_54": indexed, "csv_schema_6": schema, "all_60_answerable": answerable}
+    return {
+        "scorer_version": SCORER_VERSION, "benchmark_cases_sha256": actual_sha,
+        **{name: {mode: aggregate_metrics(rows, mode) for mode in ("bm25", "dense", "hybrid")}
+           for name, rows in slices.items()},
+        "structured_exact": {"count": len(structured), "matched": sum(r["structured_exact"] for r in structured)},
+        "per_case": reports,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--qual-dir",
-        type=Path,
-        default=Path.home() / "kre-pre-phase3-qual-ccea806",
-        help="Persistent qualification directory",
-    )
+    parser.add_argument("--qual-dir", type=Path, default=Path.home() / "kre-pre-phase3-qual-ccea806")
+    parser.add_argument("--workspace", default="pre-phase3-qual-ccea806")
     args = parser.parse_args()
-    qual_dir = args.qual_dir.resolve()
-    if not qual_dir.is_dir():
-        raise SystemExit(f"Qualification directory not found: {qual_dir}")
-
-    cases_path = qual_dir / "benchmark_cases.json"
-    actual_sha = hashlib.sha256(cases_path.read_bytes()).hexdigest()
-    if actual_sha != FROZEN_BENCHMARK_SHA256:
-        raise SystemExit(f"Benchmark SHA-256 mismatch: expected {FROZEN_BENCHMARK_SHA256}, got {actual_sha}")
-
-    locator_map = build_canonical_locator_map(qual_dir / "artifacts" / "pdfs")
-    print(f"Verified qualification directory {qual_dir}, frozen SHA-256 {actual_sha}, locators={len(locator_map)}")
-    reports = qual_dir / "reports"
-    v2_path = reports / "11_benchmark_64_results_v2.json"
-    if v2_path.is_file():
-        v2 = json.loads(v2_path.read_text(encoding="utf-8"))
-        print("Scorer v2 PDF-Only 40 BM25:", json.dumps(v2["pdf_only_40"]["bm25"]))
-        print("Scorer v2 PDF-Only 40 Dense:", json.dumps(v2["pdf_only_40"]["dense"]))
-        print("Scorer v2 PDF-Only 40 Hybrid:", json.dumps(v2["pdf_only_40"]["hybrid"]))
-        print("Scorer v2 Index-Eligible 54 Hybrid:", json.dumps(v2["index_eligible_54"]["hybrid"]))
+    try:
+        result = replay(args.qual_dir.resolve(), args.workspace)
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"Scorer replay failed: {error}\n")
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

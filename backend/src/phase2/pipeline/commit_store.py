@@ -33,6 +33,7 @@ from phase2.knowledge_map.contracts import (
 )
 from phase2.knowledge_map.discovery import NodeHit, Page, RelationshipHit
 from phase2.knowledge_map.store import KnowledgeMapStore
+from phase2.pipeline.canonical import CanonicalPublication
 from phase2.pipeline.contracts import (
     CommitPointer,
     ExecutionState,
@@ -130,6 +131,14 @@ class PublicationCommitStore:
                     pointer_json TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (workspace_id, document_id)
+                );
+                CREATE TABLE IF NOT EXISTS canonical_publications_v1 (
+                    workspace_id TEXT NOT NULL,
+                    document_id TEXT NOT NULL,
+                    publication_id TEXT NOT NULL,
+                    chunked BLOB NOT NULL,
+                    manifest BLOB NOT NULL,
+                    PRIMARY KEY (workspace_id, document_id, publication_id)
                 );
                 CREATE TABLE IF NOT EXISTS execution_states_v1 (
                     workspace_id TEXT NOT NULL,
@@ -346,12 +355,39 @@ class PublicationCommitStore:
             pointers = [CommitPointer.model_validate_json(r["pointer_json"]) for r in rows]
             return tuple(p for p in pointers if p.status != "DELETED")
 
+    def canonical_publication(self, pointer: CommitPointer) -> CanonicalPublication | None:
+        """Read retained bytes only under a pointer's committed digest."""
+        if pointer.canonical_digest is None or pointer.status == "DELETED":
+            return None
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT chunked, manifest FROM canonical_publications_v1 "
+                "WHERE workspace_id=? AND document_id=? AND publication_id=?",
+                (pointer.workspace_id, pointer.document_id, pointer.publication_id),
+            ).fetchone()
+        if row is None:
+            return None
+        publication = CanonicalPublication(row["chunked"], row["manifest"])
+        return publication if publication.digest == pointer.canonical_digest else None
+
+    def publication_is_current(self, pointer: CommitPointer) -> bool:
+        """Check the citation dependency and workspace revocation in one read."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT cp.pointer_json FROM commit_pointers_v1 cp "
+                "JOIN workspace_pointers_v1 wp ON wp.workspace_id=cp.workspace_id "
+                "WHERE cp.workspace_id=? AND cp.document_id=? AND wp.revoked=0",
+                (pointer.workspace_id, pointer.document_id),
+            ).fetchone()
+        return row is not None and CommitPointer.model_validate_json(row["pointer_json"]) == pointer
+
     def commit(
         self,
         pointer: CommitPointer,
         *,
         expected_previous_publication_id: str | None = None,
         expected_fence_revision: int | None = None,
+        canonical: CanonicalPublication | None = None,
     ) -> CommitPointer:
         """Atomically publish the single authoritative commit pointer using CAS + monotonic fencing."""
         with self.workspace_writer_lock(pointer.workspace_id), self._lock:
@@ -395,6 +431,18 @@ class PublicationCommitStore:
                         f"expected {expected_previous_publication_id!r}, found {current_pub_id!r}"
                     )
                 next_pointer = pointer.model_copy(update={"fence_revision": current_fence + 1})
+                if canonical is not None:
+                    if canonical.digest != next_pointer.canonical_digest:
+                        raise ValueError("Retained bytes must match the commit digest")
+                    key = (pointer.workspace_id, pointer.document_id, pointer.publication_id)
+                    self._conn.execute(
+                        "INSERT OR IGNORE INTO canonical_publications_v1 VALUES (?, ?, ?, ?, ?)",
+                        (*key, canonical.chunked, canonical.manifest),
+                    )
+                    if self.canonical_publication(next_pointer) is None:
+                        raise PublicationConflictError("Publication ID already binds different canonical bytes")
+                elif next_pointer.canonical_digest is not None:
+                    raise ValueError("Canonical digest requires retained publication bytes")
                 now = _utc_now()
                 self._conn.execute(
                     """
@@ -729,7 +777,14 @@ class PublicationCommitStore:
 
     @contextmanager
     def pinned_workspace_pointers(self, workspace_id: str) -> Iterator[tuple[CommitPointer, ...]]:
-        """Atomically acquire active workspace CommitPointers + WorkspaceSnapshot and pin all generations."""
+        with self.pinned_workspace_view(workspace_id) as (_, pointers):
+            yield pointers
+
+    @contextmanager
+    def pinned_workspace_view(
+        self, workspace_id: str,
+    ) -> Iterator[tuple[WorkspaceSnapshot | None, tuple[CommitPointer, ...]]]:
+        """Acquire the snapshot identity and generation pins in one transaction."""
         pin_ids: list[str] = []
         ws_pin_id: str | None = None
         with self._lock:
@@ -769,7 +824,7 @@ class PublicationCommitStore:
                 self._conn.rollback()
                 raise
         try:
-            yield pointers
+            yield ws_snap, pointers
         finally:
             if pin_ids or ws_pin_id is not None:
                 with self._lock:
