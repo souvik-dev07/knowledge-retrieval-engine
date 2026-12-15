@@ -20,7 +20,10 @@ from typing import Any
 from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
 from phase2.indexing.lexical_store import BM25LexicalIndexStore, LexicalIndexConfig
 from phase2.indexing.store import DenseIndexConfig, QdrantDenseIndexStore
+from phase2.embedding.preparation.builder import _pages_for_span
+from phase2.embedding.preparation.validation import validate_document
 from phase2.pipeline import PublicationCommitStore
+from phase2.pipeline.canonical import CanonicalPublication
 
 FROZEN_BENCHMARK_SHA256 = "cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156"
 SCORER_VERSION = "2.0"
@@ -30,26 +33,53 @@ def normalize_text(text: str) -> str:
     return " ".join((text or "").lower().replace("ﬂ", "fl").replace("ﬁ", "fi").split())
 
 
-def build_canonical_locator_map(pdf_artifacts_dir: Path) -> dict[tuple[str, str], dict[str, Any]]:
-    """Map (document_id, input_id) to canonical source pages and anchor IDs."""
+def build_canonical_locator_map(
+    pdf_artifacts_dir: Path, expected: dict[str, tuple[str, str, str]],
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """Validate committed PDF bytes and map their inputs to historical v2 locators."""
     locator_map: dict[tuple[str, str], dict[str, Any]] = {}
-    if not pdf_artifacts_dir.is_dir():
-        return locator_map
-    for doc_dir in sorted(pdf_artifacts_dir.iterdir()):
-        chunked_path = doc_dir / "chunked.json"
-        inputs_path = doc_dir / "embedding_inputs.json"
-        if not chunked_path.is_file() or not inputs_path.is_file():
-            continue
-        doc_id = doc_dir.name
-        chunked = json.loads(chunked_path.read_text(encoding="utf-8"))
-        chunks_by_id = {str(c["id"]): c for c in chunked.get("chunks", [])}
-        raw_blocks = chunked.get("blocks", {})
-        blocks_by_id = {str(k): v for k, v in raw_blocks.items()} if isinstance(raw_blocks, dict) else {}
-        emb_inputs = json.loads(inputs_path.read_text(encoding="utf-8")).get("inputs", [])
+    for search_key, identity in sorted(expected.items()):
+        doc_dir = pdf_artifacts_dir / search_key
+        retained = CanonicalPublication.capture(doc_dir, identity)
+        doc_id = identity[0]
+        chunked = json.loads(retained.chunked)
+        validate_document(chunked)
+        chunks_by_id = {str(c["id"]): c for c in chunked["chunks"]}
+        blocks_by_id = chunked["blocks"]
+        typed_ids = set(map(str, chunked["typed_evidence_ids"]))
+        emb_inputs = json.loads(retained.manifest)["inputs"]
         for inp in emb_inputs:
             iid = str(inp["id"])
             src = inp.get("source", {})
             aid = str(src.get("anchor_id") or "")
+            if inp["status"] == "eligible":
+                context = f"{doc_id}/{iid}"
+                keys = ("document_id", "source_version", "published_version")
+                if tuple(src.get(key) for key in keys) != identity:
+                    raise ValueError(f"Canonical input identity mismatch: {context}")
+                if inp["type"] == "narrative":
+                    chunk = chunks_by_id.get(aid)
+                    spans = src["spans"]
+                    anchor_spans = {str(span["block_id"]): span for span in chunk["spans"]} if chunk else {}
+                    if not spans:
+                        raise ValueError(f"Missing canonical input spans: {context}")
+                    span_pages = set()
+                    for span in spans:
+                        block_id = str(span["block_id"])
+                        parent = anchor_spans.get(block_id)
+                        start, end = span["start"], span["end"]
+                        if (parent is None or type(start) is not int or type(end) is not int
+                                or not parent["start"] <= start < end <= parent["end"]):
+                            raise ValueError(f"Invalid canonical input span: {context}")
+                        block = blocks_by_id[block_id]
+                        span_pages.update(_pages_for_span(block, span))
+                        body = normalize_text(block["content"][start:end])
+                        if not body or body not in normalize_text(inp["text"]):
+                            raise ValueError(f"Canonical input span text mismatch: {context}")
+                    if span_pages != set(src["page_refs"]):
+                        raise ValueError(f"Canonical input span page mismatch: {context}")
+                elif aid not in typed_ids:
+                    raise ValueError(f"Missing typed canonical anchor: {context}")
             pages: set[int] = set()
             if isinstance(src.get("page"), int):
                 pages.add(src["page"])
@@ -206,7 +236,12 @@ def replay(qual_dir: Path, workspace_id: str) -> dict[str, Any]:
     vectors = json.loads((store / "query_vectors.json").read_bytes())
     if set(vectors) != {case["case_id"] for case in cases}:
         raise ValueError("Saved query vectors must cover exactly the frozen case IDs")
-    locators = build_canonical_locator_map(qual_dir / "artifacts/pdfs")
+    for name in ("commits.sqlite", "datasets.sqlite"):
+        if not (store / name).is_file():
+            raise FileNotFoundError(f"Missing saved artifact: {store / name}")
+    for name in ("qdrant", "bm25"):
+        if not (store / name).is_dir():
+            raise FileNotFoundError(f"Missing saved index: {store / name}")
 
     # SQLite and local Qdrant may open writable sidecars even for read workloads.
     with TemporaryDirectory(prefix="kre-scorer-v2-") as scratch:
@@ -222,9 +257,25 @@ def replay(qual_dir: Path, workspace_id: str) -> dict[str, Any]:
             by_doc = {p.document_id: p for p in pointers}
             bm25_generations = {p.search_key: p.bm25_generation for p in pointers if p.bm25_generation}
             dense_generations = [p.dense_generation for p in pointers if p.dense_generation]
-            if not pointers or not bm25_generations or not dense_generations or not locators:
-                raise ValueError("Saved committed indexes or canonical locators are missing")
+            required_docs = {t["document_id"] for case in cases for t in case["expected_targets"]}
+            if missing := required_docs - by_doc.keys():
+                raise ValueError(f"Missing saved commit pointers: {', '.join(sorted(missing))}")
+            pdfs = {p.search_key: (p.document_id, p.source_version, p.published_version)
+                    for p in pointers if p.kind == "document"}
+            locators = build_canonical_locator_map(qual_dir / "artifacts/pdfs", pdfs)
             lex_cfg, dense_cfg = LexicalIndexConfig(), DenseIndexConfig()
+            for pointer in pointers:
+                key = pointer.search_key
+                if not pointer.bm25_generation or not bm25.list_generation_records(
+                    workspace_id, key, pointer.bm25_generation,
+                ):
+                    raise ValueError(f"Missing saved BM25 generation: {pointer.document_id}")
+                if (pointer.kind == "document" or pointer.dense_generation) and (
+                    not pointer.dense_generation or not dense.list_document_points(
+                        dense_cfg, workspace_id, key, index_generation=pointer.dense_generation,
+                    )
+                ):
+                    raise ValueError(f"Missing saved Dense generation: {pointer.document_id}")
             reports = []
             for case in cases:
                 cid, query, targets = case["case_id"], case["query"], case["expected_targets"]
