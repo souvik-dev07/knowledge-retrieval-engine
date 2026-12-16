@@ -15,7 +15,7 @@ from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.indexing.store import QdrantDenseIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.pipeline import PublicationCommitStore
-from phase2.pipeline.contracts import CommitPointer, WorkspaceDocumentRef, WorkspaceSnapshot
+from phase2.pipeline.contracts import CommitPointer, CorruptedArtifactError, WorkspaceDocumentRef, WorkspaceSnapshot
 from src.db.workspace_boundary_repo import WorkspaceBoundaryRepositoryBase
 from src.schemas.contracts.boundary import StorageUnavailableError
 from src.schemas.contracts.envelope import TrustedAuthContext
@@ -34,15 +34,18 @@ from .contracts import (
 from .discovery import discover_candidates
 from .embedding_seam import QueryEmbedder
 from .exact_evidence import CitationRef
-from .planner import decompose_query
+from .planner import can_discover, decompose_query
 from .retrieval import _PLAN_STATUS, _coverage
 from .slice3_retrieval import Slice3Retriever
+from .structured_binding import bind_structured_requirement, match_supplied_plan
 from .structured_contracts import (
     ArithmeticPlan,
     StructuredExecutionResult,
     StructuredPlan,
 )
 from .structured_executor import (
+    StructuredBudget,
+    _error_result,
     execute_arithmetic_plan,
     execute_dataset_plan,
     execute_pdf_grid_plan,
@@ -125,68 +128,19 @@ class Slice4Retriever:
         req_id: str,
         plan: StructuredPlan,
         by_doc_id: dict[str, CommitPointer],
-        hard_set: set[str],
+        budget: StructuredBudget,
     ) -> StructuredExecutionResult:
-        if hard_set and plan.document_id not in hard_set:
-            return StructuredExecutionResult(
-                requirement_id=req_id,
-                status="unavailable",
-                reason="source_outside_hard_scope",
-                plan_digest="",
-                result_digest="",
-                source_kind=plan.source_kind,
-                document_id=plan.document_id,
-                artifact_id="",
-                source_version="",
-                published_version="",
-                operation=plan.operation,
-                complete=False,
-                scanned_rows=0,
-                expected_total_rows=0,
-                matched_rows=0,
-            )
-        pointer = by_doc_id.get(plan.document_id)
-        if pointer is None:
-            return StructuredExecutionResult(
-                requirement_id=req_id,
-                status="unavailable",
-                reason="source_unavailable",
-                plan_digest="",
-                result_digest="",
-                source_kind=plan.source_kind,
-                document_id=plan.document_id,
-                artifact_id="",
-                source_version="",
-                published_version="",
-                operation=plan.operation,
-                complete=False,
-                scanned_rows=0,
-                expected_total_rows=0,
-                matched_rows=0,
-            )
+        pointer = by_doc_id[plan.document_id]
         if plan.source_kind == "dataset":
             if self.dataset_provider is None:
-                return StructuredExecutionResult(
-                    requirement_id=req_id,
-                    status="unavailable",
-                    reason="dataset_provider_unavailable",
-                    plan_digest="",
-                    result_digest="",
-                    source_kind="dataset",
+                return _error_result(
+                    req_id, plan, status="unavailable", reason="dataset_provider_unavailable",
                     document_id=plan.document_id,
-                    artifact_id=pointer.dataset_artifact_id or "",
-                    source_version=pointer.source_version,
-                    published_version=pointer.published_version,
-                    operation=plan.operation,
-                    complete=False,
-                    scanned_rows=0,
-                    expected_total_rows=0,
-                    matched_rows=0,
                 )
             return execute_dataset_plan(
-                self.dataset_provider, workspace, pointer, plan, requirement_id=req_id
+                self.dataset_provider, workspace, pointer, plan, requirement_id=req_id, budget=budget,
             )
-        return execute_pdf_grid_plan(self.commits, pointer, plan, requirement_id=req_id)
+        return execute_pdf_grid_plan(self.commits, pointer, plan, requirement_id=req_id, budget=budget)
 
     def execute(
         self,
@@ -203,9 +157,12 @@ class Slice4Retriever:
             hard_document_ids=request.document_ids,
             max_requirements=request.max_requirements,
             query_id=execution_id,
+            preserve_structured_operands=True,
         )
 
-        empty_s3_tel = Slice3Telemetry(
+        budget = StructuredBudget(deadline=t0 + 8)
+        structured_ms = 0.0
+        s3_tel = Slice3Telemetry(
             elapsed_ms=0.0,
             discovery_ms=0.0,
             embedding_ms=0.0,
@@ -232,13 +189,17 @@ class Slice4Retriever:
                 reason=reason,
                 telemetry=Slice4Telemetry(
                     elapsed_ms=round((monotonic() - t0) * 1000.0, 3),
-                    structured_ms=0.0,
-                    retrieval_telemetry=empty_s3_tel,
+                    structured_ms=round(structured_ms, 3),
+                    retrieval_telemetry=s3_tel,
                 ),
             )
 
+        authorized = False
         try:
             initial_revision = self._access_revision(auth)
+            authorized = True
+            if set(request.structured_plans) - {r.id for r in plan.requirements}:
+                return make_unavailable("unknown_structured_requirement")
             with self.commits.pinned_workspace_view(workspace) as (snapshot, pointers):
                 if snapshot is None or snapshot.revoked:
                     return make_unavailable("no_verified_passage")
@@ -250,48 +211,61 @@ class Slice4Retriever:
                 ):
                     return make_unavailable("authority_unavailable")
 
-                eligible, _soft, missing_auth = discover_candidates(
-                    workspace, pointers, self.knowledge, self.boundary, plan
-                )
+                discovery = discover_candidates(workspace, pointers, self.knowledge, self.boundary, plan)
+                eligible, _, missing_auth = discovery
                 if missing_auth:
                     return make_unavailable("authority_unavailable")
                 if self._access_revision(auth) != initial_revision:
                     return make_unavailable("publication_changed")
 
-                by_doc_id = {ptr.document_id: ptr for ptr, _doc in eligible.values()}
-                hard_set = set(plan.hard_document_ids)
-
-                # 1. Execute structured plans directly (never routed through rank fusion)
+                sources = tuple(eligible.values())
+                by_doc_id = {ptr.document_id: ptr for ptr, _doc in sources}
                 ts0 = monotonic()
                 structured_by_req: dict[str, StructuredExecutionResult] = {}
+                rejected: dict[str, RequirementCoverage] = {}
                 contributing_docs: set[str] = set()
-                for req_id, s_plan in request.structured_plans.items():
-                    if isinstance(s_plan, ArithmeticPlan):
-                        contributing_docs.add(s_plan.left.document_id)
-                        contributing_docs.add(s_plan.right.document_id)
-                        left_res = self._execute_single_structured(
-                            workspace, f"{req_id}:left", s_plan.left, by_doc_id, hard_set
-                        )
-                        right_res = self._execute_single_structured(
-                            workspace, f"{req_id}:right", s_plan.right, by_doc_id, hard_set
-                        )
-                        structured_by_req[req_id] = execute_arithmetic_plan(
-                            requirement_id=req_id,
-                            plan=s_plan,
-                            left_result=left_res,
-                            right_result=right_res,
+                for req in plan.requirements:
+                    bound, reason = bind_structured_requirement(
+                        req, sources, self.commits, hard_scoped=bool(plan.hard_document_ids),
+                    )
+                    supplied = request.structured_plans.get(req.id)
+                    if supplied is not None:
+                        bound = match_supplied_plan(bound, supplied) if bound is not None else None
+                        if bound is None:
+                            reason = reason or "structured_plan_mismatch"
+                    if bound is None:
+                        if reason:
+                            status = ("ambiguous" if reason.startswith("ambiguous") else
+                                      "unavailable" if reason.endswith("unavailable") else "unsupported")
+                            rejected[req.id] = _coverage(req, status, reason)
+                        continue
+                    if isinstance(bound, ArithmeticPlan):
+                        contributing_docs.update((bound.left.document_id, bound.right.document_id))
+                        left = self._execute_single_structured(workspace, f"{req.id}:left", bound.left, by_doc_id, budget)
+                        if left.status == "supported" and left.exact_ratio is not None:
+                            right = self._execute_single_structured(
+                                workspace, f"{req.id}:right", bound.right, by_doc_id, budget,
+                            )
+                        else:
+                            right = _error_result(
+                                f"{req.id}:right", bound.right, status="unsupported",
+                                reason="operand_not_executed", document_id=bound.right.document_id,
+                            )
+                        result = execute_arithmetic_plan(
+                            requirement_id=req.id, plan=bound, left_result=left, right_result=right,
                         )
                     else:
-                        contributing_docs.add(s_plan.document_id)
-                        structured_by_req[req_id] = self._execute_single_structured(
-                            workspace, req_id, s_plan, by_doc_id, hard_set
-                        )
+                        contributing_docs.add(bound.document_id)
+                        result = self._execute_single_structured(workspace, req.id, bound, by_doc_id, budget)
+                    structured_by_req[req.id] = result
                 structured_ms = (monotonic() - ts0) * 1000.0
+                if monotonic() >= budget.deadline:
+                    return make_unavailable("deadline_exceeded")
 
-                # 2. Execute Slice 3 retrieval for non-structured requirements (if any)
-                non_structured = [r for r in plan.requirements if r.id not in structured_by_req]
+                skipped = frozenset(structured_by_req.keys() | rejected.keys())
+                non_structured = [r for r in plan.requirements if r.id not in skipped and can_discover(r)]
                 if non_structured:
-                    s3_res = self._slice3.execute(
+                    s3_res = self._slice3._execute(
                         auth,
                         Slice3QueryRequest(
                             query=request.query,
@@ -301,9 +275,16 @@ class Slice4Retriever:
                             route=request.route,
                         ),
                         query_id=execution_id,
+                        pinned_view=(snapshot, pointers),
+                        query_plan=plan,
+                        skip_requirements=skipped,
+                        deadline=budget.deadline,
+                        discovery=discovery,
                     )
-                    s3_cov_by_id = {c.requirement_id: c for c in s3_res.coverage}
                     s3_tel = s3_res.telemetry
+                    if s3_res.reason in {"publication_changed", "deadline_exceeded", "authority_unavailable"}:
+                        return make_unavailable(s3_res.reason)
+                    s3_cov_by_id = {c.requirement_id: c for c in s3_res.coverage}
                     route_decisions = s3_res.route_decisions
                     candidate_hits = s3_res.candidate_hits
                     evidence = s3_res.evidence
@@ -311,7 +292,6 @@ class Slice4Retriever:
                     citations = s3_res.citations
                 else:
                     s3_cov_by_id = {}
-                    s3_tel = empty_s3_tel
                     route_decisions = ()
                     candidate_hits = ()
                     evidence = ()
@@ -331,6 +311,8 @@ class Slice4Retriever:
                                 reason=sr.reason,
                             )
                         )
+                    elif req.id in rejected:
+                        combined_cov.append(rejected[req.id])
                     elif req.id in s3_cov_by_id:
                         combined_cov.append(s3_cov_by_id[req.id])
                     else:
@@ -346,7 +328,9 @@ class Slice4Retriever:
                 contributing_docs.update(hit.document_id for hit in candidate_hits)
                 contributing_docs.update(ev.document_id for ev in evidence)
                 dependencies = tuple(p for p in pointers if p.document_id in contributing_docs)
-                if dependencies and not self._deliverable(auth, dependencies):
+                if monotonic() >= budget.deadline:
+                    return make_unavailable("deadline_exceeded")
+                if self._access_revision(auth) != initial_revision or (dependencies and not self._deliverable(auth, dependencies)):
                     return make_unavailable("publication_changed")
 
                 if any(c.status == "supported" for c in combined_cov):
@@ -378,7 +362,9 @@ class Slice4Retriever:
                     ),
                 )
         except FileNotFoundError:
-            raise
-        except (StorageUnavailableError, sqlite3.Error, OSError):
+            if not authorized:
+                raise
+            return make_unavailable("publication_changed")
+        except (CorruptedArtifactError, StorageUnavailableError, sqlite3.Error, OSError):
             logger.warning("Slice 4 retrieval authoritative read failed for %s", execution_id)
             return make_unavailable("authority_unavailable")

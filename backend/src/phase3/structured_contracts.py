@@ -84,6 +84,23 @@ class StructuredGroupValue(BaseModel, frozen=True):
     exact_ratio: tuple[str, str] | None = None
 
 
+class StructuredLineage(BaseModel, frozen=True):
+    source_kind: StructuredSourceKind
+    workspace_id: str
+    document_id: str
+    publication_id: str
+    artifact_id: str
+    source_version: str
+    published_version: str
+    sheet_id: str | None = None
+    grid_block_ids: tuple[str, ...] = ()
+    column_ids: tuple[str, ...]
+    plan_digest: str
+    scanned_rows: int
+    matched_rows: int
+    selection_sha256: str
+
+
 class StructuredExecutionResult(BaseModel, frozen=True):
     requirement_id: str
     status: StructuredStatus
@@ -114,3 +131,5 @@ class StructuredExecutionResult(BaseModel, frozen=True):
     next_cursor: str | None = None
     has_more: bool = False
     working_bytes: int = 0
+    lineage: tuple[StructuredLineage, ...] = ()
+    execution_plan: StructuredPlan | ArithmeticPlan | None = None

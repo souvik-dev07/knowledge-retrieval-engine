@@ -12,13 +12,17 @@ from pathlib import Path
 from shutil import copy2
 from tempfile import TemporaryDirectory
 
-from qualify_pre_phase3_evidence import FROZEN_BENCHMARK_SHA256
+from scripts.qualify_pre_phase3_evidence import FROZEN_BENCHMARK_SHA256
 from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
 from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.pipeline import CombinedBaselinePipeline, PublicationCommitStore
+from phase2.pipeline.canonical import CanonicalPublication
+from phase3.hydration import verify_canonical_passage
 from phase3.slice4_retrieval import Slice4QueryRequest, Slice4Retriever
 from phase3.structured_contracts import ArithmeticPlan, ColumnPredicate, StructuredPlan
+from phase3.structured_executor import execute_arithmetic_plan, execute_dataset_plan, execute_pdf_grid_plan
+from scripts.benchmark_phase3_slice3 import _canonical_entries, _target_rank
 from src.db.workspace_boundary_repo import SQLiteWorkspaceBoundaryRepository
 from src.schemas.contracts.envelope import TrustedAuthContext
 
@@ -35,6 +39,8 @@ def qualify(archive: Path) -> dict:
     raw = (archive / "benchmark_cases.json").read_bytes()
     if sha256(raw).hexdigest() != FROZEN_BENCHMARK_SHA256:
         raise ValueError("Frozen benchmark hash mismatch")
+
+    cases = json.loads(raw)["cases"]
 
     with TemporaryDirectory() as folder, ExitStack() as stack:
         root = Path(folder)
@@ -58,6 +64,8 @@ def qualify(archive: Path) -> dict:
         )
 
         csv_sources: dict[str, Path] = {}
+        pinned = {}
+        canonical = {}
         for pointer in pointers:
             if pointer.kind == "dataset":
                 source = archive / "sources" / f"{pointer.document_id}.csv"
@@ -73,6 +81,12 @@ def qualify(archive: Path) -> dict:
                 )
             else:
                 source = archive / "artifacts/pdfs" / pointer.search_key
+                publication = CanonicalPublication.capture(
+                    source, (pointer.document_id, pointer.source_version, pointer.published_version),
+                )
+                if pointer.canonical_digest and publication.digest != pointer.canonical_digest:
+                    raise ValueError(f"Saved PDF digest mismatch for {pointer.document_id}")
+                canonical[pointer.document_id] = json.loads(publication.chunked)
                 target = root / "pdfs" / pointer.search_key
                 target.mkdir(parents=True, exist_ok=True)
                 for name in ("blocks.json", "chunked.json", "repaired.md", "embedding_inputs.json"):
@@ -80,6 +94,7 @@ def qualify(archive: Path) -> dict:
                 out = pipeline.publish_document(target, workspace_id=WORKSPACE, allow_degraded_lexical=True)
             if out.failure_reason or not out.commit_pointer:
                 raise ValueError(f"Publication failed for {pointer.document_id}: {out.failure_reason}")
+            pinned[pointer.document_id] = out.commit_pointer
 
         retriever = Slice4Retriever(commits, knowledge, lexical, boundary, dataset_provider=provider)
         caller = TrustedAuthContext(
@@ -88,275 +103,160 @@ def qualify(archive: Path) -> dict:
             access_policy_version="v1",
         )
 
-        pop_rows = _independent_csv_rows(csv_sources["world_bank_population"])
-        gdp_rows = _independent_csv_rows(csv_sources["unseen_gdp"])
-        sp_rows = _independent_csv_rows(csv_sources["unseen_sp500"])
+        pop_source = csv_sources["world_bank_population"]
+        population = _independent_csv_rows(pop_source)
+        count = StructuredPlan(plan_id="population-count", source_kind="dataset",
+                               document_id="world_bank_population", operation="count")
 
-        checks: list[dict] = []
+        def manual_query(plan: StructuredPlan):
+            pointer = pinned[plan.document_id]
+            if plan.source_kind == "dataset":
+                return execute_dataset_plan(provider, WORKSPACE, pointer, plan, requirement_id="manual")
+            return execute_pdf_grid_plan(commits, pointer, plan, requirement_id="manual")
 
-        def record(case_id: str, passed: bool, detail: dict) -> None:
-            checks.append({"case_id": case_id, "passed": passed, **detail})
-
-        # CSV row lookups & aggregates
-        q42 = retriever.execute(
-            caller,
-            Slice4QueryRequest(
-                query="population dataset Aruba ABW 1960",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="q42",
-                        source_kind="dataset",
-                        document_id="world_bank_population",
-                        operation="select",
-                        select_columns=("Country Name", "Country Code", "Year", "Value"),
-                        predicates=(
-                            ColumnPredicate(column="Country Code", op="eq", value="ABW"),
-                            ColumnPredicate(column="Year", op="eq", value="1960"),
-                        ),
-                    )
-                },
-            ),
-        )
-        exp_q42 = [r for r in pop_rows if r["Country Code"] == "ABW" and r["Year"] == "1960"][0]
-        got_q42 = q42.structured_results[0].rows[0]
-        record("Q42", got_q42["Value"] == exp_q42["Value"] and q42.structured_results[0].complete, {
-            "expected": exp_q42["Value"], "actual": got_q42["Value"], "scanned": q42.structured_results[0].scanned_rows,
-        })
-
-        q43 = retriever.execute(
-            caller,
-            Slice4QueryRequest(
-                query="population Zimbabwe ZWE 2025",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="q43",
-                        source_kind="dataset",
-                        document_id="world_bank_population",
-                        operation="select",
-                        select_columns=("Country Name", "Country Code", "Year", "Value"),
-                        predicates=(
-                            ColumnPredicate(column="Country Code", op="eq", value="ZWE"),
-                            ColumnPredicate(column="Year", op="eq", value="2025"),
-                        ),
-                    )
-                },
-            ),
-        )
-        exp_q43 = [r for r in pop_rows if r["Country Code"] == "ZWE" and r["Year"] == "2025"][0]
-        got_q43 = q43.structured_results[0].rows[0]
-        record("Q43", got_q43["Value"] == exp_q43["Value"], {"expected": exp_q43["Value"], "actual": got_q43["Value"]})
-
-        q44 = retriever.execute(
-            caller,
-            Slice4QueryRequest(
-                query="Count rows in world_bank_population",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="q44", source_kind="dataset", document_id="world_bank_population", operation="count"
-                    )
-                },
-            ),
-        )
-        record("Q44", q44.structured_results[0].scalar_value == str(len(pop_rows)), {
-            "expected": str(len(pop_rows)), "actual": q44.structured_results[0].scalar_value,
-        })
-
-        q46 = retriever.execute(
-            caller,
-            Slice4QueryRequest(
-                query="gdp Aruba ABW 1986",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="q46",
-                        source_kind="dataset",
-                        document_id="unseen_gdp",
-                        operation="select",
-                        select_columns=("Country Name", "Country Code", "Year", "Value"),
-                        predicates=(
-                            ColumnPredicate(column="Country Code", op="eq", value="ABW"),
-                            ColumnPredicate(column="Year", op="eq", value="1986"),
-                        ),
-                    )
-                },
-            ),
-        )
-        exp_q46 = [r for r in gdp_rows if r["Country Code"] == "ABW" and r["Year"] == "1986"][0]
-        got_q46 = q46.structured_results[0].rows[0]
-        record("Q46", Decimal(got_q46["Value"]) == Decimal(exp_q46["Value"]), {
-            "expected": exp_q46["Value"], "actual": got_q46["Value"],
-        })
-
-        q47 = retriever.execute(
-            caller,
-            Slice4QueryRequest(
-                query="gdp Zimbabwe ZWE 2025",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="q47",
-                        source_kind="dataset",
-                        document_id="unseen_gdp",
-                        operation="select",
-                        select_columns=("Country Name", "Country Code", "Year", "Value"),
-                        predicates=(
-                            ColumnPredicate(column="Country Code", op="eq", value="ZWE"),
-                            ColumnPredicate(column="Year", op="eq", value="2025"),
-                        ),
-                    )
-                },
-            ),
-        )
-        exp_q47 = [r for r in gdp_rows if r["Country Code"] == "ZWE" and r["Year"] == "2025"][0]
-        got_q47 = q47.structured_results[0].rows[0]
-        record("Q47", Decimal(got_q47["Value"]) == Decimal(exp_q47["Value"]), {
-            "expected": exp_q47["Value"], "actual": got_q47["Value"],
-        })
-
-        q50 = retriever.execute(
-            caller,
-            Slice4QueryRequest(
-                query="sp500 1871-01-01",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="q50",
-                        source_kind="dataset",
-                        document_id="unseen_sp500",
-                        operation="select",
-                        select_columns=("Date", "SP500", "Dividend", "Earnings", "Consumer Price Index"),
-                        predicates=(ColumnPredicate(column="Date", op="eq", value="1871-01-01"),),
-                    )
-                },
-            ),
-        )
-        exp_q50 = [r for r in sp_rows if r["Date"] == "1871-01-01"][0]
-        got_q50 = q50.structured_results[0].rows[0]
-        record("Q50", got_q50["SP500"] == exp_q50["SP500"] and got_q50["Consumer Price Index"] == exp_q50["Consumer Price Index"], {
-            "expected": exp_q50["SP500"], "actual": got_q50["SP500"],
-        })
-
-        q51 = retriever.execute(
-            caller,
-            Slice4QueryRequest(
-                query="sp500 2026-12-01 PE10",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="q51",
-                        source_kind="dataset",
-                        document_id="unseen_sp500",
-                        operation="select",
-                        select_columns=("Date", "SP500", "PE10"),
-                        predicates=(ColumnPredicate(column="Date", op="eq", value="2026-12-01"),),
-                    )
-                },
-            ),
-        )
-        exp_q51 = [r for r in sp_rows if r["Date"] == "2026-12-01"][0]
-        got_q51 = q51.structured_results[0].rows[0]
-        record("Q51", got_q51["SP500"] == exp_q51["SP500"] and got_q51["PE10"] == exp_q51["PE10"], {
-            "expected": exp_q51["PE10"], "actual": got_q51["PE10"],
-        })
-
-        # Cross-dataset arithmetic (Q57-style): ZWE 2025 GDP / ZWE 2025 Population
-        exp_zwe_gdp = Decimal([r for r in gdp_rows if r["Country Code"] == "ZWE" and r["Year"] == "2025"][0]["Value"])
-        exp_zwe_pop = Decimal([r for r in pop_rows if r["Country Code"] == "ZWE" and r["Year"] == "2025"][0]["Value"])
-        exp_ratio = (exp_zwe_gdp / exp_zwe_pop).quantize(Decimal("0.01"))
-        q57 = retriever.execute(
-            caller,
-            Slice4QueryRequest(
-                query="Compare Zimbabwe 2025 GDP per capita",
-                structured_plans={
-                    "req-1": ArithmeticPlan(
-                        plan_id="q57_zwe",
-                        op="ratio",
-                        display_scale=2,
-                        left=StructuredPlan(
-                            plan_id="gdp_zwe",
-                            source_kind="dataset",
-                            document_id="unseen_gdp",
-                            operation="sum",
-                            target_column="Value",
-                            predicates=(
-                                ColumnPredicate(column="Country Code", op="eq", value="ZWE"),
-                                ColumnPredicate(column="Year", op="eq", value="2025"),
-                            ),
-                        ),
-                        right=StructuredPlan(
-                            plan_id="pop_zwe",
-                            source_kind="dataset",
-                            document_id="world_bank_population",
-                            operation="sum",
-                            target_column="Value",
-                            predicates=(
-                                ColumnPredicate(column="Country Code", op="eq", value="ZWE"),
-                                ColumnPredicate(column="Year", op="eq", value="2025"),
-                            ),
-                        ),
-                    )
-                },
-            ),
-        )
-        record("Q57_ZWE_RATIO", q57.structured_results[0].scalar_value == str(exp_ratio), {
-            "expected": str(exp_ratio), "actual": q57.structured_results[0].scalar_value,
-        })
-
-        # Verified IRS PDF grid lookups (Q13, Q14, Q15, Q16, Q55)
-        irs_cases = [
-            ("Q13", "panel-table-3-3960-6216", (), "At least", "2,975", "Single", "299"),
-            ("Q14", "panel-table-3-3960-6216", ("panel-table-4-420-7590",), "At least", "3,000", "Single", "303"),
-            ("Q15", "panel-table-6-2190-7590", (), "At least", "25,300", "Single", "2,807"),
-            ("Q16", "panel-table-6-2190-7590", (), "At least", "25,200", "Single", "2,795"),
-            ("Q55", "panel-table-6-2190-7590", (), "At least", "25,300", "Single", "2,807"),
-        ]
-        for cid, bid, cont_ids, filter_col, filter_val, target_col, expected in irs_cases:
-            res = retriever.execute(
-                caller,
-                Slice4QueryRequest(
-                    query=f"Tax Table {filter_val}",
-                    structured_plans={
-                        "req-1": StructuredPlan(
-                            plan_id=cid.lower(),
-                            source_kind="pdf_table",
-                            document_id="irs_tax_tables",
-                            block_id=bid,
-                            continuation_block_ids=cont_ids,
-                            operation="select",
-                            select_columns=(filter_col, target_col),
-                            predicates=(ColumnPredicate(column=filter_col, op="eq", value=filter_val),),
-                        )
-                    },
-                ),
+        def count_lineage_matches(result) -> bool:
+            # Independent COUNT(*) replay from Python CSV record numbers, without executor helpers.
+            digest = sha256()
+            with pop_source.open(encoding="utf-8-sig", newline="") as handle:
+                reader = csv.reader(handle)
+                next(reader)
+                for _ in reader:
+                    row = [None, reader.line_num, None, [], []]
+                    encoded = json.dumps(row, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode()
+                    digest.update(sha256(encoded).digest())
+            return (
+                result.status == "supported" and result.complete and result.scalar_value == str(len(population))
+                and len(result.lineage) == 1 and result.lineage[0].selection_sha256 == digest.hexdigest()
+                and result.lineage[0].matched_rows == len(population)
             )
-            sr = res.structured_results[0]
-            actual = sr.rows[0][target_col] if sr.rows else None
-            has_coords = bool(sr.row_citations and sr.row_citations[0].cell_coordinates)
-            record(cid, sr.status == "supported" and actual == expected and has_coords, {
-                "expected": expected, "actual": actual, "page": sr.row_citations[0].page if sr.row_citations else None,
-            })
 
-        # Zero-row delivery fence check after tombstone
-        zero_req = Slice4QueryRequest(
-            query="Filter missing country",
-            structured_plans={
-                "req-1": StructuredPlan(
-                    plan_id="zero_fence",
-                    source_kind="dataset",
-                    document_id="world_bank_population",
-                    operation="select",
-                    predicates=(ColumnPredicate(column="Country Code", op="eq", value="ZZZ"),),
-                )
-            },
+        manual = []
+
+        def record(name, passed, result):
+            manual.append({"fixture": name, "passed": passed, "status": result.status, "reason": result.reason,
+                           "scanned_rows": result.scanned_rows, "matched_rows": result.matched_rows,
+                           "scalar": result.scalar_value, "ratio": result.exact_ratio})
+
+        total = manual_query(count)
+        record("population count and independent lineage", count_lineage_matches(total), total)
+
+        for document, filters, column in (
+            ("world_bank_population", {"Country Code": "ABW", "Year": "1960"}, "Value"),
+            ("world_bank_population", {"Country Code": "ZWE", "Year": "2025"}, "Value"),
+            ("unseen_gdp", {"Country Code": "ABW", "Year": "1986"}, "Value"),
+            ("unseen_gdp", {"Country Code": "ZWE", "Year": "2025"}, "Value"),
+            ("unseen_sp500", {"Date": "1871-01-01"}, "Consumer Price Index"),
+            ("unseen_sp500", {"Date": "2026-12-01"}, "PE10"),
+        ):
+            plan = StructuredPlan(
+                plan_id=f"record-{len(manual)}", source_kind="dataset", document_id=document, operation="select",
+                select_columns=(column,), predicates=tuple(ColumnPredicate(column=key, op="eq", value=value)
+                                                         for key, value in filters.items()),
+            )
+            rows = _independent_csv_rows(csv_sources[document])
+            expected = [Decimal(row[column]) for row in rows if all(row[k] == v for k, v in filters.items())]
+            result = manual_query(plan)
+            actual = [Decimal(row[column]) for row in result.rows]
+            record(f"{document} projected selection {len(manual)}", result.complete and expected == actual, result)
+
+        left = StructuredPlan(plan_id="gdp", source_kind="dataset", document_id="unseen_gdp", operation="sum",
+                              target_column="Value", predicates=(ColumnPredicate(column="Country Code", op="eq", value="ZWE"),))
+        right = left.model_copy(update={"plan_id": "population", "document_id": "world_bank_population"})
+        ratio = execute_arithmetic_plan(
+            requirement_id="manual", plan=ArithmeticPlan(plan_id="ratio", op="ratio", left=left, right=right),
+            left_result=manual_query(left), right_result=manual_query(right),
         )
-        zero_ok = retriever.execute(caller, zero_req)
-        boundary.record_source_tombstone(WORKSPACE, "world_bank_population", "offline-owner")
-        zero_revoked = retriever.execute(caller, zero_req)
-        record("ZERO_ROW_FENCE", zero_ok.status == "answered" and zero_ok.structured_results[0].matched_rows == 0 and zero_revoked.status == "unavailable", {
-            "active_status": zero_ok.status, "revoked_status": zero_revoked.status,
-        })
+        record("unknown units across datasets", ratio.status == "unsupported" and ratio.reason == "unknown_operand_unit", ratio)
+
+        root_block, next_block = "panel-table-3-3960-6216", "panel-table-4-420-7590"
+        for block, lower, continuations in (
+            (root_block, "2975", ()), (next_block, "3000", ()),
+            ("panel-table-6-2190-7590", "25300", ()),
+            ("panel-table-6-2190-7590", "25200", ()),
+            (root_block, "3000", (next_block,)),
+        ):
+            plan = StructuredPlan(
+                plan_id=f"grid-{len(manual)}", source_kind="pdf_table", document_id="irs_tax_tables",
+                block_id=block, continuation_block_ids=continuations, operation="select",
+                select_columns=("At least", "Single"),
+                predicates=(ColumnPredicate(column="At least", op="eq", value=lower),),
+            )
+            result = manual_query(plan)
+            if continuations:
+                passed = result.reason == "table_continuation_identity_or_coverage_mismatch"
+            else:
+                source_block = canonical[plan.document_id]["blocks"][block]
+                expected_rows = []
+                for row in source_block["rows"]:
+                    cells = row["cells"] if isinstance(row, dict) else row
+                    texts = [cell.get("text", cell.get("content", "")) if isinstance(cell, dict) else cell for cell in cells]
+                    if texts[0].replace(",", "") == lower:
+                        expected_rows.append({"At least": texts[0], "Single": texts[2]})
+                passed = result.complete and bool(expected_rows) and list(result.rows) == expected_rows and all(
+                    citation.block_id == block and citation.page == source_block["page"]
+                    for citation in result.row_citations
+                )
+            record(f"PDF grid {block} at {lower}" + (" rejected unbound join" if continuations else ""), passed, result)
+
+        original = []
+        for case in cases:
+            result = retriever.execute(caller, Slice4QueryRequest(query=case["query"]), query_id=case["case_id"])
+            if result.telemetry.retrieval_telemetry.provider_calls:
+                raise ValueError("Provider call in offline original-question replay")
+            for evidence in (*result.evidence, *result.claim_evidence):
+                artifact = canonical[evidence.document_id]
+                pointer = pinned[evidence.document_id]
+                if not evidence.passages or any(
+                    part.citation.artifact_sha256 != pointer.canonical_digest
+                    or part.citation.publication_id != pointer.publication_id
+                    or not verify_canonical_passage(part, {evidence.document_id: artifact["blocks"]}, artifact["filename"])
+                    for part in evidence.passages
+                ):
+                    raise ValueError(f"Unbound canonical passage in {case['case_id']}")
+            checked = [count_lineage_matches(sr) if sr.document_id == count.document_id and sr.operation == "count"
+                       else None for sr in result.structured_results]
+            entries = _canonical_entries(result.evidence, primary_only=True)
+            # The frozen answers are first consulted here, after execution has finished.
+            target_matches = [
+                (_target_rank(target, entries, strict=True) is not None) if target["page"] is not None else any(
+                    check is True and sr.document_id == target["document_id"]
+                    and bool(target["anchors"]) and all(anchor == sr.scalar_value for anchor in target["anchors"])
+                    for sr, check in zip(result.structured_results, checked, strict=True)
+                )
+                for target in case["expected_targets"]
+            ]
+            original.append({
+                "case_id": case["case_id"], "status": result.status, "reason": result.reason,
+                "coverage": [
+                    {"requirement_id": item.requirement_id, "status": item.status, "reason": item.reason,
+                     "verified_support_count": len(item.evidence_ids)}
+                    for item in result.coverage
+                ],
+                "structured": [
+                    {"status": sr.status, "reason": sr.reason, "document_id": sr.document_id, "operation": sr.operation,
+                     "matched_rows": sr.matched_rows, "scanned_rows": sr.scanned_rows, "scalar": sr.scalar_value,
+                     "lineage_verified_by_csv": check}
+                    for sr, check in zip(result.structured_results, checked, strict=True)
+                ],
+                "candidate_hits": len(result.candidate_hits),
+                "canonical_passages": sum(len(ev.passages) for ev in result.evidence),
+                "frozen_target_matches": target_matches,
+                "provider_calls": result.telemetry.retrieval_telemetry.provider_calls,
+            })
 
         return {
             "benchmark_sha256": FROZEN_BENCHMARK_SHA256,
-            "total_checks": len(checks),
-            "passed_checks": sum(1 for c in checks if c["passed"]),
-            "checks": checks,
+            "manual_plan_executor": {"checks": manual, "passed": sum(item["passed"] for item in manual)},
+            "original_question_end_to_end": {
+                "cases": original, "answered": sum(item["status"] == "answered" for item in original),
+                "partial": sum(item["status"] == "partial" for item in original),
+                "frozen_targets_matched": sum(sum(item["frozen_target_matches"]) for item in original),
+                "independently_verified_structured_results": sum(
+                    row["lineage_verified_by_csv"] is True for item in original for row in item["structured"]
+                ),
+                "unanswerable_answered": [case["case_id"] for case, item in zip(cases, original, strict=True)
+                                         if case["unanswerable"] and item["status"] in ("answered", "partial")],
+            },
         }
 
 

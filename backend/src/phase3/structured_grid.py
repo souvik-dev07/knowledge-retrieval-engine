@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 import re
+from time import monotonic
 
 from phase2.contracts import CanonicalArtifact
 from phase2.embedding.preparation.serializers.evidence import typed_content
@@ -110,9 +111,19 @@ def _cell_text(cell: object) -> str:
 def _extract_block_grid(
     block_dict: dict,
     filename: str,
+    *,
+    max_rows: int,
+    deadline: float | None,
 ) -> tuple[tuple[str, ...], list[VerifiedGridRow]] | str:
     if block_dict.get("status") != "evidence":
         return "unverified_table_block"
+    if block_dict.get("grid_coverage", "complete") != "complete" or block_dict.get("grid_complete") is False:
+        return "incomplete_table_grid"
+    raw_rows = block_dict.get("rows")
+    if not isinstance(raw_rows, list) or not raw_rows:
+        return "empty_table_grid"
+    if len(raw_rows) > max_rows:
+        return "scan_row_budget_exceeded"
     kind, _context_lines, row_lines, reason = typed_content(block_dict, filename, None)
     if kind != "table" or reason is not None or not row_lines:
         return reason or "unverified_table_grid"
@@ -126,37 +137,41 @@ def _extract_block_grid(
     if type(default_page) is not int or default_page < 1:
         return "missing_table_page"
 
-    raw_rows = block_dict.get("rows")
-    if not isinstance(raw_rows, list) or not raw_rows:
-        return "empty_table_grid"
-
     rows: list[VerifiedGridRow] = []
     block_id = str(block_dict.get("id", ""))
     for r_idx, raw_row in enumerate(raw_rows, start=1):
+        if deadline is not None and monotonic() >= deadline:
+            return "query_deadline_exceeded"
         row_num = r_idx
         row_page = default_page
         cells_out: list[GridCellValue] = []
         coords: list[tuple[int, int, int]] = []
         if isinstance(raw_row, dict):
             rn = raw_row.get("row number")
-            if type(rn) is int and rn > 0:
-                row_num = rn
+            if rn is not None and (type(rn) is not int or rn < 1):
+                return "invalid_table_coordinates"
+            row_num = rn if rn is not None else r_idx
             raw_cells = raw_row.get("cells") or []
             if len(raw_cells) != len(headers):
                 return "table_column_count_mismatch"
             for c_idx, cell in enumerate(raw_cells, start=1):
                 if isinstance(cell, dict):
-                    cr = cell.get("row number") if type(cell.get("row number")) is int else row_num
-                    cc = cell.get("column number") if type(cell.get("column number")) is int else c_idx
+                    cr = cell.get("row number", row_num)
+                    cc = cell.get("column number", c_idx)
                     cp = cell.get("page number")
-                    if type(cp) is not int or cp < 1:
+                    if cp is None:
                         cp = default_page
+                    if (type(cp) is not int or cp < 1 or type(cr) is not int or type(cc) is not int
+                            or cr != row_num or cc != c_idx):
+                        return "invalid_table_coordinates"
                     txt = _cell_text(cell)
                 else:
                     cr, cc, cp = row_num, c_idx, default_page
                     txt = _cell_text(cell)
                 if c_idx == 1:
                     row_page = cp
+                if cp != row_page or cp < default_page:
+                    return "invalid_table_coordinates"
                 cells_out.append(parse_grid_cell(txt, row_number=cr, column_number=cc, page_number=cp))
                 coords.append((cr, cc, cp))
         elif isinstance(raw_row, list):
@@ -168,6 +183,10 @@ def _extract_block_grid(
                 coords.append((row_num, c_idx, default_page))
         else:
             return "invalid_table_row_structure"
+        if rows and (row_num != rows[-1].row_number + 1 or row_page not in (
+            rows[-1].page_number, rows[-1].page_number + 1,
+        )):
+            return "incomplete_or_duplicate_grid_rows"
         rows.append(
             VerifiedGridRow(
                 row_number=row_num,
@@ -186,6 +205,8 @@ def load_verified_pdf_grid(
     *,
     block_id: str,
     continuation_block_ids: tuple[str, ...] = (),
+    max_rows: int = 100_000,
+    deadline: float | None = None,
 ) -> tuple[VerifiedPdfGrid | None, str | None]:
     """Load and verify a canonical PDF table grid and optional multi-page continuations."""
     identity = (pointer.document_id, pointer.source_version, pointer.published_version)
@@ -202,8 +223,27 @@ def load_verified_pdf_grid(
     primary_dict = primary.model_dump()
     if primary_dict.get("type") != "table":
         return None, "not_a_table_block"
+    if primary_dict.get("continues_block_id"):
+        return None, "table_continuation_requires_root"
 
-    first = _extract_block_grid(primary_dict, filename)
+    successors: dict[str, list[str]] = {}
+    for candidate_id, candidate in blocks.items():
+        previous = (candidate.model_extra or {}).get("continues_block_id")
+        if candidate.type == "table" and previous is not None:
+            successors.setdefault(str(previous), []).append(str(candidate_id))
+    chain: list[str] = []
+    previous = block_id
+    while next_ids := successors.get(previous):
+        if len(next_ids) != 1 or next_ids[0] in {block_id, *chain}:
+            return None, "ambiguous_table_continuation"
+        previous = next_ids[0]
+        chain.append(previous)
+    if continuation_block_ids != tuple(chain):
+        return None, "table_continuation_identity_or_coverage_mismatch"
+    if (blocks[previous].model_extra or {}).get("continues_on_next_page"):
+        return None, "incomplete_table_continuation"
+
+    first = _extract_block_grid(primary_dict, filename, max_rows=max_rows, deadline=deadline)
     if isinstance(first, str):
         return None, first
     headers, all_rows = first
@@ -215,12 +255,15 @@ def load_verified_pdf_grid(
         cont_dict = cont.model_dump()
         if cont_dict.get("type") != "table":
             return None, "invalid_table_continuation"
-        parsed = _extract_block_grid(cont_dict, filename)
+        parsed = _extract_block_grid(cont_dict, filename, max_rows=max_rows - len(all_rows), deadline=deadline)
         if isinstance(parsed, str):
             return None, parsed
         cont_headers, cont_rows = parsed
         if cont_headers != headers:
             return None, "table_continuation_header_mismatch"
+        if (cont_rows[0].page_number != all_rows[-1].page_number + 1
+                or cont_rows[0].row_number != all_rows[-1].row_number + 1):
+            return None, "table_continuation_order_or_coverage_mismatch"
         all_rows.extend(cont_rows)
 
     return VerifiedPdfGrid(

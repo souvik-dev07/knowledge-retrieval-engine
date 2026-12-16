@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import nullcontext
 from itertools import zip_longest
 import logging
 import sqlite3
@@ -96,10 +97,24 @@ class Slice3Retriever:
         *,
         query_id: str | None = None,
     ) -> Slice3QueryResult:
+        return self._execute(auth, request, query_id=query_id)
+
+    def _execute(
+        self,
+        auth: TrustedAuthContext,
+        request: Slice3QueryRequest,
+        *,
+        query_id: str | None = None,
+        pinned_view: tuple[WorkspaceSnapshot | None, tuple[CommitPointer, ...]] | None = None,
+        query_plan: QueryPlan | None = None,
+        skip_requirements: frozenset[str] = frozenset(),
+        deadline: float | None = None,
+        discovery: tuple[dict[str, tuple[CommitPointer, DocumentMap]], dict[str, list[str]], bool] | None = None,
+    ) -> Slice3QueryResult:
         t0 = monotonic()
         execution_id = query_id or uuid4().hex
         workspace = auth.authorized_workspace_id
-        plan: QueryPlan = decompose_query(
+        plan: QueryPlan = query_plan or decompose_query(
             request.query,
             hard_document_ids=request.document_ids,
             max_requirements=request.max_requirements,
@@ -120,7 +135,7 @@ class Slice3Retriever:
         fused: set[str] = set()
         lexical_fallback_reqs: set[str] = set()
         fallback_reasons: dict[str, list[str]] = {}
-        budget = HydrationBudget(deadline=t0 + 8)
+        budget = HydrationBudget(deadline=deadline if deadline is not None else t0 + 8)
 
         def make_result(
             status,
@@ -195,9 +210,12 @@ class Slice3Retriever:
                 ),
             )
 
+        authorized = False
         try:
             initial_revision = self._access_revision(auth)
-            with self.commits.pinned_workspace_view(workspace) as (snapshot, pointers):
+            authorized = True
+            view = nullcontext(pinned_view) if pinned_view is not None else self.commits.pinned_workspace_view(workspace)
+            with view as (snapshot, pointers):
                 if snapshot is None or snapshot.revoked:
                     return make_result("insufficient_evidence", reason="no_verified_passage")
                 refs = tuple(WorkspaceDocumentRef.from_pointer(p) for p in pointers)
@@ -209,7 +227,7 @@ class Slice3Retriever:
                     return make_result("unavailable", reason="authority_unavailable")
 
                 td0 = monotonic()
-                eligible, soft_by_req, missing_auth = discover_candidates(
+                eligible, soft_by_req, missing_auth = discovery if discovery is not None else discover_candidates(
                     workspace, pointers, self.knowledge, self.boundary, plan
                 )
                 discovery_ms = (monotonic() - td0) * 1000.0
@@ -236,7 +254,7 @@ class Slice3Retriever:
                     and bool(dense_gen_map)
                 )
 
-                active = [req for req in plan.requirements if can_discover(req)]
+                active = [req for req in plan.requirements if req.id not in skip_requirements and can_discover(req)]
                 for req in active:
                     dec = select_requirement_route(
                         req,
@@ -490,7 +508,9 @@ class Slice3Retriever:
                 requirements = {req.id: req for req in plan.requirements}
                 for rid in plan.topological_order:
                     req = requirements[rid]
-                    if req.planning_reason:
+                    if rid in skip_requirements:
+                        rc = _coverage(req, "unsupported", "structured_requirement")
+                    elif req.planning_reason:
                         rc = _coverage(req, _PLAN_STATUS.get(req.planning_reason, "unsupported"), req.planning_reason)
                     elif req.kind == "compare":
                         rc = _comparison_coverage(req, coverage_by_id, evidence_by_id)
@@ -538,7 +558,9 @@ class Slice3Retriever:
                     claim_evidence=claim_evidence,
                 )
         except FileNotFoundError:
-            raise
+            if not authorized:
+                raise
+            return make_result("unavailable", reason="publication_changed")
         except (ValueError, TypeError, KeyError):
             logger.warning("Slice 3 retrieval could not bind canonical evidence for %s", execution_id)
             return make_result("unavailable", reason="canonical_artifact_unavailable")

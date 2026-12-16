@@ -81,6 +81,7 @@ def decompose_query(
     hard_document_ids: Sequence[str] = (),
     max_requirements: int = 6,
     query_id: str | None = None,
+    preserve_structured_operands: bool = False,
 ) -> QueryPlan:
     """Deterministically decompose a query into bounded, dependency-ordered requirements."""
     cleaned = query.strip()
@@ -91,7 +92,18 @@ def decompose_query(
     is_compare = low.startswith("compare ") or bool(re.search(r"\s+(?:vs\.?|versus)\s+", low))
     body = cleaned[8:].strip() if low.startswith("compare ") else cleaned
     split = _COMPARE_SPLIT_RE if is_compare else _CLAUSE_SPLIT_RE
-    parts = [part.strip(" ,;.") for part in split.split(body) if part.strip(" ,;.")] or [body]
+    if preserve_structured_operands and not is_compare:
+        parts = []
+        for clause in body.split(";"):
+            clause = re.sub(r"^\s*and\s+", "", clause, flags=re.I)
+            arithmetic = re.match(
+                r"\s*(?:(?:what is|calculate)\s+)?(?:the\s+)?(?:difference|delta|ratio|percent(?:age)? change)\b",
+                clause, re.I,
+            )
+            parts.extend([clause] if arithmetic else split.split(clause))
+    else:
+        parts = split.split(body)
+    parts = [part.strip(" ,;.") for part in parts if part.strip(" ,;.")] or [body]
     cursor = len(cleaned) - len(body)
     reqs: list[Requirement] = []
     slots = max_requirements - (1 if is_compare else 0)

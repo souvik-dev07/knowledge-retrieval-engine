@@ -247,7 +247,7 @@ def test_slice4_dataset_filter_sort_aggregates_groupby_and_pagination(tmp_path: 
 
 
 def test_slice4_multipage_pdf_grid_continuity_and_rejection_cases(tmp_path: Path):
-    commits, kmap, _lex, _ds, _prov, _bnd, pipeline, _ret = _setup(tmp_path)
+    commits, kmap, _lex, _ds, provider, _bnd, pipeline, retriever = _setup(tmp_path)
     try:
         ptr = _publish_pdf(
             pipeline,
@@ -277,6 +277,7 @@ def test_slice4_multipage_pdf_grid_continuity_and_rejection_cases(tmp_path: Path
                 {
                     "id": "t2",
                     "type": "table",
+                    "continues_block_id": "t1",
                     "page": 2,
                     "status": "evidence",
                     "grid_verified": True,
@@ -309,6 +310,8 @@ def test_slice4_multipage_pdf_grid_continuity_and_rejection_cases(tmp_path: Path
                     "headers": ["Income", "Tax"],
                     "rows": [["4000", "$400"]],
                 },
+                {"id": "t_pct", "type": "table", "page": 5, "status": "evidence",
+                 "grid_verified": True, "headers": ["Rate"], "rows": [["10%"]]},
             ],
         )
 
@@ -331,6 +334,9 @@ def test_slice4_multipage_pdf_grid_continuity_and_rejection_cases(tmp_path: Path
         assert res.scanned_rows == 2
         assert res.scalar_value == "350"
         assert res.unit == "$"
+        bound = retriever.execute(_auth("ws_1"), Slice4QueryRequest(query="Sum Tax from tax table t1"))
+        assert bound.structured_results[0].scalar_value == "350"
+        assert bound.structured_results[0].lineage[0].grid_block_ids == ("t1", "t2")
 
         sel = execute_pdf_grid_plan(
             commits,
@@ -350,7 +356,7 @@ def test_slice4_multipage_pdf_grid_continuity_and_rejection_cases(tmp_path: Path
             (2, 2, ((2, 1, 2), (2, 2, 2))),
         ]
 
-        # 2. Header mismatch on continuation rejected
+        # 2. An unrelated grid cannot be attached as a continuation
         bad_cont = execute_pdf_grid_plan(
             commits,
             ptr,
@@ -366,7 +372,14 @@ def test_slice4_multipage_pdf_grid_continuity_and_rejection_cases(tmp_path: Path
             requirement_id="req-1",
         )
         assert bad_cont.status == "unsupported"
-        assert bad_cont.reason == "table_continuation_header_mismatch"
+        assert bad_cont.reason == "table_continuation_identity_or_coverage_mismatch"
+        for continuations in ((), ("t2", "t2"), ("t_unverified", "t2")):
+            bad = execute_pdf_grid_plan(
+                commits, ptr, res.execution_plan.model_copy(update={"continuation_block_ids": continuations}),
+                requirement_id="req-1",
+            )
+            assert bad.reason == "table_continuation_identity_or_coverage_mismatch"
+            assert not bad.complete
 
         # 3. Unverified grid rejected
         unverified = execute_pdf_grid_plan(
@@ -384,6 +397,20 @@ def test_slice4_multipage_pdf_grid_continuity_and_rejection_cases(tmp_path: Path
         )
         assert unverified.status == "unsupported"
         assert unverified.reason == "table_grid_unverified"
+
+        dataset = _publish_csv(pipeline, tmp_path, workspace_id="ws_1", doc_id="rates", csv_text="Rate\n10%\n")
+        left_plan = StructuredPlan(plan_id="pdf-rate", source_kind="pdf_table", document_id="tax",
+                                   operation="sum", block_id="t_pct", target_column="Rate")
+        right_plan = StructuredPlan(plan_id="dataset-rate", source_kind="dataset", document_id="rates",
+                                    operation="sum", target_column="Rate")
+        left = execute_pdf_grid_plan(commits, ptr, left_plan, requirement_id="left")
+        right = execute_dataset_plan(provider, "ws_1", dataset, right_plan, requirement_id="right")
+        assert left.unit == right.unit == "%"
+        incompatible = execute_arithmetic_plan(
+            requirement_id="req-1", plan=ArithmeticPlan(plan_id="rate-delta", op="delta", left=left_plan, right=right_plan),
+            left_result=left, right_result=right,
+        )
+        assert incompatible.reason == "incompatible_unit_representation"
     finally:
         commits.close()
         kmap.close()
@@ -419,25 +446,12 @@ def test_slice4_arithmetic_units_ambiguous_budget_and_mixed_delivery_fence(tmp_p
         )
 
         # 1. Mixed query: req-1 narrative/lookup + req-2 cross-row pct_change arithmetic
-        arith = ArithmeticPlan(
-            plan_id="p_pct",
-            op="pct_change",
-            left=StructuredPlan(
-                plan_id="p_2024", source_kind="dataset", document_id="pop",
-                operation="sum", target_column="Value",
-                predicates=(ColumnPredicate(column="Year", op="eq", value="2024"),),
-            ),
-            right=StructuredPlan(
-                plan_id="p_2020", source_kind="dataset", document_id="pop",
-                operation="sum", target_column="Value",
-                predicates=(ColumnPredicate(column="Year", op="eq", value="2020"),),
-            ),
-        )
         mixed = retriever.execute(
             _auth("ws_1"),
             Slice4QueryRequest(
-                query="Aruba census methodology uses midyear estimates; and how much did Aruba grow?",
-                structured_plans={"req-2": arith},
+                query=("Aruba census methodology uses midyear estimates; "
+                       "percentage change from sum of Value in pop where Year is 2020 "
+                       "to sum of Value in pop where Year is 2024"),
             ),
         )
         assert mixed.status == "answered"
@@ -445,68 +459,32 @@ def test_slice4_arithmetic_units_ambiguous_budget_and_mixed_delivery_fence(tmp_p
         assert mixed.structured_results[0].unit == "%"
         assert any("midyear estimates" in ev.text for ev in mixed.claim_evidence)
 
-        # 2. Ambiguous duplicate column rejected
-        dup_res = retriever.execute(
-            _auth("ws_1"),
-            Slice4QueryRequest(
-                query="Sum Val",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="p_dup", source_kind="dataset", document_id="dup_cols",
-                        operation="sum", target_column="Val",
-                    )
-                },
-            ),
-        )
-        assert dup_res.structured_results[0].status == "ambiguous"
-        assert dup_res.structured_results[0].reason == "ambiguous_column"
+        # 2. Ambiguous duplicate column rejected from the original requirement.
+        dup_res = retriever.execute(_auth("ws_1"), Slice4QueryRequest(query="Sum Val in dup_cols"))
+        assert dup_res.coverage[0].status == "ambiguous"
+        assert dup_res.coverage[0].reason == "ambiguous_column"
 
-        # 3. Exhausted scan budget rejected
-        budget_res = retriever.execute(
-            _auth("ws_1"),
-            Slice4QueryRequest(
-                query="Count pop",
-                structured_plans={
-                    "req-1": StructuredPlan(
-                        plan_id="p_b", source_kind="dataset", document_id="pop",
-                        operation="count", max_scanned_rows=1,
-                    )
-                },
-            ),
-        )
+        # 3. An execution control can tighten the independently bound plan.
+        baseline = retriever.execute(_auth("ws_1"), Slice4QueryRequest(query="Count pop"))
+        bound = baseline.structured_results[0].execution_plan
+        budget_res = retriever.execute(_auth("ws_1"), Slice4QueryRequest(
+            query="Count pop", structured_plans={"req-1": bound.model_copy(update={"max_scanned_rows": 1})},
+        ))
         assert budget_res.structured_results[0].status == "over_budget"
         assert budget_res.structured_results[0].reason == "scan_row_budget_exceeded"
 
-        # 4. Incompatible units on delta rejected
-        left_usd = execute_dataset_plan(
+        # 4. A requested unit is a check and cannot provide source metadata.
+        no_unit = execute_dataset_plan(
             provider, "ws_1", commits.get_pointer("ws_1", "pop"),
-            StructuredPlan(plan_id="lu", source_kind="dataset", document_id="pop", operation="sum", target_column="Value", expected_unit="USD"),
+            StructuredPlan(plan_id="lu", source_kind="dataset", document_id="pop",
+                           operation="sum", target_column="Value", expected_unit="USD"),
             requirement_id="l",
         )
-        right_pct = execute_dataset_plan(
-            provider, "ws_1", commits.get_pointer("ws_1", "pop"),
-            StructuredPlan(plan_id="rp", source_kind="dataset", document_id="pop", operation="sum", target_column="Value", expected_unit="%"),
-            requirement_id="r",
-        )
-        bad_unit = execute_arithmetic_plan(
-            requirement_id="req-1",
-            plan=ArithmeticPlan(plan_id="a_bad", op="delta", left=arith.left, right=arith.right),
-            left_result=left_usd,
-            right_result=right_pct,
-        )
-        assert bad_unit.status == "conflicting"
-        assert bad_unit.reason == "incompatible_units"
+        assert no_unit.status == "unsupported"
+        assert no_unit.reason == "unknown_unit"
 
-        # 5. Zero-row selection succeeds when active, and is blocked by tombstone on delivery fence
-        zero_req = Slice4QueryRequest(
-            query="Filter missing country",
-            structured_plans={
-                "req-1": StructuredPlan(
-                    plan_id="p_zero", source_kind="dataset", document_id="pop",
-                    operation="select", predicates=(ColumnPredicate(column="Country", op="eq", value="Atlantis"),),
-                )
-            },
-        )
+        # 5. Zero-row selection succeeds when active and is withheld after revocation.
+        zero_req = Slice4QueryRequest(query="Select Country from pop where Country is Atlantis")
         zero_ok = retriever.execute(_auth("ws_1"), zero_req)
         assert zero_ok.status == "answered"
         assert zero_ok.structured_results[0].matched_rows == 0
@@ -516,6 +494,199 @@ def test_slice4_arithmetic_units_ambiguous_budget_and_mixed_delivery_fence(tmp_p
         zero_revoked = retriever.execute(_auth("ws_1"), zero_req)
         assert zero_revoked.status == "unavailable"
         assert not zero_revoked.structured_results
+    finally:
+        commits.close()
+        kmap.close()
+
+
+def test_slice4_question_binding_and_predicate_types(tmp_path: Path):
+    commits, kmap, _, _, provider, _, pipeline, retriever = _setup(tmp_path)
+    try:
+        pointer = _publish_csv(
+            pipeline, tmp_path, workspace_id="ws_1", doc_id="inventory",
+            csv_text="Region,Units\nEast,9\nWest,12\n",
+        )
+        result = retriever.execute(_auth("ws_1"), Slice4QueryRequest(
+            query="What is the total of Units in inventory where Region is East?",
+        ))
+        assert result.status == "answered"
+        answer = result.structured_results[0]
+        assert answer.scalar_value == "9"
+        recorded = answer.lineage[0]
+        row = [None, 2, None, [], [["text", False, "East", None], ["number", False, "9", None]]]
+        row_sha = sha256(json.dumps(row, sort_keys=True, separators=(",", ":")).encode()).digest()
+        assert recorded.selection_sha256 == sha256(row_sha).hexdigest()
+        assert recorded.column_ids == (answer.execution_plan.predicates[0].column, answer.execution_plan.target_column)
+        assert recorded.artifact_id == pointer.dataset_artifact_id
+        assert recorded.publication_id == pointer.publication_id
+        assert recorded.scanned_rows == 2 and recorded.matched_rows == 1
+        invalid = execute_dataset_plan(provider, "ws_1", pointer, StructuredPlan(
+            plan_id="invalid", source_kind="dataset", document_id="inventory", operation="count",
+            predicates=(ColumnPredicate(column="Units", op="gt", value="East"),),
+        ), requirement_id="req-1")
+        assert invalid.status == "unsupported"
+        assert invalid.reason == "invalid_predicate_type"
+        _publish_csv(pipeline, tmp_path, workspace_id="ws_1", doc_id="mixed_types",
+                     csv_text="Units\n2\nunknown\n")
+        ambiguous = retriever.execute(_auth("ws_1"), Slice4QueryRequest(
+            query="Count rows in mixed_types where Units greater than 3",
+        ))
+        assert not ambiguous.structured_results or ambiguous.structured_results[0].scalar_value is None
+        assert ambiguous.coverage[0].status == "ambiguous"
+        assert ambiguous.coverage[0].reason == "mixed_predicate_column_types"
+    finally:
+        commits.close()
+        kmap.close()
+
+
+def test_slice4_exact_fraction_plan_binding_and_shared_budget(tmp_path: Path):
+    from time import monotonic
+
+    from phase3.structured_executor import StructuredBudget
+
+    commits, kmap, _, _, provider, _, pipeline, retriever = _setup(tmp_path)
+    try:
+        pointer = _publish_csv(
+            pipeline, tmp_path, workspace_id="ws_1", doc_id="readings",
+            csv_text="Group,Reading\nA,1\nA,1\nA,2\nB,1\n",
+        )
+        query = "Difference between average Reading in readings where Group is A and sum Reading in readings where Group is B"
+        result = retriever.execute(_auth("ws_1"), Slice4QueryRequest(query=query))
+        value = result.structured_results[0]
+        assert result.status == "answered"
+        assert value.scalar_value == "1/3"
+        assert value.exact_ratio == ("1", "3")
+        assert [item.matched_rows for item in value.lineage] == [3, 1]
+        left, right = value.execution_plan.left, value.execution_plan.right
+        rounded = execute_dataset_plan(provider, "ws_1", pointer, left.model_copy(update={"display_scale": 0}),
+                                       requirement_id="left")
+        other = execute_dataset_plan(provider, "ws_1", pointer, right, requirement_id="right")
+        assert rounded.scalar_value == "1"
+        exact = execute_arithmetic_plan(
+            requirement_id="req-1", plan=ArithmeticPlan(
+                plan_id="control", op="delta", left=rounded.execution_plan, right=right,
+            ), left_result=rounded, right_result=other,
+        )
+        assert exact.exact_ratio == ("1", "3")
+        mismatched = retriever.execute(_auth("ws_1"), Slice4QueryRequest(
+            query=query, structured_plans={"req-1": ArithmeticPlan(plan_id="mismatch", op="delta", left=right, right=left)},
+        ))
+        assert mismatched.coverage[0].reason == "structured_plan_mismatch"
+        assert not mismatched.structured_results
+        unknown = retriever.execute(_auth("ws_1"), Slice4QueryRequest(
+            query="Count readings", structured_plans={"req-99": right},
+        ))
+        assert unknown.reason == "unknown_structured_requirement"
+        budget = StructuredBudget(deadline=monotonic() + 10, rows_left=5)
+        assert execute_dataset_plan(provider, "ws_1", pointer, left, requirement_id="left", budget=budget).complete
+        stopped = execute_dataset_plan(provider, "ws_1", pointer, right, requirement_id="right", budget=budget)
+        assert stopped.reason == "query_scan_row_budget_exceeded"
+        assert stopped.scanned_rows == 1 and not stopped.complete
+        _publish_csv(pipeline, tmp_path, workspace_id="ws_1", doc_id="oversized",
+                     csv_text="Reading\n1e-10000000\n")
+        oversized = retriever.execute(_auth("ws_1"), Slice4QueryRequest(query="Sum Reading in oversized"))
+        assert oversized.coverage[0].reason == "numeric_precision_budget_exceeded"
+        counted = retriever.execute(_auth("ws_1"), Slice4QueryRequest(query="Count Reading in oversized"))
+        assert counted.structured_results[0].scalar_value == "1"
+    finally:
+        commits.close()
+        kmap.close()
+
+
+def test_slice4_stable_sort_lineage_cursor_and_nonnumeric_group(tmp_path: Path):
+    commits, kmap, _, _, provider, _, pipeline, _ = _setup(tmp_path)
+    try:
+        csv = ("Group,Rank,Value\nA,1,first\nA,3,second\nB,9,third\n"
+               "A,3,fourth\nA,,fifth\nB,1,sixth\n")
+        ptr = _publish_csv(pipeline, tmp_path, workspace_id="ws_1", doc_id="orderings", csv_text=csv)
+        plan = StructuredPlan(
+            plan_id="sort", source_kind="dataset", document_id="orderings", operation="select",
+            select_columns=("Value",), sort_keys=(SortKey(column="Group"), SortKey(column="Rank", order="desc")),
+            limit=3,
+        )
+        page = execute_dataset_plan(provider, "ws_1", ptr, plan, requirement_id="req-1")
+        assert [r["Value"] for r in page.rows] == ["second", "fourth", "first"]
+        assert page.next_cursor
+        second = execute_dataset_plan(provider, "ws_1", ptr, plan.model_copy(update={"cursor": page.next_cursor}),
+                                      requirement_id="req-1")
+        assert [r["Value"] for r in second.rows] == ["fifth", "third", "sixth"]
+        assert page.lineage == second.lineage
+        assert page.lineage[0].matched_rows == 6
+        replaced = _publish_csv(
+            pipeline, tmp_path, workspace_id="ws_1", doc_id="orderings", csv_text=csv.replace("sixth", "replacement"),
+        )
+        stale = execute_dataset_plan(provider, "ws_1", replaced, plan.model_copy(update={"cursor": page.next_cursor}),
+                                     requirement_id="req-1")
+        assert stale.reason == "invalid_or_mismatched_cursor"
+        grouped = execute_dataset_plan(provider, "ws_1", ptr, StructuredPlan(
+            plan_id="group", source_kind="dataset", document_id="orderings",
+            operation="group_by", target_column="Value", group_by_columns=("Group",),
+        ), requirement_id="req-1")
+        assert grouped.reason == "non_numeric_target_cell"
+        assert not grouped.groups
+    finally:
+        commits.close()
+        kmap.close()
+
+
+def test_slice4_mixed_execution_reuses_pin_and_preserves_withheld_usage(tmp_path: Path, monkeypatch):
+    from contextlib import contextmanager
+
+    commits, kmap, lexical, _, _, boundary, pipeline, retriever = _setup(tmp_path)
+    try:
+        _publish_csv(pipeline, tmp_path, workspace_id="ws_1", doc_id="inventory",
+                     csv_text="Units\n3\n8\n")
+        sentence = "Cooling vents remain open during operation"
+        _publish_pdf(
+            pipeline, tmp_path / "pdfs", workspace_id="ws_1", doc_id="notes",
+            md=f"# Cooling\n\n{sentence}.", blocks=[
+                {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": "Cooling", "status": "evidence"},
+                {"id": "p1", "type": "paragraph", "page": 1, "content": f"{sentence}.", "status": "evidence"},
+            ],
+        )
+        original_view = commits.pinned_workspace_view
+        original_search = lexical.search
+        pins = []
+        searches = []
+
+        @contextmanager
+        def observed_view(workspace):
+            pins.append(workspace)
+            with original_view(workspace) as view:
+                yield view
+
+        def observed_search(config, workspace, query, **kwargs):
+            searches.append(query)
+            return original_search(config, workspace, query, **kwargs)
+
+        monkeypatch.setattr(commits, "pinned_workspace_view", observed_view)
+        monkeypatch.setattr(lexical, "search", observed_search)
+        query = f"How many rows are in the inventory CSV dataset?; {sentence}"
+        result = retriever.execute(_auth("ws_1"), Slice4QueryRequest(query=query, route="bm25"))
+        assert result.status == "answered"
+        assert result.structured_results[0].scalar_value == "2"
+        assert pins == ["ws_1"]
+        assert searches == [sentence]
+        assert {hit.requirement_id for hit in result.candidate_hits} == {"req-2"}
+
+        retrieve = retriever._slice3._execute
+
+        def revoking_retrieval(*args, **kwargs):
+            observed = retrieve(*args, **kwargs)
+            boundary.record_source_tombstone("ws_1", "inventory", "user-1")
+            # Simulate usage already settled by an upstream provider adapter.
+            telemetry = observed.telemetry.model_copy(update={
+                "provider_calls": 1, "embedding_attempts": 1, "input_tokens": 9, "cost_usd": "0.000001",
+            })
+            return observed.model_copy(update={"telemetry": telemetry})
+
+        monkeypatch.setattr(retriever._slice3, "_execute", revoking_retrieval)
+        withheld = retriever.execute(_auth("ws_1"), Slice4QueryRequest(query=query, route="bm25"))
+        assert withheld.reason == "publication_changed"
+        assert not withheld.structured_results and not withheld.evidence and not withheld.candidate_hits
+        assert withheld.telemetry.retrieval_telemetry.provider_calls == 1
+        assert withheld.telemetry.retrieval_telemetry.input_tokens == 9
+        assert withheld.telemetry.retrieval_telemetry.cost_usd == "0.000001"
     finally:
         commits.close()
         kmap.close()
