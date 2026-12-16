@@ -1,0 +1,161 @@
+{
+  "benchmark_sha256": "cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156",
+  "routes": {
+    "bm25": {
+      "cases": 64,
+      "frozen_targets": 72,
+      "eligible_pdf_targets": 54,
+      "candidate_evidence": {
+        "matched": 18,
+        "all_target_recall": 0.25,
+        "pdf_target_recall": 0.3333
+      },
+      "canonical_evidence": {
+        "matched": 18,
+        "all_target_recall": 0.25,
+        "pdf_target_recall": 0.3333
+      },
+      "claim_evidence": {
+        "matched": 0,
+        "all_target_recall": 0.0,
+        "pdf_target_recall": 0.0
+      },
+      "candidate_mrr_eligible": 0.2726,
+      "canonical_mrr_eligible": 0.2726,
+      "unsupported_claims": 0,
+      "oracle_false_abstentions": 48,
+      "mean_context_bytes": 21244.9,
+      "max_context_bytes": 85890,
+      "p50_ms": 111.68,
+      "p95_ms": 218.718,
+      "p50_bm25_ms": 1.293,
+      "p50_dense_ms": 0.0,
+      "embedding_attempts": 0,
+      "provider_calls": 0,
+      "lexical_fallbacks": 0,
+      "route_counts": {
+        "bm25": 70,
+        "dense": 0,
+        "hybrid_rrf": 0,
+        "dataset_discovery_only": 0
+      }
+    },
+    "dense": {
+      "cases": 64,
+      "frozen_targets": 72,
+      "eligible_pdf_targets": 54,
+      "candidate_evidence": {
+        "matched": 16,
+        "all_target_recall": 0.2222,
+        "pdf_target_recall": 0.2963
+      },
+      "canonical_evidence": {
+        "matched": 17,
+        "all_target_recall": 0.2361,
+        "pdf_target_recall": 0.3148
+      },
+      "claim_evidence": {
+        "matched": 0,
+        "all_target_recall": 0.0,
+        "pdf_target_recall": 0.0
+      },
+      "candidate_mrr_eligible": 0.1496,
+      "canonical_mrr_eligible": 0.1519,
+      "unsupported_claims": 0,
+      "oracle_false_abstentions": 48,
+      "mean_context_bytes": 25115.5,
+      "max_context_bytes": 83054,
+      "p50_ms": 107.462,
+      "p95_ms": 192.923,
+      "p50_bm25_ms": 0.0,
+      "p50_dense_ms": 4.073,
+      "embedding_attempts": 0,
+      "provider_calls": 0,
+      "lexical_fallbacks": 0,
+      "route_counts": {
+        "bm25": 0,
+        "dense": 70,
+        "hybrid_rrf": 0,
+        "dataset_discovery_only": 0
+      }
+    },
+    "hybrid_rrf": {
+      "cases": 64,
+      "frozen_targets": 72,
+      "eligible_pdf_targets": 54,
+      "candidate_evidence": {
+        "matched": 18,
+        "all_target_recall": 0.25,
+        "pdf_target_recall": 0.3333
+      },
+      "canonical_evidence": {
+        "matched": 18,
+        "all_target_recall": 0.25,
+        "pdf_target_recall": 0.3333
+      },
+      "claim_evidence": {
+        "matched": 0,
+        "all_target_recall": 0.0,
+        "pdf_target_recall": 0.0
+      },
+      "candidate_mrr_eligible": 0.2217,
+      "canonical_mrr_eligible": 0.2217,
+      "unsupported_claims": 0,
+      "oracle_false_abstentions": 48,
+      "mean_context_bytes": 24701.7,
+      "max_context_bytes": 65768,
+      "p50_ms": 113.426,
+      "p95_ms": 205.063,
+      "p50_bm25_ms": 1.153,
+      "p50_dense_ms": 3.993,
+      "embedding_attempts": 0,
+      "provider_calls": 0,
+      "lexical_fallbacks": 0,
+      "route_counts": {
+        "bm25": 0,
+        "dense": 0,
+        "hybrid_rrf": 70,
+        "dataset_discovery_only": 0
+      }
+    },
+    "adaptive": {
+      "cases": 64,
+      "frozen_targets": 72,
+      "eligible_pdf_targets": 54,
+      "candidate_evidence": {
+        "matched": 18,
+        "all_target_recall": 0.25,
+        "pdf_target_recall": 0.3333
+      },
+      "canonical_evidence": {
+        "matched": 18,
+        "all_target_recall": 0.25,
+        "pdf_target_recall": 0.3333
+      },
+      "claim_evidence": {
+        "matched": 0,
+        "all_target_recall": 0.0,
+        "pdf_target_recall": 0.0
+      },
+      "candidate_mrr_eligible": 0.2656,
+      "canonical_mrr_eligible": 0.2656,
+      "unsupported_claims": 0,
+      "oracle_false_abstentions": 48,
+      "mean_context_bytes": 23849.3,
+      "max_context_bytes": 85890,
+      "p50_ms": 111.271,
+      "p95_ms": 200.254,
+      "p50_bm25_ms": 1.156,
+      "p50_dense_ms": 0.0,
+      "embedding_attempts": 0,
+      "provider_calls": 0,
+      "lexical_fallbacks": 0,
+      "route_counts": {
+        "bm25": 54,
+        "dense": 4,
+        "hybrid_rrf": 12,
+        "dataset_discovery_only": 0
+      }
+    }
+  }
+}

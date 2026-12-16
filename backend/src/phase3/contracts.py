@@ -13,6 +13,9 @@ from .exact_evidence import CitationRef
 RequirementKind = Literal["lookup", "narrative", "compare", "unbound"]
 CoverageStatus = Literal["supported", "missing", "unavailable", "unsupported", "ambiguous", "over_budget", "conflicting"]
 QueryStatus = Literal["answered", "partial", "insufficient_evidence", "unavailable"]
+RetrievalRoute = Literal["bm25", "dense", "hybrid_rrf", "adaptive"]
+EffectiveRoute = Literal["bm25", "dense", "hybrid_rrf", "dataset_discovery_only"]
+EmbeddingStatus = Literal["not_needed", "ok", "cached", "budget_exceeded", "throttled", "unavailable", "invalid"]
 
 
 class Slice2QueryRequest(BaseModel):
@@ -108,3 +111,58 @@ class Slice2QueryResult(BaseModel, frozen=True):
     citations: tuple[CitationRef, ...] = ()
     reason: str | None = None
     telemetry: Slice2Telemetry
+
+
+class RouteDecision(BaseModel, frozen=True):
+    requirement_id: str
+    requested_mode: RetrievalRoute
+    effective_route: EffectiveRoute
+    reason: str
+    fallback_reason: str | None = None
+
+
+class Slice3QueryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    query: str = Field(min_length=1, max_length=1024)
+    document_ids: tuple[str, ...] = ()
+    max_requirements: int = Field(default=6, ge=1, le=6)
+    hydrate_context: bool = True
+    route: RetrievalRoute = "adaptive"
+    experimental_rrf_weights: tuple[float, float] | None = None
+
+
+class Slice3Telemetry(BaseModel, frozen=True):
+    elapsed_ms: float
+    discovery_ms: float
+    embedding_ms: float
+    bm25_ms: float
+    dense_ms: float
+    retrieval_ms: float
+    hydration_ms: float
+    fallback_used: bool
+    lexical_fallback_used: bool
+    hydrated_anchors: int
+    context_bytes: int
+    embedding_attempts: int = 0
+    embedding_status: EmbeddingStatus = "not_needed"
+    provider_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: Literal[0] = 0
+    cost_usd: str = "0"
+    cost_uncertain: bool = False
+    effective_routes: dict[str, EffectiveRoute] = Field(default_factory=dict)
+
+
+class Slice3QueryResult(BaseModel, frozen=True):
+    execution_id: str
+    status: QueryStatus
+    plan: QueryPlan
+    route_decisions: tuple[RouteDecision, ...] = ()
+    candidate_hits: tuple[CandidateHit, ...] = ()
+    evidence: tuple[HydratedEvidence, ...] = ()
+    claim_evidence: tuple[HydratedEvidence, ...] = ()
+    coverage: tuple[RequirementCoverage, ...] = ()
+    citations: tuple[CitationRef, ...] = ()
+    reason: str | None = None
+    telemetry: Slice3Telemetry
