@@ -12,6 +12,7 @@ from pydantic import TypeAdapter
 from phase2.contracts import CanonicalArtifact, CanonicalBlock, EmbeddingManifest, EvidenceType, RelationshipKind
 from phase2.embedding.preparation.serializers.evidence import typed_content
 from phase2.embedding.sanitization import sanitize_admitted_record
+from phase2.indexing.contracts import DenseIndexSearchHit
 from phase2.indexing.lexical_contracts import LexicalSearchHit
 from phase2.knowledge_map.contracts import DocumentMap, EvidenceRef
 from phase2.pipeline.canonical import CanonicalPublication
@@ -23,6 +24,10 @@ from .support import literal_present
 
 
 _manifest_adapter = TypeAdapter(EmbeddingManifest)
+
+
+class UnboundSearchHit(CorruptedArtifactError):
+    """Index hit metadata or text disagrees with the committed input."""
 
 
 @dataclass(slots=True)
@@ -188,7 +193,7 @@ class CanonicalDocumentReader:
 
     def hydrate_hit(
         self,
-        hit: LexicalSearchHit,
+        hit: LexicalSearchHit | DenseIndexSearchHit,
         evidence: EvidenceRef,
         requirement: Requirement,
         budget: HydrationBudget,
@@ -210,7 +215,7 @@ class CanonicalDocumentReader:
             or payload_digest != hit.payload_sha256
             or sha256(hit.text.encode()).hexdigest() != payload_digest
         ):
-            raise CorruptedArtifactError("Lexical hit does not bind to canonical input")
+            raise UnboundSearchHit("Index hit does not bind to canonical input")
 
         chunk = self.chunks.get(evidence.id)
         spans = source["spans"]

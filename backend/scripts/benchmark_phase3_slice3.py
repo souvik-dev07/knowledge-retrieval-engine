@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from contextlib import ExitStack, closing
 from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path
-from shutil import copy2
+from shutil import copy2, copytree
 from tempfile import TemporaryDirectory
 
 from aws.payroll import Usage
-from qualify_pre_phase3_evidence import FROZEN_BENCHMARK_SHA256, normalize_text
 from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
 from phase2.embedding.batch import embed_document
 from phase2.embedding.cache import EmbeddingCache, EmbeddingCacheEntry, embedding_cache_key
@@ -23,11 +23,14 @@ from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.indexing.store import QdrantDenseIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.pipeline import CombinedBaselinePipeline, PublicationCommitStore
+from phase2.pipeline.canonical import CanonicalPublication
+from phase2.pipeline.contracts import CommitPointer
 from phase2.pipeline.service import _OfflineCacheOnlyClient
-from phase3.contracts import RetrievalRoute, Slice3QueryRequest
+from phase3.contracts import RetrievalRoute, Slice3QueryRequest, Slice3QueryResult
 from phase3.embedding_seam import SavedVectorQueryEmbedder
 from phase3.hydration import verify_canonical_passage
 from phase3.slice3_retrieval import Slice3Retriever
+from scripts.qualify_pre_phase3_evidence import FROZEN_BENCHMARK_SHA256, normalize_text
 from src.db.workspace_boundary_repo import SQLiteWorkspaceBoundaryRepository
 from src.schemas.contracts.envelope import TrustedAuthContext
 
@@ -36,56 +39,65 @@ WORKSPACE = "ws_slice3_bench"
 ROUTES: tuple[RetrievalRoute, ...] = ("bm25", "dense", "hybrid_rrf", "adaptive")
 
 
-def _matches(target, document_id, kind, page, text) -> bool:
+def _matches(target, document_id, page, text) -> bool:
     return (
-        page is not None
-        and page == target["page"]
-        and document_id == target["document_id"]
-        and kind == target["evidence_type"]
+        page is not None and page == target["page"] and document_id == target["document_id"]
         and bool(target["anchors"])
         and all(normalize_text(anchor) in normalize_text(text) for anchor in target["anchors"])
     )
 
 
-def _canonical_match(target, evidence) -> bool:
+def _target_rank(target, entries, *, strict: bool) -> int | None:
+    for rank, (document_id, kind, pages) in enumerate(entries, 1):
+        if strict and kind != target["evidence_type"]:
+            continue
+        if any(_matches(target, document_id, page, text) for page, text in pages.items()):
+            return rank
+    return None
+
+
+def _canonical_entries(evidence, *, primary_only: bool):
+    entries = []
     for candidate in evidence:
-        on_page = [part.text for part in candidate.passages if part.citation.page == target["page"]]
-        if _matches(target, candidate.document_id, candidate.evidence_type, target["page"], "\n".join(on_page)):
-            return True
-    return False
+        pages: dict[int, list[str]] = {}
+        for part in candidate.passages:
+            if primary_only and part.role != "primary":
+                continue
+            pages.setdefault(part.citation.page, []).append(part.text)
+        entries.append((candidate.document_id, candidate.evidence_type, {
+            page: "\n".join(parts) for page, parts in pages.items()
+        }))
+    return entries
 
 
-def _candidate_mrr(targets, candidate_hits, records) -> float:
-    if not targets:
-        return 0.0
-    reciprocals = []
-    for target in targets:
-        rr = 0.0
-        for rank, hit in enumerate(candidate_hits, 1):
-            rec = records.get((hit.document_id, hit.input_id))
-            if rec is not None and any(
-                _matches(target, hit.document_id, rec.evidence_type, page, rec.text)
-                for page in (rec.page_refs or (None,))
-            ):
-                rr = 1.0 / rank
-                break
-        reciprocals.append(rr)
-    return sum(reciprocals) / len(reciprocals)
+def _audit_passages(
+    result: Slice3QueryResult, canonical: dict[str, dict], filenames: dict[str, str],
+    pointers: dict[str, CommitPointer],
+) -> int:
+    passages = 0
+    for evidence in (*result.evidence, *result.claim_evidence):
+        pointer = pointers[evidence.document_id]
+        if (not evidence.passages or tuple(part.citation for part in evidence.passages) != evidence.citations
+                or "\n".join(part.text for part in evidence.passages) != evidence.text
+                or {part.citation.page for part in evidence.passages} != set(evidence.pages)):
+            raise ValueError(f"Unbound hydrated evidence in {result.execution_id}")
+        for part in evidence.passages:
+            citation = part.citation
+            if (citation.document_id != evidence.document_id
+                    or (citation.publication_id, citation.source_version, citation.published_version,
+                        citation.artifact_sha256)
+                    != (pointer.publication_id, pointer.source_version, pointer.published_version,
+                        pointer.canonical_digest)
+                    or not verify_canonical_passage(part, canonical, filenames[evidence.document_id])):
+                raise ValueError(f"Unbound canonical passage in {result.execution_id}")
+            passages += 1
+    if {c for ev in result.claim_evidence for c in ev.citations} != set(result.citations):
+        raise ValueError(f"Unbound delivered citations in {result.execution_id}")
+    return passages
 
 
-def _canonical_mrr(targets, evidence) -> float:
-    if not targets:
-        return 0.0
-    reciprocals = []
-    for target in targets:
-        rr = 0.0
-        for rank, candidate in enumerate(evidence, 1):
-            on_page = [part.text for part in candidate.passages if part.citation.page == target["page"]]
-            if _matches(target, candidate.document_id, candidate.evidence_type, target["page"], "\n".join(on_page)):
-                rr = 1.0 / rank
-                break
-        reciprocals.append(rr)
-    return sum(reciprocals) / len(reciprocals)
+def _oracle_abstention(case: dict, matches: list[bool], status: str) -> bool:
+    return not case["unanswerable"] and bool(matches) and all(matches) and status == "insufficient_evidence"
 
 
 def _percentile(values: list[float], pct: float) -> float:
@@ -96,18 +108,17 @@ def _percentile(values: list[float], pct: float) -> float:
     return round(ordered[idx], 3)
 
 
-def _unsupported_claims(result, canonical) -> int:
-    claims = {
-        f"{ev.document_id}:{ev.evidence_id}"
-        for ev in result.claim_evidence
-        if ev.passages and all(verify_canonical_passage(part, canonical) for part in ev.passages)
-    }
+def _unsupported_claims(result: Slice3QueryResult) -> int:
+    claims = {(ev.requirement_id, f"{ev.document_id}:{ev.evidence_id}") for ev in result.claim_evidence}
     requirements = {req.id: req for req in result.plan.requirements}
     supported = [cov for cov in result.coverage if cov.status == "supported"]
     invalid_coverage = sum(
         (
             not cov.evidence_ids
-            or not set(cov.evidence_ids) <= claims
+            or not set(cov.evidence_ids) <= {
+                evidence_id for rid, evidence_id in claims
+                if rid == cov.requirement_id or rid in requirements[cov.requirement_id].dependencies
+            }
             or requirements[cov.requirement_id].planning_reason is not None
         )
         for cov in supported
@@ -118,12 +129,15 @@ def _unsupported_claims(result, canonical) -> int:
 
 
 def _summarize(rows: list[dict]) -> dict:
-    targets = sum(len(r["canonical_target_matches"]) for r in rows)
+    targets = sum(len(r["canonical_typed_ranks"]) for r in rows)
     eligible = sum(sum(r["eligible_targets"]) for r in rows)
-    eligible_rows = [r for r in rows if any(r["eligible_targets"])]
+    def mrr(key: str) -> float:
+        ranks = [rank for row in rows for rank, eligible in zip(row[key], row["eligible_targets"], strict=True)
+                 if eligible]
+        return round(sum(1 / rank for rank in ranks if rank) / len(ranks), 4) if ranks else 0.0
 
     def recall(key: str) -> dict:
-        matched = sum(sum(r[key]) for r in rows)
+        matched = sum(rank is not None for row in rows for rank in row[key])
         return {
             "matched": matched,
             "all_target_recall": round(matched / targets, 4) if targets else None,
@@ -138,17 +152,19 @@ def _summarize(rows: list[dict]) -> dict:
         "cases": len(rows),
         "frozen_targets": targets,
         "eligible_pdf_targets": eligible,
-        "candidate_evidence": recall("candidate_target_matches"),
-        "canonical_evidence": recall("canonical_target_matches"),
-        "claim_evidence": recall("claim_target_matches"),
-        "candidate_mrr_eligible": round(
-            sum(r["candidate_mrr"] for r in eligible_rows) / len(eligible_rows), 4
-        ) if eligible_rows else 0.0,
-        "canonical_mrr_eligible": round(
-            sum(r["canonical_mrr"] for r in eligible_rows) / len(eligible_rows), 4
-        ) if eligible_rows else 0.0,
+        "strict_typed": {stage: recall(f"{stage}_typed_ranks") for stage in ("candidate", "canonical", "claim")},
+        "content_grounded": {
+            stage: recall(f"{stage}_content_ranks") for stage in ("candidate", "canonical", "claim")
+        },
+        "strict_candidate_mrr_eligible": mrr("candidate_typed_ranks"),
+        "strict_canonical_mrr_eligible": mrr("canonical_typed_ranks"),
+        "content_candidate_mrr_eligible": mrr("candidate_content_ranks"),
+        "content_canonical_mrr_eligible": mrr("canonical_content_ranks"),
         "unsupported_claims": sum(r["unsupported_claims"] for r in rows),
+        "supported_requirements": sum(r["supported_requirements"] for r in rows),
+        "independently_verified_passages": sum(r["independently_verified_passages"] for r in rows),
         "oracle_false_abstentions": sum(r["oracle_false_abstention"] for r in rows),
+        "content_oracle_false_abstentions": sum(r["content_oracle_false_abstention"] for r in rows),
         "mean_context_bytes": round(sum(ctx_bytes) / len(ctx_bytes), 1) if ctx_bytes else 0.0,
         "max_context_bytes": max(ctx_bytes) if ctx_bytes else 0,
         "p50_ms": _percentile(elapsed, 50),
@@ -158,29 +174,59 @@ def _summarize(rows: list[dict]) -> dict:
         "embedding_attempts": sum(r["embedding_attempts"] for r in rows),
         "provider_calls": sum(r["provider_calls"] for r in rows),
         "lexical_fallbacks": sum(1 for r in rows if r["lexical_fallback_used"]),
-        "route_counts": {
-            rt: sum(1 for r in rows for used in r["effective_routes"].values() if used == rt)
-            for rt in ("bm25", "dense", "hybrid_rrf", "dataset_discovery_only")
-        },
+        "route_counts": dict(Counter(decision["effective_route"] for row in rows for decision in row["routes"])),
+        "fallback_reasons": dict(Counter(
+            reason for row in rows for decision in row["routes"] for reason in decision["fallback_reasons"]
+        )),
     }
 
 
-def _load_saved_vectors_by_input(archive: Path, pointers) -> dict[tuple[str, str], list[float]]:
-    saved_qdrant = QdrantDenseIndexStore(path=archive / "store/qdrant")
-    by_gen = {p.dense_generation: p.search_key for p in pointers if p.dense_generation}
-    vectors: dict[tuple[str, str], list[float]] = {}
-    points, _ = saved_qdrant.client.scroll(
-        collection_name=DenseIndexConfig().collection_name,
-        with_payload=True,
-        with_vectors=True,
-        limit=10000,
-    )
-    for pt in points:
-        payload = pt.payload or {}
-        gen = str(payload.get("index_generation", ""))
-        if gen in by_gen:
-            vectors[(str(payload["document"]), str(payload["input_id"]))] = list(pt.vector)
-    return vectors
+def _load_saved_vectors_by_input(path: Path, pointers) -> dict[tuple[str, str], tuple[list[float], dict]]:
+    by_gen = {p.dense_generation: p for p in pointers if p.dense_generation}
+    vectors: dict[tuple[str, str], tuple[list[float], dict]] = {}
+    with closing(QdrantDenseIndexStore(path=path)) as saved_qdrant:
+        offset = None
+        while True:
+            points, offset = saved_qdrant.client.scroll(
+                collection_name=DenseIndexConfig().collection_name, with_payload=True, with_vectors=True,
+                limit=256, offset=offset,
+            )
+            for point in points:
+                payload = point.payload or {}
+                pointer = by_gen.get(payload.get("index_generation"))
+                if pointer is not None:
+                    if (payload.get("workspace_id"), payload.get("document"), payload.get("source_version"),
+                        payload.get("published_version")) != (
+                        pointer.workspace_id, pointer.search_key, pointer.source_version, pointer.published_version,
+                    ):
+                        raise ValueError(f"Saved Dense point identity mismatch for {pointer.document_id}")
+                    key = (pointer.search_key, payload["input_id"])
+                    if key in vectors:
+                        raise ValueError(f"Duplicate saved vector for {key}")
+                    vectors[key] = (list(point.vector), payload)
+            if offset is None:
+                return vectors
+
+
+def _differences(route: dict, bm25: dict) -> dict:
+    differences = {
+        key.removesuffix("_ranks"): {
+            "gained": [i for i, (rank, base) in enumerate(zip(ranks, bm25[key], strict=True))
+                       if rank is not None and base is None],
+            "lost": [i for i, (rank, base) in enumerate(zip(ranks, bm25[key], strict=True))
+                     if rank is None and base is not None],
+            "reranked": [{"target": i, "bm25_rank": base, "rank": rank}
+                         for i, (rank, base) in enumerate(zip(ranks, bm25[key], strict=True))
+                         if rank is not None and base is not None and rank != base],
+        }
+        for key, ranks in route.items() if key.endswith("_ranks")
+    }
+    for key in ("candidate_inputs", "canonical_inputs"):
+        differences[key] = {
+            "gained_count": len(route[key] - bm25[key]),
+            "lost_count": len(bm25[key] - route[key]),
+        }
+    return differences
 
 
 def benchmark(archive: Path) -> dict:
@@ -197,7 +243,9 @@ def benchmark(archive: Path) -> dict:
         saved_pointers = saved.list_active_pointers(SAVED_WORKSPACE)
         if {t["document_id"] for c in cases for t in c["expected_targets"]} - {p.document_id for p in saved_pointers}:
             raise ValueError("Missing frozen commit pointers")
-        saved_doc_vectors = _load_saved_vectors_by_input(archive, saved_pointers)
+        saved_doc_vectors = _load_saved_vectors_by_input(
+            copytree(archive / "store/qdrant", root / "saved-qdrant"), saved_pointers,
+        )
 
         commits = stack.enter_context(closing(PublicationCommitStore(root / "commits.sqlite")))
         knowledge = stack.enter_context(closing(KnowledgeMapStore(root / "map.sqlite")))
@@ -219,6 +267,7 @@ def benchmark(archive: Path) -> dict:
         )
 
         canonical: dict[str, dict] = {}
+        filenames: dict[str, str] = {}
         for pointer in saved_pointers:
             if pointer.kind == "dataset":
                 source = archive / "sources" / f"{pointer.document_id}.csv"
@@ -233,18 +282,30 @@ def benchmark(archive: Path) -> dict:
                 )
             else:
                 source = archive / "artifacts/pdfs" / pointer.search_key
+                retained = CanonicalPublication.capture(
+                    source, (pointer.document_id, pointer.source_version, pointer.published_version),
+                )
+                if pointer.canonical_digest and retained.digest != pointer.canonical_digest:
+                    raise ValueError(f"Saved canonical digest mismatch for {pointer.document_id}")
                 target = root / "pdfs" / pointer.search_key
                 target.mkdir(parents=True, exist_ok=True)
                 for name in ("blocks.json", "chunked.json", "repaired.md", "embedding_inputs.json"):
                     copy2(source / name, target / name)
 
-                emb_inputs = json.loads((target / "embedding_inputs.json").read_text(encoding="utf-8"))
+                if ((target / "chunked.json").read_bytes(), (target / "embedding_inputs.json").read_bytes()) != (
+                    retained.chunked, retained.manifest,
+                ):
+                    raise ValueError(f"Saved canonical bytes differ from committed artifacts for {pointer.document_id}")
+                emb_inputs = json.loads(retained.manifest)
                 cache = EmbeddingCache.load(cache_path)
                 for rec in emb_inputs["inputs"]:
-                    vec = saved_doc_vectors.get((pointer.search_key, rec["id"]))
-                    if vec is None:
+                    cached = saved_doc_vectors.pop((pointer.search_key, rec["id"]), None)
+                    if cached is None:
                         continue
+                    vec, payload = cached
                     _, psha, *_ = sanitize_admitted_record(rec)
+                    if (payload["payload_sha256"], payload["original_content_sha256"]) != (psha, rec["content_sha256"]):
+                        raise ValueError(f"Saved Dense payload mismatch for {pointer.document_id}/{rec['id']}")
                     sver = str(rec.get("source", {}).get("source_version", ""))
                     ck = embedding_cache_key(
                         workspace_id=WORKSPACE,
@@ -279,13 +340,18 @@ def benchmark(archive: Path) -> dict:
                     readiness_dir=target.parent,
                 )
                 outcome = pipeline.publish_document(target, workspace_id=WORKSPACE)
-                canonical[pointer.document_id] = json.loads((target / "chunked.json").read_bytes())["blocks"]
+                artifact = json.loads(retained.chunked)
+                canonical[pointer.document_id] = artifact["blocks"]
+                filenames[pointer.document_id] = artifact["filename"]
             if outcome.failure_reason or not outcome.commit_pointer:
                 raise ValueError(f"Offline publication failed for {pointer.document_id}: {outcome.failure_reason}")
 
+        if saved_doc_vectors:
+            raise ValueError("Saved committed Dense vectors lack canonical inputs")
+        pointers = {p.document_id: p for p in commits.list_active_pointers(WORKSPACE)}
         records = {
             (p.document_id, record.input_id): record
-            for p in commits.list_active_pointers(WORKSPACE)
+            for p in pointers.values()
             if p.kind == "document"
             for record in lexical.list_generation_records(WORKSPACE, p.search_key, p.bm25_generation)
         }
@@ -304,55 +370,77 @@ def benchmark(archive: Path) -> dict:
                 t["page"] is not None and t["document_id"] in canonical
                 for t in targets
             ]
-            eligible_targets = [t for t, flag in zip(targets, eligible_flags) if flag]
             for route in ROUTES:
                 result = retriever.execute(
-                    caller,
-                    Slice3QueryRequest(query=case["query"], route=route),
-                    query_id=case["case_id"],
+                    caller, Slice3QueryRequest(query=case["query"], route=route), query_id=case["case_id"],
                 )
-                candidate_matches = [
-                    any(
-                        (t["document_id"], hit.input_id) in records
-                        and _matches(
-                            t,
-                            hit.document_id,
-                            records[(hit.document_id, hit.input_id)].evidence_type,
-                            page,
-                            records[(hit.document_id, hit.input_id)].text,
-                        )
-                        for hit in result.candidate_hits
-                        if hit.document_id == t["document_id"]
-                        for page in (records[(hit.document_id, hit.input_id)].page_refs or (None,))
-                    )
-                    for t in targets
-                ]
-                canonical_matches = [_canonical_match(t, result.evidence) for t in targets]
-                claim_matches = [_canonical_match(t, result.claim_evidence) for t in targets]
+                if result.telemetry.provider_calls or result.telemetry.hydrated_anchors > 24:
+                    raise ValueError(f"Replay exceeded provider or hydration limit for {case['case_id']}")
+                audited = _audit_passages(result, canonical, filenames, pointers)
+                candidate_entries = []
+                for hit in result.candidate_hits:
+                    record = records[(hit.document_id, hit.input_id)]
+                    candidate_entries.append((hit.document_id, record.evidence_type, {
+                        page: record.text for page in record.page_refs
+                    }))
+                scores = {}
+                for metric, strict in (("typed", True), ("content", False)):
+                    entries = {
+                        "candidate": candidate_entries,
+                        "canonical": _canonical_entries(result.evidence, primary_only=strict),
+                        "claim": _canonical_entries(result.claim_evidence, primary_only=strict),
+                    }
+                    for stage, ranked in entries.items():
+                        scores[f"{stage}_{metric}_ranks"] = [_target_rank(t, ranked, strict=strict) for t in targets]
                 by_route[route].append({
                     "case_id": case["case_id"],
                     "status": result.status,
                     "eligible_targets": eligible_flags,
-                    "candidate_target_matches": candidate_matches,
-                    "canonical_target_matches": canonical_matches,
-                    "claim_target_matches": claim_matches,
-                    "candidate_mrr": _candidate_mrr(eligible_targets, result.candidate_hits, records),
-                    "canonical_mrr": _canonical_mrr(eligible_targets, result.evidence),
-                    "unsupported_claims": _unsupported_claims(result, canonical),
-                    "oracle_false_abstention": bool(eligible_targets) and result.status == "insufficient_evidence",
+                    **scores,
+                    "unsupported_claims": _unsupported_claims(result),
+                    "supported_requirements": sum(cov.status == "supported" for cov in result.coverage),
+                    "independently_verified_passages": audited,
+                    "oracle_false_abstention": _oracle_abstention(
+                        case, [rank is not None for rank in scores["canonical_typed_ranks"]], result.status,
+                    ),
+                    "content_oracle_false_abstention": _oracle_abstention(
+                        case, [rank is not None for rank in scores["canonical_content_ranks"]], result.status,
+                    ),
                     "elapsed_ms": result.telemetry.elapsed_ms,
                     "bm25_ms": result.telemetry.bm25_ms,
                     "dense_ms": result.telemetry.dense_ms,
                     "context_bytes": result.telemetry.context_bytes,
                     "embedding_attempts": result.telemetry.embedding_attempts,
+                    "embedding_status": result.telemetry.embedding_status,
                     "provider_calls": result.telemetry.provider_calls,
                     "lexical_fallback_used": result.telemetry.lexical_fallback_used,
-                    "effective_routes": result.telemetry.effective_routes,
+                    "anchors": result.telemetry.hydrated_anchors,
+                    "candidate_inputs": {(hit.document_id, hit.input_id) for hit in result.candidate_hits},
+                    "canonical_inputs": {(ev.document_id, ev.input_id) for ev in result.evidence},
+                    "routes": [decision.model_dump() for decision in result.route_decisions],
                 })
 
+        private_fields = {"elapsed_ms", "bm25_ms", "dense_ms", "case_id", "candidate_inputs", "canonical_inputs"}
         return {
             "benchmark_sha256": FROZEN_BENCHMARK_SHA256,
             "routes": {rt: _summarize(rows) for rt, rows in by_route.items()},
+            "cases": [
+                {
+                    "case_id": case["case_id"],
+                    "targets": [
+                        {key: target[key] for key in ("document_id", "page", "evidence_type")}
+                        for target in case["expected_targets"]
+                    ],
+                    "routes": {
+                        rt: {
+                            **{key: value for key, value in by_route[rt][i].items() if key not in private_fields},
+                            **({"vs_bm25": _differences(by_route[rt][i], by_route["bm25"][i])} if rt != "bm25" else {}),
+                        }
+                        for rt in ROUTES
+                    },
+                }
+                for i, case in enumerate(cases)
+            ],
         }
 
 

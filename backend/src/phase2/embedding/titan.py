@@ -41,6 +41,10 @@ class TitanEmbeddingCancelled(TitanEmbeddingError):
     """Raised when cooperative cancellation is requested."""
 
 
+class TitanEmbeddingPricingUnavailable(BudgetExceeded):
+    """Reservation pricing is unavailable for the configured model and region."""
+
+
 @dataclass(frozen=True, slots=True)
 class TitanEmbeddingConfig:
     model_id: str = TITAN_V2_MODEL_ID
@@ -210,7 +214,9 @@ class TitanEmbeddingClient:
         if ledger is not None and scope is not None:
             rate = lookup_rate(self.config.model_id, self.config.region)
             if rate is None:
-                raise BudgetExceeded(f"Unknown rate for model={self.config.model_id} region={self.config.region}")
+                raise TitanEmbeddingPricingUnavailable(
+                    f"Unknown rate for model={self.config.model_id} region={self.config.region}"
+                )
             pricing = Pricing(rate.input_per_million, rate.output_per_million)
             est_tokens = max(1, proven_token_upper_bound(text))
 

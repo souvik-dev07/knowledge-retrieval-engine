@@ -9,6 +9,9 @@ import sqlite3
 from time import monotonic, perf_counter
 from uuid import uuid4
 
+from grpc import RpcError
+from qdrant_client.http.exceptions import ApiException
+
 from phase2.contracts import EvidenceType
 from phase2.indexing.contracts import DenseIndexConfig, DenseIndexSearchHit
 from phase2.indexing.lexical_contracts import LexicalIndexConfig, LexicalSearchHit
@@ -37,7 +40,7 @@ from .contracts import (
 from .discovery import discover_candidates
 from .embedding_seam import QueryEmbedder, QueryEmbeddingOutcome
 from .exact_evidence import CitationRef
-from .hydration import CanonicalDocumentReader, HydrationBudget
+from .hydration import CanonicalDocumentReader, HydrationBudget, UnboundSearchHit
 from .planner import can_discover, decompose_query
 from .retrieval import _PLAN_STATUS, _comparison_coverage, _coverage, _operand_coverage
 from .routing import SearchHit, rrf_fuse, select_requirement_route
@@ -109,9 +112,14 @@ class Slice3Retriever:
         dense_ms = 0.0
         hydration_ms = 0.0
         fallback_used = False
-        lexical_fallback_used = False
         embed_outcome = QueryEmbeddingOutcome(status="not_needed")
-        route_decisions: list[RouteDecision] = []
+        decision_by_req: dict[str, RouteDecision] = {}
+        used_bm25: set[str] = set()
+        used_dense: set[str] = set()
+        searched_dense: set[str] = set()
+        fused: set[str] = set()
+        lexical_fallback_reqs: set[str] = set()
+        fallback_reasons: dict[str, list[str]] = {}
         budget = HydrationBudget(deadline=t0 + 8)
 
         def make_result(
@@ -131,6 +139,26 @@ class Slice3Retriever:
                     req.planning_reason or reason,
                 ) for req in plan.requirements)
             ctx_bytes = sum(len(ev.text.encode("utf-8")) for ev in evidence)
+            route_decisions = []
+            for req_id, decision in decision_by_req.items():
+                reasons = tuple(dict.fromkeys(fallback_reasons.get(req_id, ())))
+                bm25_ran = req_id in used_bm25
+                lexical_fallback = bm25_ran and req_id in lexical_fallback_reqs
+                effective: EffectiveRoute = "bm25" if bm25_ran else "none"
+                if decision.effective_route == "dataset_discovery_only":
+                    effective = "dataset_discovery_only"
+                elif req_id in fused:
+                    effective = "hybrid_rrf"
+                elif req_id in used_dense:
+                    effective = "dense_with_bm25_fallback" if lexical_fallback else "dense"
+                route_decisions.append(decision.model_copy(update={
+                    "effective_route": effective,
+                    "reason": "lexical_fallback" if lexical_fallback else decision.reason,
+                    "fallback_reason": reasons[0] if reasons else None,
+                    "fallback_reasons": reasons,
+                    "bm25_searched": bm25_ran,
+                    "dense_searched": req_id in searched_dense,
+                }))
             effective_routes: dict[str, EffectiveRoute] = {
                 dec.requirement_id: dec.effective_route for dec in route_decisions
             }
@@ -154,7 +182,7 @@ class Slice3Retriever:
                     retrieval_ms=round(bm25_ms + dense_ms, 3),
                     hydration_ms=round(hydration_ms, 3),
                     fallback_used=fallback_used,
-                    lexical_fallback_used=lexical_fallback_used,
+                    lexical_fallback_used=bool(used_bm25 & lexical_fallback_reqs),
                     hydrated_anchors=len(budget.anchors),
                     context_bytes=ctx_bytes,
                     embedding_attempts=embed_outcome.attempts,
@@ -209,7 +237,6 @@ class Slice3Retriever:
                 )
 
                 active = [req for req in plan.requirements if can_discover(req)]
-                decision_by_req: dict[str, RouteDecision] = {}
                 for req in active:
                     dec = select_requirement_route(
                         req,
@@ -218,8 +245,6 @@ class Slice3Retriever:
                         has_pdfs=bool(pdfs),
                         has_datasets=has_datasets,
                     )
-                    if dec.fallback_reason is not None:
-                        lexical_fallback_used = True
                     decision_by_req[req.id] = dec
 
                 # Single query embedding attempt shared across all requirements and wider fallback.
@@ -236,7 +261,6 @@ class Slice3Retriever:
                     )
                     embedding_ms = embed_outcome.latency_ms
                     if embed_outcome.vector is None:
-                        lexical_fallback_used = True
                         for req_id, dec in list(decision_by_req.items()):
                             if dec.effective_route in ("dense", "hybrid_rrf"):
                                 decision_by_req[req_id] = RouteDecision(
@@ -244,10 +268,16 @@ class Slice3Retriever:
                                     requested_mode=dec.requested_mode,
                                     effective_route="bm25",
                                     reason="lexical_fallback",
-                                    fallback_reason=embed_outcome.status,
+                                    fallback_reason=(embed_outcome.reason if embed_outcome.reason in (
+                                        "embedding_ledger_required", "embedding_budget_required",
+                                        "embedding_budget_conflict", "embedding_pricing_required",
+                                    ) else embed_outcome.status),
                                 )
 
-                route_decisions = [decision_by_req[req.id] for req in active]
+                for req_id, decision in decision_by_req.items():
+                    if decision.fallback_reason:
+                        fallback_reasons[req_id] = [decision.fallback_reason]
+                        lexical_fallback_reqs.add(req_id)
                 ev_maps = {key: self._evidence_index(doc) for key, (_, doc) in pdfs.items()}
                 readers: dict[str, CanonicalDocumentReader | None] = {}
                 missing_artifact: set[str] = set()
@@ -291,7 +321,6 @@ class Slice3Retriever:
                         if not budget.claim(pointer, ev_ref.id):
                             budget_blocked.add(req.id)
                             continue
-                        req_seen.add((hit.document, hit.input_id))
                         if hit.document not in readers:
                             retained = self.commits.canonical_publication(pointer)
                             readers[hit.document] = CanonicalDocumentReader(pointer, doc_map, retained) if retained else None
@@ -300,8 +329,15 @@ class Slice3Retriever:
                             missing_artifact.add(req.id)
                             continue
                         denied_before = budget.denials
-                        hyd = reader.hydrate_hit(hit, ev_ref, req, budget, hydrate_context=request.hydrate_context)
+                        try:
+                            hyd = reader.hydrate_hit(hit, ev_ref, req, budget, hydrate_context=request.hydrate_context)
+                        except UnboundSearchHit:
+                            if not isinstance(hit, DenseIndexSearchHit):
+                                raise
+                            ranked.pop((req.id, pointer.document_id, hit.input_id), None)
+                            continue
                         if hyd is not None:
+                            req_seen.add((hit.document, hit.input_id))
                             verified[req.id].append(hyd)
                         if budget.denials != denied_before:
                             budget_blocked.add(req.id)
@@ -312,6 +348,7 @@ class Slice3Retriever:
                     generations = {k: gen_map[k] for k in scope_keys if k in gen_map}
                     if not generations or monotonic() >= budget.deadline:
                         return []
+                    used_bm25.add(req.id)
                     started = monotonic()
                     hits = self.lexical.search(
                         LexicalIndexConfig(), workspace, req.text, limit=12, generation_by_document=generations,
@@ -319,46 +356,35 @@ class Slice3Retriever:
                     bm25_ms += (monotonic() - started) * 1000.0
                     return [hit for hit in hits if valid_bm25_hit(hit)]
 
-                def search_dense(req: Requirement, scope_keys: Sequence[str]) -> list[DenseIndexSearchHit]:
+                def search_dense(req: Requirement, scope_keys: Sequence[str]) -> tuple[list[DenseIndexSearchHit], str | None]:
                     nonlocal dense_ms
-                    if self.dense is None or embed_outcome.vector is None or monotonic() >= budget.deadline:
-                        return []
-                    allowed_gens = [dense_gen_map[k] for k in scope_keys if k in dense_gen_map]
-                    if not allowed_gens:
-                        return []
+                    generations = {key: dense_gen_map[key] for key in scope_keys if key in dense_gen_map}
+                    if self.dense is None or embed_outcome.vector is None or not generations:
+                        return [], "dense_unavailable"
+                    if monotonic() >= budget.deadline:
+                        return [], "dense_deadline_exceeded"
+                    searched_dense.add(req.id)
                     started = monotonic()
-                    hits = self.dense.search(
-                        self.dense_config,
-                        workspace,
-                        list(embed_outcome.vector),
-                        limit=12,
-                        allowed_generations=allowed_gens,
-                    )
-                    dense_ms += (monotonic() - started) * 1000.0
-                    return [hit for hit in hits if valid_dense_hit(hit)]
-
-                def search(req: Requirement, scope_keys: Sequence[str]) -> list[SearchHit]:
-                    dec = decision_by_req[req.id]
-                    route = dec.effective_route
-                    if route == "dataset_discovery_only":
-                        return []
-                    if route == "dense":
-                        hits: list[SearchHit] = list(search_dense(req, scope_keys))
-                        if not hits and not any(k in dense_gen_map for k in scope_keys):
-                            hits = list(search_bm25(req, scope_keys))
-                    elif route == "hybrid_rrf":
-                        bm_hits = search_bm25(req, scope_keys)
-                        dn_hits = search_dense(req, scope_keys)
-                        hits = rrf_fuse(
-                            bm_hits,
-                            dn_hits,
-                            k=60,
+                    try:
+                        hits = self.dense.search(
+                            self.dense_config,
+                            workspace,
+                            list(embed_outcome.vector),
                             limit=12,
-                            weights=request.experimental_rrf_weights,
+                            allowed_generations=list(generations.values()),
                         )
-                    else:
-                        hits = list(search_bm25(req, scope_keys))
+                    except (ApiException, RpcError, StorageUnavailableError, sqlite3.Error,
+                            RuntimeError, OSError, ValueError, TypeError, KeyError):
+                        logger.warning("Slice 3 Dense search failed for %s", execution_id)
+                        return [], "dense_failed"
+                    finally:
+                        dense_ms += (monotonic() - started) * 1000.0
+                    valid = [hit for hit in hits if hit.document in generations and valid_dense_hit(hit)]
+                    if not valid:
+                        return [], "dense_insufficient" if hits else "dense_empty"
+                    return valid, "dense_insufficient" if len(generations) < len(scope_keys) else None
 
+                def record_hits(req: Requirement, hits: Sequence[SearchHit]) -> None:
                     for hit in hits:
                         doc_id = pdfs[hit.document][0].document_id
                         key = (req.id, doc_id, hit.input_id)
@@ -366,25 +392,92 @@ class Slice3Retriever:
                             key,
                             CandidateHit(requirement_id=req.id, document_id=doc_id, input_id=hit.input_id),
                         )
-                    return hits
-
                 def hydrate_round(reqs: Sequence[Requirement], lists: Sequence[Sequence[SearchHit]]) -> None:
                     for row in zip_longest(*lists):
                         for req, hit in zip(reqs, row, strict=True):
                             if hit is not None:
                                 process_hits(req, (hit,), seen[req.id])
 
+                def run_pass(reqs: Sequence[Requirement], scopes: dict[str, Sequence[str]]) -> None:
+                    lists: list[list[SearchHit]] = []
+                    dense_checks: dict[str, tuple[list[DenseIndexSearchHit], str | None]] = {}
+                    fused_with_lexical: set[str] = set()
+                    for req in reqs:
+                        route = decision_by_req[req.id].effective_route
+                        scope = scopes[req.id]
+                        hits: list[SearchHit] = []
+                        if route == "bm25":
+                            hits = list(search_bm25(req, scope))
+                        elif route in ("dense", "hybrid_rrf"):
+                            dense_hits, failure = search_dense(req, scope)
+                            if route == "hybrid_rrf":
+                                if not dense_hits:
+                                    lexical_fallback_reqs.add(req.id)
+                                    fallback_reasons.setdefault(req.id, []).append(failure or "dense_insufficient")
+                                bm25_hits = search_bm25(req, scope)
+                                # An overlapping lexical hit cannot validate conflicting Dense metadata.
+                                lexical_by_input = {(hit.document, hit.input_id): hit for hit in bm25_hits}
+                                dense_hits = [
+                                    hit for hit in dense_hits
+                                    if (lex := lexical_by_input.get((hit.document, hit.input_id))) is None
+                                    or (hit.payload_sha256, hit.original_content_sha256, hit.page_refs,
+                                        hit.evidence_type, hit.text)
+                                    == (lex.payload_sha256, lex.original_content_sha256, lex.page_refs,
+                                        lex.evidence_type, lex.text)
+                                ]
+                                if bm25_hits and dense_hits:
+                                    fused_with_lexical.add(req.id)
+                                hits = rrf_fuse(bm25_hits, dense_hits, limit=12, weights=request.experimental_rrf_weights)
+                            else:
+                                hits = list(dense_hits)
+                            dense_checks[req.id] = (dense_hits, failure)
+                        record_hits(req, hits)
+                        lists.append(hits)
+                    hydrate_round(reqs, lists)
+
+                    # Check source binding for all questions. Literal requirements also have a
+                    # deterministic support check that can establish a missing role.
+                    retry_reqs: list[Requirement] = []
+                    retry_hits: list[list[LexicalSearchHit]] = []
+                    for req in reqs:
+                        if req.id not in dense_checks:
+                            continue
+                        dense_hits, failure = dense_checks[req.id]
+                        dense_inputs = {(pdfs[hit.document][0].document_id, hit.input_id) for hit in dense_hits}
+                        bound = [
+                            ev for ev in verified[req.id] if (ev.document_id, ev.input_id) in dense_inputs
+                        ]
+                        if bound:
+                            used_dense.add(req.id)
+                            if req.id in fused_with_lexical:
+                                fused.add(req.id)
+                        if not bound or (
+                            req.planning_reason is None and not any(verify_claim(req, ev) for ev in bound)
+                        ):
+                            failure = failure or "dense_insufficient"
+                        if failure:
+                            fallback_reasons.setdefault(req.id, []).append(failure)
+                            if decision_by_req[req.id].effective_route == "dense":
+                                lexical_fallback_reqs.add(req.id)
+                                hits = search_bm25(req, scopes[req.id])
+                                record_hits(req, hits)
+                                retry_reqs.append(req)
+                                retry_hits.append(hits)
+                            elif not bound:
+                                lexical_fallback_reqs.add(req.id)
+                    hydrate_round(retry_reqs, retry_hits)
+
                 all_keys = sorted(pdfs.keys(), key=lambda k: pdfs[k][0].document_id)
-                scoped = {
+                scoped: dict[str, Sequence[str]] = {
                     req.id: [k for k in soft_by_req.get(req.id, ()) if k in pdfs] or all_keys
                     for req in active
                 }
-                hydrate_round(active, [search(req, scoped[req.id]) for req in active])
+                run_pass(active, scoped)
 
                 wider = [req for req in active if set(scoped[req.id]) != set(all_keys)]
                 if wider and not budget.exhausted:
                     fallback_used = True
-                    hydrate_round(wider, [search(req, all_keys) for req in wider])
+                    run_pass(wider, {req.id: all_keys for req in wider})
                 elif wider:
                     budget_blocked.update(req.id for req in wider)
 

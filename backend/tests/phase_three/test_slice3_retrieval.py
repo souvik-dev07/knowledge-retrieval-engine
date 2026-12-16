@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 
+import pytest
 from botocore.exceptions import ClientError
 
 from aws.payroll import Pricing, Usage, UsageLedger
@@ -374,7 +375,9 @@ def test_slice3_throttle_and_budget_exceeded_fall_back_to_lexical(tmp_path: Path
         # 1. Throttled Bedrock -> 1 attempt max (no retries) + clean lexical fallback
         throttled_stub = _make_bedrock_stub(_unit_vec(30), fail_code="ThrottlingException")
         titan = TitanEmbeddingClient(bedrock_client=throttled_stub, config=TitanEmbeddingConfig(max_attempts=4))
-        embedder = TitanQueryEmbedder(titan)
+        embedder = TitanQueryEmbedder(titan, ledger=UsageLedger(), query_budget=Usage(
+            calls=1, input_tokens=100, cost_usd=Decimal("0.01"),
+        ))
         retriever = Slice3Retriever(commits, knowledge, lexical, boundary, dense=dense, embedder=embedder)
         res = retriever.execute(
             _auth("ws_1"),
@@ -475,3 +478,164 @@ def test_slice3_unweighted_rrf_deduplicates_deterministically():
     )
     fused = rrf_fuse([bm_a, bm_b], [dn_b], k=60, limit=10)
     assert [(h.document, h.input_id) for h in fused] == [("doc2", "in2"), ("doc1", "in1")]
+
+@pytest.mark.parametrize("missing", ["ledger", "budget", "pricing"])
+def test_query_embedding_requires_accounting_before_dispatch(missing, monkeypatch):
+    bedrock = _make_bedrock_stub(_unit_vec(5))
+    titan = TitanEmbeddingClient(bedrock_client=bedrock, config=TitanEmbeddingConfig(max_attempts=4))
+    if missing == "pricing":
+        monkeypatch.setattr("phase2.embedding.titan.lookup_rate", lambda *_: None)
+    embedder = TitanQueryEmbedder(
+        titan,
+        ledger=None if missing == "ledger" else UsageLedger(),
+        query_budget=None if missing == "budget" else Usage(calls=4, input_tokens=100, cost_usd=Decimal("0.01")),
+    )
+    result = embedder.embed_query("bounded coolant", workspace_id="ws_1", query_id="q")
+    assert result.vector is None
+    assert result.attempts == bedrock.calls == 0
+    assert result.reason == {
+        "ledger": "embedding_ledger_required", "budget": "embedding_budget_required", "pricing": "embedding_pricing_required",
+    }[missing]
+
+
+def test_query_embedding_caps_reused_query_id_at_one_attempt():
+    bedrock = _make_bedrock_stub(_unit_vec(5), tokens=4)
+    titan = TitanEmbeddingClient(bedrock_client=bedrock, config=TitanEmbeddingConfig(max_attempts=4))
+    embedder = TitanQueryEmbedder(
+        titan, ledger=UsageLedger(), query_budget=Usage(calls=4, input_tokens=100, cost_usd=Decimal("0.01")),
+    )
+    for expected in ("ok", "budget_exceeded"):
+        assert embedder.embed_query("bounded coolant", workspace_id="ws_1", query_id="q").status == expected
+    assert bedrock.calls == 1
+
+
+@pytest.mark.parametrize("failure", ["empty", "failed", "insufficient", "unavailable"])
+@pytest.mark.parametrize("route", ["dense", "hybrid_rrf"])
+def test_dense_search_falls_back_within_hard_scope(tmp_path, monkeypatch, failure, route):
+    from dataclasses import replace
+
+    commits, knowledge, lexical, dense, cache_path, pipeline, boundary = _build_env(tmp_path)
+    query = "Backup coolant pump runs at 450 RPM"
+    try:
+        for document in ("pump", "decoy"):
+            _publish_pdf_with_dense(
+                pipeline, tmp_path / "docs", cache_path, workspace_id="ws_1",
+                doc_id=document, filename=f"{document}.pdf", md=f"# Pump\n\n{query}.",
+                blocks=[
+                    {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": "Pump", "status": "evidence"},
+                    {"id": "b1", "type": "paragraph", "page": 1, "content": f"{query}.", "status": "evidence"},
+                ],
+                vectors_by_substring={}, default_vec=_unit_vec(40),
+            )
+        original_dense = dense.search
+
+        def failing_search(*args, **kwargs):
+            if failure == "failed":
+                raise OSError("Dense store offline")
+            if failure == "empty":
+                return []
+            return [replace(hit, payload_sha256="tampered") for hit in original_dense(*args, **kwargs)]
+
+        monkeypatch.setattr(dense, "search", failing_search)
+        original_lexical = lexical.search
+        lexical_calls = []
+
+        def counted_lexical(*args, **kwargs):
+            lexical_calls.append(kwargs["generation_by_document"])
+            return original_lexical(*args, **kwargs)
+
+        monkeypatch.setattr(lexical, "search", counted_lexical)
+        retriever = Slice3Retriever(
+            commits, knowledge, lexical, boundary, dense=None if failure == "unavailable" else dense,
+            embedder=SavedVectorQueryEmbedder({query: _unit_vec(40)}),
+        )
+        result = retriever.execute(_auth("ws_1"), Slice3QueryRequest(query=query, document_ids=("pump",), route=route))
+        assert result.status == "answered"
+        assert {ev.document_id for ev in result.evidence} == {"pump"}
+        assert {hit.document_id for hit in result.candidate_hits} == {"pump"}
+        assert result.route_decisions[0].effective_route == "bm25"
+        assert result.route_decisions[0].fallback_reason == f"dense_{failure}"
+        assert result.telemetry.lexical_fallback_used
+        assert result.telemetry.embedding_attempts == 0
+        assert len(lexical_calls) == 1
+        assert result.telemetry.hydrated_anchors <= 24
+    finally:
+        dense.close()
+        commits.close()
+        knowledge.close()
+
+
+def test_dense_valid_but_missing_required_literal_uses_bm25(tmp_path, monkeypatch):
+    commits, knowledge, lexical, dense, cache_path, pipeline, boundary = _build_env(tmp_path)
+    query = "Backup coolant pump runs at 450 RPM"
+    try:
+        for document, passage in {
+            "target": query,
+            "overview": "Emergency systems are maintained automatically",
+        }.items():
+            _publish_pdf_with_dense(
+                pipeline, tmp_path / "docs", cache_path, workspace_id="ws_1",
+                doc_id=document, filename=f"{document}.pdf", md=f"# Pump\n\n{passage}.",
+                blocks=[
+                    {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": "Pump", "status": "evidence"},
+                    {"id": "b1", "type": "paragraph", "page": 1, "content": f"{passage}.", "status": "evidence"},
+                ],
+                vectors_by_substring={}, default_vec=_unit_vec(40),
+            )
+        actual_search = dense.search
+
+        def partial_search(*args, **kwargs):
+            return [hit for hit in actual_search(*args, **kwargs) if hit.document == "overview"]
+
+        monkeypatch.setattr(dense, "search", partial_search)
+        retriever = Slice3Retriever(
+            commits, knowledge, lexical, boundary, dense=dense,
+            embedder=SavedVectorQueryEmbedder({query: _unit_vec(40)}),
+        )
+        result = retriever.execute(_auth("ws_1"), Slice3QueryRequest(query=query, route="dense"))
+        assert result.status == "answered"
+        assert {ev.document_id for ev in result.evidence} == {"overview", "target"}
+        assert {ev.document_id for ev in result.claim_evidence} == {"target"}
+        decision = result.route_decisions[0]
+        assert decision.effective_route == "dense_with_bm25_fallback"
+        assert "dense_insufficient" in decision.fallback_reasons
+        assert decision.dense_searched and decision.bm25_searched
+
+        from scripts.benchmark_phase3_slice3 import _audit_passages
+
+        pointers = {pointer.document_id: pointer for pointer in commits.list_active_pointers("ws_1")}
+        artifacts = {
+            doc_id: json.loads(commits.canonical_publication(pointer).chunked) for doc_id, pointer in pointers.items()
+        }
+        blocks = {doc_id: artifact["blocks"] for doc_id, artifact in artifacts.items()}
+        filenames = {doc_id: artifact["filename"] for doc_id, artifact in artifacts.items()}
+        assert _audit_passages(result, blocks, filenames, pointers) > 0
+        overview = next(ev for ev in result.evidence if ev.document_id == "overview")
+        altered = (overview.passages[0].model_copy(update={"text": "unbound excerpt"}), *overview.passages[1:])
+        corrupted = overview.model_copy(update={"passages": altered, "text": "\n".join(p.text for p in altered)})
+        with pytest.raises(ValueError, match="Unbound canonical passage"):
+            _audit_passages(result.model_copy(update={"evidence": (corrupted,)}), blocks, filenames, pointers)
+    finally:
+        dense.close()
+        commits.close()
+        knowledge.close()
+
+
+def test_slice3_replay_distinguishes_type_content_and_complete_oracle():
+    from scripts.benchmark_phase3_slice3 import _oracle_abstention, _target_rank
+
+    target = {"document_id": "report", "page": 6, "evidence_type": "table", "anchors": ["maximum", "450 RPM"]}
+    ranked = [
+        ("report", "table", {5: "maximum 450 RPM", 6: "maximum", 7: "450 RPM"}),
+        ("other", "table", {6: "Maximum 450 RPM"}),
+        ("report", "narrative", {6: "Maximum 450 RPM"}),
+        ("report", "table", {6: "Maximum 450 RPM"}),
+    ]
+    assert _target_rank(target, ranked[:-1], strict=True) is None
+    assert _target_rank(target, ranked, strict=True) == 4
+    assert _target_rank(target, ranked, strict=False) == 3
+    assert not _oracle_abstention({"unanswerable": False}, [], "insufficient_evidence")
+    assert not _oracle_abstention({"unanswerable": False}, [True, False], "insufficient_evidence")
+    assert not _oracle_abstention({"unanswerable": True}, [True, True], "insufficient_evidence")
+    assert not _oracle_abstention({"unanswerable": False}, [True, True], "unavailable")
+    assert _oracle_abstention({"unanswerable": False}, [True, True], "insufficient_evidence")

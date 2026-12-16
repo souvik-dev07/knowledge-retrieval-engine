@@ -14,7 +14,7 @@ RequirementKind = Literal["lookup", "narrative", "compare", "unbound"]
 CoverageStatus = Literal["supported", "missing", "unavailable", "unsupported", "ambiguous", "over_budget", "conflicting"]
 QueryStatus = Literal["answered", "partial", "insufficient_evidence", "unavailable"]
 RetrievalRoute = Literal["bm25", "dense", "hybrid_rrf", "adaptive"]
-EffectiveRoute = Literal["bm25", "dense", "hybrid_rrf", "dataset_discovery_only"]
+EffectiveRoute = Literal["bm25", "dense", "hybrid_rrf", "dense_with_bm25_fallback", "dataset_discovery_only", "none"]
 EmbeddingStatus = Literal["not_needed", "ok", "cached", "budget_exceeded", "throttled", "unavailable", "invalid"]
 
 
@@ -119,6 +119,9 @@ class RouteDecision(BaseModel, frozen=True):
     effective_route: EffectiveRoute
     reason: str
     fallback_reason: str | None = None
+    fallback_reasons: tuple[str, ...] = ()
+    bm25_searched: bool = False
+    dense_searched: bool = False
 
 
 class Slice3QueryRequest(BaseModel):

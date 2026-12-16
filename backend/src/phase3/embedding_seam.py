@@ -17,6 +17,7 @@ from phase2.embedding.titan import (
     TITAN_V2_MAX_INPUT_TOKENS,
     TitanEmbeddingClient,
     TitanEmbeddingError,
+    TitanEmbeddingPricingUnavailable,
     TitanEmbeddingThrottled,
     validate_embedding_vector,
 )
@@ -97,14 +98,16 @@ class TitanQueryEmbedder:
                 reason="query_token_limit_exceeded",
             )
 
-        scope: Scope | None = None
-        if self._ledger is not None:
-            scope = Scope(workspace_id, f"phase3_query:{query_id}")
-            if self._query_budget is not None:
-                try:
-                    self._ledger.configure(scope, self._query_budget)
-                except ValueError:
-                    pass
+        if self._ledger is None:
+            return QueryEmbeddingOutcome(status="unavailable", reason="embedding_ledger_required")
+        if self._query_budget is None:
+            return QueryEmbeddingOutcome(status="unavailable", reason="embedding_budget_required")
+
+        scope = Scope(workspace_id, f"phase3_query:{query_id}")
+        try:
+            self._ledger.configure(scope, replace(self._query_budget, calls=min(1, self._query_budget.calls)))
+        except ValueError:
+            return QueryEmbeddingOutcome(status="unavailable", reason="embedding_budget_conflict")
 
         try:
             res = self._client.embed(
@@ -113,24 +116,19 @@ class TitanQueryEmbedder:
                 ledger=self._ledger,
                 scope=scope,
             )
-            cost_usd = "0"
-            cost_uncertain = False
-            input_tokens = res.input_tokens or 0
-            if self._ledger is not None and scope is not None:
-                snap = self._ledger.snapshot(scope)
-                total = snap.confirmed + snap.uncertain
-                cost_usd = str(total.cost_usd)
-                cost_uncertain = snap.uncertain.calls > 0 or snap.uncertain.cost_usd > Decimal(0)
-                input_tokens = total.input_tokens
+            snap = self._ledger.snapshot(scope)
+            total = snap.confirmed + snap.uncertain
             return QueryEmbeddingOutcome(
                 vector=res.vector,
                 status="ok",
                 attempts=res.attempts,
-                input_tokens=input_tokens,
-                cost_usd=cost_usd,
-                cost_uncertain=cost_uncertain,
+                input_tokens=total.input_tokens,
+                cost_usd=str(total.cost_usd),
+                cost_uncertain=snap.uncertain.calls > 0,
                 latency_ms=(perf_counter() - started) * 1000.0,
             )
+        except TitanEmbeddingPricingUnavailable:
+            return QueryEmbeddingOutcome(status="unavailable", reason="embedding_pricing_required")
         except BudgetExceeded as exc:
             return QueryEmbeddingOutcome(
                 status="budget_exceeded",
@@ -146,26 +144,18 @@ class TitanQueryEmbedder:
         self,
         status: EmbeddingStatus,
         started: float,
-        scope: Scope | None,
+        scope: Scope,
         reason: str,
     ) -> QueryEmbeddingOutcome:
-        attempts = 1
-        cost_usd = "0"
-        cost_uncertain = False
-        input_tokens = 0
-        if self._ledger is not None and scope is not None:
-            snap = self._ledger.snapshot(scope)
-            total = snap.confirmed + snap.uncertain
-            attempts = total.calls
-            input_tokens = total.input_tokens
-            cost_usd = str(total.cost_usd)
-            cost_uncertain = snap.uncertain.calls > 0 or snap.uncertain.cost_usd > Decimal(0)
+        assert self._ledger is not None
+        snap = self._ledger.snapshot(scope)
+        total = snap.confirmed + snap.uncertain
         return QueryEmbeddingOutcome(
             status=status,
-            attempts=attempts,
-            input_tokens=input_tokens,
-            cost_usd=cost_usd,
-            cost_uncertain=cost_uncertain,
+            attempts=total.calls,
+            input_tokens=total.input_tokens,
+            cost_usd=str(total.cost_usd),
+            cost_uncertain=snap.uncertain.calls > 0,
             latency_ms=(perf_counter() - started) * 1000.0,
             reason=reason,
         )
