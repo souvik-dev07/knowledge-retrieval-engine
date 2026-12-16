@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from contextlib import ExitStack, closing
+from contextlib import ExitStack, closing, contextmanager
 from decimal import Decimal
 from hashlib import sha256
 import json
@@ -229,20 +229,20 @@ def _differences(route: dict, bm25: dict) -> dict:
     return differences
 
 
-def benchmark(archive: Path) -> dict:
+def _frozen_cases(archive: Path) -> list[dict]:
     raw = (archive / "benchmark_cases.json").read_bytes()
     if sha256(raw).hexdigest() != FROZEN_BENCHMARK_SHA256:
         raise ValueError("Frozen benchmark hash mismatch")
-    cases = json.loads(raw)["cases"]
-    query_vectors = json.loads((archive / "store/query_vectors.json").read_text(encoding="utf-8"))
+    return json.loads(raw)["cases"]
 
+
+@contextmanager
+def dense_replay_workspace(archive: Path):
     with TemporaryDirectory() as folder, ExitStack() as stack:
         root = Path(folder)
         copy2(archive / "store/commits.sqlite", root / "saved.sqlite")
         saved = stack.enter_context(closing(PublicationCommitStore(root / "saved.sqlite")))
         saved_pointers = saved.list_active_pointers(SAVED_WORKSPACE)
-        if {t["document_id"] for c in cases for t in c["expected_targets"]} - {p.document_id for p in saved_pointers}:
-            raise ValueError("Missing frozen commit pointers")
         saved_doc_vectors = _load_saved_vectors_by_input(
             copytree(archive / "store/qdrant", root / "saved-qdrant"), saved_pointers,
         )
@@ -250,7 +250,7 @@ def benchmark(archive: Path) -> dict:
         commits = stack.enter_context(closing(PublicationCommitStore(root / "commits.sqlite")))
         knowledge = stack.enter_context(closing(KnowledgeMapStore(root / "map.sqlite")))
         lexical = BM25LexicalIndexStore(path=root / "bm25")
-        dense = QdrantDenseIndexStore(path=root / "qdrant")
+        dense = stack.enter_context(closing(QdrantDenseIndexStore(path=root / "qdrant")))
         cache_path = root / "titan_cache.json"
         datasets = stack.enter_context(closing(DatasetRegistry(root / "datasets.sqlite")))
         provider = JsonlDatasetProvider(datasets)
@@ -355,6 +355,16 @@ def benchmark(archive: Path) -> dict:
             if p.kind == "document"
             for record in lexical.list_generation_records(WORKSPACE, p.search_key, p.bm25_generation)
         }
+        yield commits, knowledge, lexical, boundary, dense, provider, pointers, canonical, filenames, records
+
+
+def benchmark(archive: Path) -> dict:
+    cases = _frozen_cases(archive)
+    query_vectors = json.loads((archive / "store/query_vectors.json").read_text(encoding="utf-8"))
+    with dense_replay_workspace(archive) as environment:
+        commits, knowledge, lexical, boundary, dense, _, pointers, canonical, filenames, records = environment
+        if {target["document_id"] for case in cases for target in case["expected_targets"]} - pointers.keys():
+            raise ValueError("Missing frozen commit pointers")
         embedder = SavedVectorQueryEmbedder(query_vectors)
         retriever = Slice3Retriever(commits, knowledge, lexical, boundary, dense=dense, embedder=embedder)
         caller = TrustedAuthContext(

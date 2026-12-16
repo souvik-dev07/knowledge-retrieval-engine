@@ -1,5 +1,8 @@
 # Phase 3 Slice 6 Full System Offline Qualification Report
 
+> **Historical report. The claimed end-to-end metrics and gates are invalid for comparison.**
+> The 20-case matrices mix direct executor controls with query results, assign synthetic latency, give manually selected sources ranking credit, and treat substrings and partial answers as correct. The PDFs in that arm are synthetic canonical fixtures. The cited revocation result was measured after a tombstone had already been applied, and the synthesis spy did not implement claim-atom presentation. The 64-case table came from the Slice 3 retriever and measures historical retrieval alone. The cost estimate omits document embeddings and native extraction. The original JSON is retained byte for byte. See the [corrected Slice 6 qualification](2026-12-16-phase3-slice6-corrected-report.md).
+
 **Date:** 2026-12-16  
 **Repository:** `souvik-dev07/knowledge-retrieval-engine` (`rebuild` at `ac9cc439dc8db16ba8b15b1b42865427716e0095`)  
 **Spec:** [0009-phase3-grounded-retrieval.md](../specs/0009-phase3-grounded-retrieval.md) (remains **Proposed**)  

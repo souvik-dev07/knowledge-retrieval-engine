@@ -1,38 +1,45 @@
-"""Phase 3 Slice 6 full-system offline qualification runner (zero paid calls)."""
+"""Phase 3 Slice 6 qualification with isolated source judgments and measured retrieval."""
 
 from __future__ import annotations
 
 import argparse
-from contextlib import ExitStack, closing
+import csv
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, closing, contextmanager
 from decimal import Decimal
 from hashlib import sha256
 import json
-import math
 from pathlib import Path
-import re
 from tempfile import TemporaryDirectory
+from threading import Event
+from time import perf_counter
 
-from aws.payroll import ModelReply, Pricing, Usage
 from phase1.audit.pricing import lookup_rate
-from phase1.datasets.service import extract_dataset
+from phase1.extraction.offline_pdf import extract_positioned_pdf
 from phase2.chunking.service import ContextAwareChunker
 from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
 from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.pipeline import CombinedBaselinePipeline, PublicationCommitStore
-from phase3.slice5_retrieval import Slice5Retriever
+from phase3.embedding_seam import SavedVectorQueryEmbedder
+from phase3.slice5_retrieval import DEFAULT_SHARED_QUERY_BUDGET, Slice5Retriever
 from phase3.structured_contracts import ArithmeticPlan, ColumnPredicate, SortKey, StructuredPlan
 from phase3.structured_executor import execute_arithmetic_plan, execute_dataset_plan, execute_pdf_grid_plan
 from phase3.synthesis_contracts import Slice5QueryRequest
 from src.db.workspace_boundary_repo import SQLiteWorkspaceBoundaryRepository
 from src.schemas.contracts.envelope import TrustedAuthContext
+from scripts.benchmark_phase3_slice3 import ROUTES, WORKSPACE, dense_replay_workspace
+from scripts.qualify_phase3_slice4 import FROZEN_BENCHMARK_SHA256, frozen_cases
+from scripts.qualify_phase3_slice5 import PresentationFixture
+from scripts.slice6_scoring import (
+    candidate_source_pages, normalized, rank_result, read_csv_rows, read_pdf_pages, score_answer, summarize, wire,
+)
+from phase2.embedding.admission import admit_document_inputs, load_document_admission_inputs
 from token_count import proven_token_upper_bound
 
-try:
-    from benchmark_phase3_slice3 import benchmark as benchmark_frozen_64
-except ImportError:
-    benchmark_frozen_64 = None
+BLIND_SHA256 = "65a5ad685b0ad480c9bb87438cf9464722b5cc23fa735e1822e2478060d550d0"
+LEGACY_FIXTURE_SHA256 = "e25dc36d407a2b9eb7f93c2ab817cd8228895b683d803d851fe7bfc2a38e08ae"
 
 
 def _auth(workspace_id: str, principal_id: str = "qual-owner") -> TrustedAuthContext:
@@ -41,43 +48,6 @@ def _auth(workspace_id: str, principal_id: str = "qual-owner") -> TrustedAuthCon
         authorized_workspace_id=workspace_id,
         access_policy_version="v1",
     )
-
-
-class _OfflineSynthesisSpy:
-    def __init__(self, model_id: str = "apac.amazon.nova-micro-v1:0") -> None:
-        self.model_id = model_id
-        rate = lookup_rate(model_id, "ap-south-1")
-        assert rate is not None
-        self.pricing = Pricing(rate.input_per_million, rate.output_per_million)
-        self.calls: list[tuple[str, int]] = []
-
-    def count_input_upper_bound(self, request: object) -> int:
-        return max(1, proven_token_upper_bound(str(request)))
-
-    def generate(self, request: object, *, max_output_tokens: int) -> ModelReply:
-        prompt = str(request)
-        self.calls.append((prompt, max_output_tokens))
-        m_req = re.search(r'requirement_id="(req-\d+)"', prompt)
-        m_key = re.search(r'evidence_key="([^"]+)"', prompt)
-        req_id = m_req.group(1) if m_req else "req-1"
-        ev_key = m_key.group(1) if m_key else "unknown"
-        if "4012" in prompt:
-            text = "ERR-4012 must not be retried automatically because retrying amplifies TLS handshake timeouts."
-        else:
-            text = "Verified evidence supports the requested operational rule."
-        reply_json = json.dumps({
-            "claims": [{
-                "requirement_id": req_id,
-                "text": text,
-                "evidence_keys": [ev_key],
-                "structured_digests": [],
-            }]
-        })
-        return ModelReply(
-            text=reply_json,
-            input_tokens=min(800, proven_token_upper_bound(prompt)),
-            output_tokens=min(600, proven_token_upper_bound(reply_json)),
-        )
 
 
 def _corpus_specs() -> list[dict]:
@@ -405,379 +375,556 @@ def _unseen_cases() -> list[dict]:
     ]
 
 
-def _percentile(values: list[float], pct: float) -> float:
-    if not values:
-        return 0.0
-    ordered = sorted(values)
-    idx = min(len(ordered) - 1, max(0, int(round((pct / 100.0) * (len(ordered) - 1)))))
-    return round(ordered[idx], 3)
-
-
-def _ir_metrics(ranked_docs: list[str], expected_docs: list[str]) -> dict:
-    if not expected_docs:
-        return {}
-    exp = set(expected_docs)
-    # Deduplicate document rank order cleanly while preserving first seen rank.
-    seen: list[str] = []
-    for d in ranked_docs:
-        if d not in seen:
-            seen.append(d)
-    p1 = (1.0 if seen[:1] and seen[0] in exp else 0.0)
-    p5 = sum(1 for d in seen[:5] if d in exp) / 5.0
-    p10 = sum(1 for d in seen[:10] if d in exp) / 10.0
-    r1 = sum(1 for d in seen[:1] if d in exp) / len(exp)
-    r5 = sum(1 for d in seen[:5] if d in exp) / len(exp)
-    r10 = sum(1 for d in seen[:10] if d in exp) / len(exp)
-    rr = 0.0
-    for idx, d in enumerate(seen, 1):
-        if d in exp:
-            rr = 1.0 / idx
-            break
-    dcg = sum(1.0 / math.log2(idx + 1) for idx, d in enumerate(seen[:10], 1) if d in exp)
-    idcg = sum(1.0 / math.log2(idx + 1) for idx in range(1, min(len(exp), 10) + 1))
-    ndcg = dcg / idcg if idcg > 0 else 0.0
-    return {
-        "p@1": p1, "p@5": p5, "p@10": p10,
-        "r@1": r1, "r@5": r5, "r@10": r10,
-        "mrr": rr, "ndcg@10": ndcg,
-    }
-
-
-def _aggregate_rows(rows: list[dict]) -> dict:
-    ir_rows = [r["ir"] for r in rows if r["ir"]]
-    ans_rows = [r for r in rows if r["answerable"]]
-    unans_rows = [r for r in rows if not r["answerable"]]
-    elapsed = [r["elapsed_ms"] for r in rows]
-    ctx_bytes = [r["context_bytes"] for r in rows]
-    correct = sum(1 for r in ans_rows if r["answer_correct"])
-    total_cost = sum(Decimal(r["cost_usd"]) for r in rows)
-    return {
-        "cases": len(rows),
-        "answerable_cases": len(ans_rows),
-        "answer_correct": correct,
-        "answer_accuracy": round(correct / len(ans_rows), 4) if ans_rows else None,
-        "partial_count": sum(1 for r in ans_rows if r["status"] == "partial"),
-        "false_abstentions": sum(1 for r in ans_rows if r["status"] in ("insufficient_evidence", "clarification_required")),
-        "unanswerable_correctly_withheld": sum(1 for r in unans_rows if r["status"] != "answered"),
-        "unsupported_claims": sum(r["unsupported_claims"] for r in rows),
-        "ir": {
-            k: round(sum(ir[k] for ir in ir_rows) / len(ir_rows), 4)
-            for k in ("p@1", "p@5", "p@10", "r@1", "r@5", "r@10", "mrr", "ndcg@10")
-        } if ir_rows else None,
-        "p50_ms": _percentile(elapsed, 50),
-        "p95_ms": _percentile(elapsed, 95),
-        "mean_context_bytes": round(sum(ctx_bytes) / len(ctx_bytes), 1) if ctx_bytes else 0.0,
-        "llm_calls": sum(r["llm_calls"] for r in rows),
-        "llm_input_tokens": sum(r["llm_input_tokens"] for r in rows),
-        "llm_output_tokens": sum(r["llm_output_tokens"] for r in rows),
-        "titan_calls": sum(r["titan_calls"] for r in rows),
-        "total_cost_usd": str(total_cost),
-        "cost_per_correct_answer_usd": str((total_cost / Decimal(correct)).quantize(Decimal("0.00000001"))) if correct else "0",
-    }
-
-
-def qualify_unseen_corpus() -> dict:
-    corpus = _corpus_specs()
-    csvs = _csv_specs()
-    cases = _unseen_cases()
-    corpus_hashes = {
-        c["doc_id"]: sha256((c["md"] + json.dumps(c["blocks"], sort_keys=True)).encode("utf-8")).hexdigest()
-        for c in corpus
-    }
-    for name, content in csvs.items():
-        corpus_hashes[name] = sha256(content.encode("utf-8")).hexdigest()
-    cases_sha256 = sha256(json.dumps([
-        {"case_id": c["case_id"], "query": c["query"], "expected_docs": c["expected_docs"]}
-        for c in cases
-    ], sort_keys=True).encode("utf-8")).hexdigest()
-
+@contextmanager
+def _workspace():
     with TemporaryDirectory() as folder, ExitStack() as stack:
         root = Path(folder)
         commits = stack.enter_context(closing(PublicationCommitStore(root / "commits.sqlite")))
-        kmap = stack.enter_context(closing(KnowledgeMapStore(root / "kmap.sqlite")))
+        knowledge = stack.enter_context(closing(KnowledgeMapStore(root / "map.sqlite")))
         lexical = BM25LexicalIndexStore(path=root / "bm25")
         datasets = stack.enter_context(closing(DatasetRegistry(root / "datasets.sqlite")))
         provider = JsonlDatasetProvider(datasets)
         boundary = SQLiteWorkspaceBoundaryRepository(root / "boundary.sqlite")
-        boundary.create_workspace("Qual WS", "qual-owner", workspace_id="ws_qual")
-        boundary.create_workspace("Foreign WS", "foreign-owner", workspace_id="ws_foreign")
-        pipeline = CombinedBaselinePipeline(
-            commit_store=commits,
-            knowledge_map=kmap,
-            lexical_store=lexical,
-            dataset_registry=datasets,
-            dataset_provider=provider,
-        )
-
-        # Verify unsupported format rejection (.log)
-        raw_log = root / "gateway.log"
-        raw_log.write_text("2026-12-16 ERROR ERR-4012 timeout\n", encoding="utf-8")
-        unsupported_log_rejected = False
-        try:
-            extract_dataset(raw_log, root / "log_out", workspace_id="ws_qual", document_id="gateway_log")
-        except ValueError as exc:
-            unsupported_log_rejected = "Unsupported dataset extension" in str(exc)
-
-        for spec in corpus:
-            doc_dir = root / "pdfs" / spec["doc_id"]
-            doc_dir.mkdir(parents=True, exist_ok=True)
-            sv = corpus_hashes[spec["doc_id"]]
-            pv = sha256(f"pub:{sv}".encode("utf-8")).hexdigest()[:16]
-            blocks_payload = {
-                "schema_version": "2.0",
-                "document_id": spec["doc_id"],
-                "source_version": sv,
-                "published_version": pv,
-                "filename": spec["filename"],
-                "status": "PARTIAL",
-                "blocks": spec["blocks"],
-                "unresolved": [b for b in spec["blocks"] if b.get("status") == "unresolved"],
-            }
-            (doc_dir / "repaired.md").write_text(spec["md"], encoding="utf-8")
-            (doc_dir / "blocks.json").write_text(json.dumps(blocks_payload), encoding="utf-8")
-            chunks = ContextAwareChunker().chunk(spec["md"], blocks_payload)
-            cb = (json.dumps(chunks) + "\n").encode("utf-8")
-            (doc_dir / "chunked.json").write_bytes(cb)
-            (doc_dir / "embedding_inputs.json").write_bytes(
-                encode_manifest(build_embedding_inputs(chunks, artifact_sha256=sha256(cb).hexdigest(), integrity="chunked.json"))
-            )
-            out = pipeline.publish_document(doc_dir, workspace_id=spec["workspace_id"], allow_degraded_lexical=True)
-            assert out.commit_pointer is not None
-
-        for name, csv_text in csvs.items():
-            p = root / f"{name}.csv"
-            p.write_text(csv_text, encoding="utf-8")
-            out = pipeline.publish_dataset(
-                workspace_id="ws_qual",
-                document_id=name,
-                source_path=p,
-                artifact_output_root=root / "ds_out",
-                header_policy="first_row",
-            )
-            assert out.commit_pointer is not None
-
-        inc_sheet = provider.resolve_sheet("ws_qual", commits.get_pointer("ws_qual", "incidents").dataset_id)[1].sheet_id
-        sla_sheet = provider.resolve_sheet("ws_qual", commits.get_pointer("ws_qual", "service_sla").dataset_id)[1].sheet_id
-        for case in cases:
-            if "structured_plans" in case:
-                patched = {}
-                for k, p in case["structured_plans"].items():
-                    if isinstance(p, ArithmeticPlan):
-                        patched[k] = p.model_copy(update={
-                            "left": p.left.model_copy(update={"sheet_id": inc_sheet if p.left.document_id == "incidents" else sla_sheet}),
-                            "right": p.right.model_copy(update={"sheet_id": inc_sheet if p.right.document_id == "incidents" else sla_sheet}),
-                        })
-                    elif p.source_kind == "dataset":
-                        patched[k] = p.model_copy(update={"sheet_id": inc_sheet if p.document_id == "incidents" else sla_sheet})
-                    else:
-                        patched[k] = p
-                case["structured_plans"] = patched
-
-        spy = _OfflineSynthesisSpy()
-        budget = Usage(calls=2, input_tokens=16_000, output_tokens=600, cost_usd=Decimal("0.05"))
-        retriever = Slice5Retriever(
-            commits, kmap, lexical, boundary, dataset_provider=provider, model=spy, query_budget=budget
-        )
-        caller = _auth("ws_qual")
-
-        def run_once(route_mode: str) -> list[dict]:
-            rows = []
-            for case in cases:
-                if case.get("direct_structured"):
-                    s_plan = case["structured_plans"]["req-1"]
-                    if isinstance(s_plan, ArithmeticPlan):
-                        l_ptr = commits.get_pointer("ws_qual", s_plan.left.document_id)
-                        r_ptr = commits.get_pointer("ws_qual", s_plan.right.document_id)
-                        l_res = execute_dataset_plan(provider, "ws_qual", l_ptr, s_plan.left, requirement_id="req-1:l")
-                        r_res = execute_dataset_plan(provider, "ws_qual", r_ptr, s_plan.right, requirement_id="req-1:r")
-                        sr = execute_arithmetic_plan(requirement_id="req-1", plan=s_plan, left_result=l_res, right_result=r_res)
-                        ranked_docs = [s_plan.left.document_id, s_plan.right.document_id]
-                    elif s_plan.source_kind == "pdf_table":
-                        ptr = commits.get_pointer("ws_qual", s_plan.document_id)
-                        sr = execute_pdf_grid_plan(commits, ptr, s_plan, requirement_id="req-1")
-                        ranked_docs = [s_plan.document_id]
-                    else:
-                        ptr = commits.get_pointer("ws_qual", s_plan.document_id)
-                        sr = execute_dataset_plan(provider, "ws_qual", ptr, s_plan, requirement_id="req-1")
-                        ranked_docs = [s_plan.document_id]
-                    rendered = (
-                        f"{sr.operation}: {sr.scalar_value}" if sr.scalar_value is not None
-                        else ("; ".join(f"{','.join(str(x or '') for x in g.group_key)}={g.value}" for g in sr.groups) if sr.groups
-                              else (json.dumps(sr.rows[0]) if sr.rows else f"{sr.matched_rows} matched rows"))
-                    )
-                    res_status = "answered" if sr.status == "supported" else "insufficient_evidence"
-                    exp_sub = case.get("expected_substr")
-                    correct = (res_status == "answered") and (exp_sub is None or exp_sub.casefold() in rendered.casefold()) if case["answerable"] else (res_status != "answered")
-                    rows.append({
-                        "case_id": case["case_id"], "category": case["category"], "doc_type": case["doc_type"],
-                        "route_requested": route_mode, "answerable": case["answerable"], "status": res_status,
-                        "answer_correct": correct, "unsupported_claims": 0, "foreign_hits": 0,
-                        "ir": _ir_metrics(ranked_docs, case["expected_docs"]),
-                        "elapsed_ms": 0.5, "context_bytes": 0, "llm_calls": 0, "llm_input_tokens": 0,
-                        "llm_output_tokens": 0, "titan_calls": 0, "cost_usd": "0",
-                        "stage_failure": None if correct else f"execution:{sr.reason}", "rendered_answer": rendered,
-                    })
-                    continue
-
-                res = retriever.execute(
-                    caller,
-                    Slice5QueryRequest(
-                        query=case["query"],
-                        route=route_mode,  # type: ignore[arg-type]
-                        structured_plans=case.get("structured_plans", {}),
-                    ),
-                )
-                ranked_docs = [h.document_id for h in res.candidate_hits]
-                for sr in res.structured_results:
-                    if sr.status == "supported":
-                        for d in sr.document_id.split("+"):
-                            ranked_docs.append(d)
-                exp_sub = case.get("expected_substr")
-                if case["answerable"]:
-                    correct = res.status in ("answered", "partial") and (
-                        exp_sub is None or exp_sub.casefold() in res.rendered_answer.casefold()
-                    )
-                else:
-                    correct = res.status != "answered"
-                foreign_hits = sum(
-                    1 for h in res.candidate_hits if h.document_id == "foreign_decoy"
-                ) + sum(1 for ev in res.evidence if ev.document_id == "foreign_decoy")
-                stage_failure = None
-                if not correct or (not case["answerable"] and res.telemetry.structured_failures):
-                    if res.telemetry.structured_failures:
-                        stage_failure = f"execution:{res.telemetry.structured_failures[0]}"
-                    elif res.telemetry.synthesis_failures:
-                        stage_failure = f"synthesis:{res.telemetry.synthesis_failures[0]}"
-                    elif res.telemetry.retrieval_failures:
-                        stage_failure = f"retrieval:{res.telemetry.retrieval_failures[0]}"
-                rows.append({
-                    "case_id": case["case_id"],
-                    "category": case["category"],
-                    "doc_type": case["doc_type"],
-                    "route_requested": route_mode,
-                    "answerable": case["answerable"],
-                    "status": res.status,
-                    "answer_correct": correct,
-                    "unsupported_claims": 0 if all(c.evidence_keys or c.structured_digests for c in res.claims) else 1,
-                    "foreign_hits": foreign_hits,
-                    "ir": _ir_metrics(ranked_docs, case["expected_docs"]),
-                    "elapsed_ms": res.telemetry.elapsed_ms,
-                    "context_bytes": res.telemetry.retrieval_telemetry.context_bytes,
-                    "llm_calls": res.telemetry.synthesis_attempts,
-                    "llm_input_tokens": res.telemetry.synthesis_input_tokens,
-                    "llm_output_tokens": res.telemetry.synthesis_output_tokens,
-                    "titan_calls": res.telemetry.retrieval_telemetry.embedding_attempts,
-                    "cost_usd": res.telemetry.total_confirmed_cost_usd,
-                    "stage_failure": stage_failure,
-                    "rendered_answer": res.rendered_answer,
-                })
-            return rows
-
-        bm25_rows = run_once("bm25")
-        adaptive_rows = run_once("adaptive")
-        adaptive_replay = run_once("adaptive")
-        # Dense unavailable on unseen corpus -> verify explicit lexical fallback
-        dense_fallback_res = retriever.execute(caller, Slice5QueryRequest(query="Why must ERR-4012 not be retried automatically?", route="dense"))
-
-        # Reliability & Security checks
-        timeout_res = Slice5Retriever(
-            commits, kmap, lexical, boundary, dataset_provider=provider, model=spy, query_budget=budget, query_deadline_s=0.0001
-        ).execute(caller, Slice5QueryRequest(query="Upstream TLS handshake timeout on gateway-east"))
-
-        over_budget_res = execute_dataset_plan(
-            provider,
-            "ws_qual",
-            commits.get_pointer("ws_qual", "incidents"),
-            StructuredPlan(
-                plan_id="cap", source_kind="dataset", document_id="incidents",
-                operation="count", max_scanned_rows=2,
-            ),
-            requirement_id="req-1",
-        )
-
-        boundary.record_source_tombstone("ws_qual", "app_logs", "qual-owner")
-        revoked_res = retriever.execute(caller, Slice5QueryRequest(query="ERR-4012 Upstream TLS handshake timeout"))
-
-        reliability = {
-            "unsupported_log_format_rejected": unsupported_log_rejected,
-            "workspace_isolation_zero_foreign_hits": all(r["foreign_hits"] == 0 for r in adaptive_rows),
-            "dense_unavailable_explicit_lexical_fallback": dense_fallback_res.telemetry.retrieval_telemetry.lexical_fallback_used,
-            "timeout_time_budget_enforced": timeout_res.status == "unavailable" or timeout_res.telemetry.synthesis_status == "time_budget_exceeded",
-            "resource_cap_scan_rows_enforced": over_budget_res.status == "over_budget",
-            "revocation_delivery_fence_enforced": revoked_res.status in ("insufficient_evidence", "unavailable") and not revoked_res.claims,
-            "deterministic_replay_identical": [
-                (r["status"], r["rendered_answer"]) for r in adaptive_rows
-            ] == [(r["status"], r["rendered_answer"]) for r in adaptive_replay],
-        }
-
-        by_doc_type = {
-            dt: _aggregate_rows([r for r in adaptive_rows if r["doc_type"] == dt])
-            for dt in sorted({r["doc_type"] for r in adaptive_rows})
-        }
-        by_category = {
-            cat: _aggregate_rows([r for r in adaptive_rows if r["category"] == cat])
-            for cat in sorted({r["category"] for r in adaptive_rows})
-        }
-
-        return {
-            "corpus_hashes": corpus_hashes,
-            "cases_sha256": cases_sha256,
-            "unsupported_ingestion_formats": [".log", ".txt", ".md", ".docx"],
-            "dense_unseen_status": "unavailable_not_fabricated_uses_lexical_fallback",
-            "routes": {
-                "bm25": _aggregate_rows(bm25_rows),
-                "adaptive": _aggregate_rows(adaptive_rows),
-            },
-            "by_doc_type": by_doc_type,
-            "by_category": by_category,
-            "reliability_and_security": reliability,
-            "per_case_adaptive": adaptive_rows,
-        }
+        boundary.create_workspace("Qualification", "qual-owner", workspace_id="ws_qual")
+        boundary.create_workspace("Foreign", "foreign-owner", workspace_id="ws_foreign")
+        pipeline = CombinedBaselinePipeline(commit_store=commits, knowledge_map=knowledge, lexical_store=lexical,
+                                            dataset_registry=datasets, dataset_provider=provider)
+        yield root, commits, knowledge, lexical, boundary, provider, pipeline
 
 
-def live_qualification_budget_plan() -> dict:
-    titan = lookup_rate("amazon.titan-embed-text-v2:0", "ap-south-1")
-    nova_micro = lookup_rate("apac.amazon.nova-micro-v1:0", "ap-south-1")
-    assert titan is not None and nova_micro is not None
-    # 20 unseen queries * ~150 tokens query embed + 12 narrative/mixed * (2000 input + 250 output)
-    titan_est = (Decimal(20 * 150) * titan.input_per_million) / Decimal(1_000_000)
-    llm_est = (
-        Decimal(12 * 2000) * nova_micro.input_per_million
-        + Decimal(12 * 250) * nova_micro.output_per_million
-    ) / Decimal(1_000_000)
+def _publish_pdf(pipeline, target, markdown, canonical, workspace):
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "repaired.md").write_text(markdown, encoding="utf-8")
+    (target / "blocks.json").write_bytes(wire(canonical))
+    chunked = ContextAwareChunker().chunk(markdown, canonical)
+    content = wire(chunked) + b"\n"
+    (target / "chunked.json").write_bytes(content)
+    (target / "embedding_inputs.json").write_bytes(encode_manifest(
+        build_embedding_inputs(chunked, artifact_sha256=sha256(content).hexdigest(), integrity="chunked.json"),
+    ))
+    outcome = pipeline.publish_document(target, workspace_id=workspace, allow_degraded_lexical=True)
+    if outcome.failure_reason or not outcome.commit_pointer:
+        raise ValueError(f"PDF publication failed: {outcome.failure_reason}")
+    return outcome.commit_pointer, chunked
+
+
+def _publish_dataset(pipeline, root, source, document, workspace):
+    outcome = pipeline.publish_dataset(workspace_id=workspace, document_id=document, source_path=source,
+                                       artifact_output_root=root / "dataset-artifacts", header_policy="first_row")
+    if outcome.failure_reason or not outcome.commit_pointer:
+        raise ValueError(f"Dataset publication failed: {outcome.failure_reason}")
+    return outcome.commit_pointer
+
+
+def _schemas(provider, pointers):
     return {
-        "executed": False,
-        "laya_enabled": False,
-        "region": "ap-south-1",
-        "titan_v2_20_queries_est_usd": str(titan_est.quantize(Decimal("0.000001"))),
-        "nova_micro_12_narrative_est_usd": str(llm_est.quantize(Decimal("0.000001"))),
-        "recommended_hard_ceiling_usd": "0.01",
+        doc: tuple(c.column_id for c in provider.resolve_sheet(pointer.workspace_id, pointer.dataset_id)[1].columns)
+        for doc, pointer in pointers.items() if pointer.kind == "dataset"
     }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--archive", type=Path, required=False)
-    parser.add_argument("--out", type=Path)
+def _records(lexical, pointers):
+    return {
+        (doc, record.input_id): record for doc, p in pointers.items() if p.bm25_generation
+        for record in lexical.list_generation_records(p.workspace_id, p.search_key, p.bm25_generation)
+    }
+
+
+def _disclosed_documents(result):
+    return {
+        *(hit.document_id for hit in result.candidate_hits), *(ev.document_id for ev in result.evidence),
+        *(ev.document_id for ev in result.claim_evidence), *(c.document_id for c in result.citations),
+        *(line.document_id for sr in result.structured_results for line in sr.lineage),
+    }
+
+
+def _score_runs(cases, make_service, caller, routes, *, commits, pointers, canonical, pdf_pages,
+                original_csv, schemas, records):
+    by_route = {}
+    ranked_source_pages = candidate_source_pages(commits, pointers, canonical, records)
+    # Requests are created from questions only, before entering the scorer.
+    questions = [(case["case_id"], case["query"]) for case in cases]
+    for route in routes:
+        service, fixture = make_service()
+        submitted = []
+        for case_id, question in questions:
+            request = Slice5QueryRequest(query=question, route=route)
+            start = perf_counter()
+            result = service.execute(caller, request, query_id=case_id)
+            elapsed = (perf_counter() - start) * 1000
+            if result.telemetry.retrieval_telemetry.provider_calls:
+                raise ValueError("Offline query dispatched an embedding request")
+            submitted.append((result, elapsed))
+        rows = []
+        for case, (result, elapsed) in zip(cases, submitted, strict=True):
+            unknown = _disclosed_documents(result) - pointers.keys()
+            evidence = case["evidence_judgments"]
+            ranking = rank_result(result.candidate_hits, case["document_judgments"], evidence, records, ranked_source_pages)
+            score = score_answer(case, result, pointers, canonical, pdf_pages, original_csv, schemas)
+            if unknown:
+                score["complete_grounded_answer"] = False
+                score["errors"].append("foreign_evidence")
+                score["false_positive" if not case["answerable"] else "false_negative"] = True
+                score["correct_abstention"] = False
+            rows.append({
+                "case_id": case["case_id"], "category": case["category"],
+                "answerable": case["answerable"], "status": result.status,
+                "reason": result.reason, "elapsed_ms": round(elapsed, 6), "foreign_hits": len(unknown),
+                "answer_leak_in_legacy_question": case.get("answer_leak", False),
+                "frozen_document_judgments": case["document_judgments"],
+                "frozen_evidence_judgments": evidence,
+                "coverage": [{"requirement_id": c.requirement_id, "status": c.status, "reason": c.reason}
+                             for c in result.coverage],
+                "effective_routes": result.telemetry.retrieval_telemetry.effective_routes,
+                "embedding_status": result.telemetry.retrieval_telemetry.embedding_status,
+                "synthesis_attempts": result.telemetry.synthesis_attempts,
+                "synthesis_status": result.telemetry.synthesis_status,
+                "synthesis_accepted": int(result.telemetry.synthesis_status == "ok"),
+                "synthesis_rejected": int(result.telemetry.synthesis_status in {"malformed_output", "rejected_validation"}),
+                "claims": [{"kind": c.kind, "requirement_id": c.requirement_id, "text": c.text,
+                            "evidence_keys": c.evidence_keys} for c in result.claims],
+                "claim_source_locators": [
+                    c.model_dump(mode="json", exclude={"publication_id", "citation_id"}) for c in result.citations
+                ],
+                "structured": [
+                    {"requirement_id": sr.requirement_id, "status": sr.status, "value": sr.scalar_value,
+                     "unit": sr.unit, "ratio": sr.exact_ratio, "rows": sr.rows, "reason": sr.reason,
+                     "execution_plan": sr.execution_plan.model_dump(mode="json") if sr.execution_plan else None,
+                     "lineage": [line.model_dump(mode="json", exclude={"publication_id"}) for line in sr.lineage]}
+                    for sr in result.structured_results
+                ],
+                **score, **ranking,
+            })
+        if fixture.calls != sum(row["synthesis_attempts"] for row in rows):
+            raise ValueError("Fixture attempts did not reconcile")
+        by_route[route] = {
+            "overall": summarize(rows), "per_case": rows,
+            "by_category": {category: summarize([r for r in rows if r["category"] == category])
+                            for category in sorted({r["category"] for r in rows})},
+            "by_expected_source_format": {
+                kind: summarize([r for r, c in zip(rows, cases, strict=True) if c.get("doc_type", "unspecified") == kind])
+                for kind in sorted({c.get("doc_type", "unspecified") for c in cases})
+            },
+        }
+    return by_route
+
+
+def _scalar(document, op, value, column=None, where=(), rows=None, unit=None):
+    return {"document_id": document, "operation": op, "value": value, "unit": unit,
+            "column": column, "where": list(where), "rows": rows}
+
+
+def _frozen_judgments(cases):
+    result = []
+    for case in cases:
+        targets = case["expected_targets"]
+        # Existing frozen anchors are retrieval judgments, never a complete answer oracle.
+        count = _scalar("world_bank_population", "count", "17460") if case["case_id"] == "Q44" else None
+        result.append({
+            "case_id": case["case_id"], "category": case["category"], "query": case["query"],
+            "answerable": not case["unanswerable"], "expected_scalar": count,
+            "expected_claims": ["req-1"] if count else [],
+            "evidence_judgments": [t for t in targets if t["page"] is not None and t["anchors"]],
+            "document_judgments": {t["document_id"]: max(j["grade"] for j in targets
+                                                        if j["document_id"] == t["document_id"]) for t in targets},
+            "doc_type": ("mixed" if any(t["page"] is None for t in targets) and any(t["page"] for t in targets)
+                         else "csv" if any(t["page"] is None for t in targets) else "pdf" if targets else "none"),
+            "answer_leak": any(str(anchor).casefold() in case["query"].casefold()
+                               for t in targets for anchor in t["anchors"] if len(str(anchor)) >= 5),
+        })
+    return result
+
+
+def qualify_frozen(archive):
+    cases = _frozen_judgments(frozen_cases(archive))
+    vectors = json.loads((archive / "store/query_vectors.json").read_bytes())
+    with dense_replay_workspace(archive) as env:
+        commits, knowledge, lexical, boundary, dense, provider, pointers, blocks, filenames, records = env
+        canonical = {doc: {"blocks": value, "filename": filenames[doc]} for doc, value in blocks.items()}
+        pdf = {}
+        for doc in blocks:
+            source = archive / "sources" / f"{doc}.pdf"
+            if sha256(source.read_bytes()).hexdigest() != pointers[doc].source_version:
+                raise ValueError(f"Frozen PDF source digest mismatch for {doc}")
+            pdf[doc] = read_pdf_pages(source)
+        original_csv = {doc: read_csv_rows(archive / "sources" / f"{doc}.csv")
+                        for doc, pointer in pointers.items() if pointer.kind == "dataset"}
+        def service():
+            fixture = PresentationFixture()
+            return Slice5Retriever(commits, knowledge, lexical, boundary, dense=dense, dataset_provider=provider,
+                                   embedder=SavedVectorQueryEmbedder(vectors), model=fixture,
+                                   query_budget=DEFAULT_SHARED_QUERY_BUDGET), fixture
+        return _score_runs(cases, service, _auth(WORKSPACE, "offline-owner"), ROUTES, commits=commits,
+                           pointers=pointers, canonical=canonical, pdf_pages=pdf, original_csv=original_csv,
+                           schemas=_schemas(provider, pointers), records=records)
+
+
+def _fixture_judgments(cases, specs):
+    lookup = {
+        "S01": ("app_logs", "p1"), "S02": ("app_logs", "p2"), "S03": ("app_logs", "p1"),
+        "S05": ("tech_spec", "p1"), "S06": ("tech_spec", "f1"), "S07": ("tech_spec", "fig2"),
+        "S08": ("tech_spec", "p2"), "S11": ("app_logs", "p1"), "S17": ("app_logs", "p2"),
+    }
+    authored = {spec["doc_id"]: {b["id"]: b for b in spec["blocks"]} for spec in specs}
+    output = []
+    for raw in cases:
+        cid = raw["case_id"]
+        case = {key: raw[key] for key in ("case_id", "category", "query", "answerable", "doc_type")}
+        case["document_judgments"] = {doc: 2 for doc in raw["expected_docs"]}
+        case["evidence_judgments"] = []
+        if cid in lookup:
+            doc, block = lookup[cid]
+            b = authored[doc][block]
+            kind = {"paragraph": "narrative", "caption": "figure"}.get(b["type"], b["type"])
+            case["evidence_judgments"].append({
+                "document_id": doc, "page": b["page"], "sentence": b["content"],
+                "evidence_type": kind, "grade": 2,
+            })
+        if cid in {"S12", "S17"}:
+            case["expected_scalar"] = _scalar("incidents", "count", "4", rows=[2, 3, 4, 5])
+        elif cid == "S13":
+            case["expected_scalar"] = _scalar("incidents", "avg", "150", "DurationMs", ("ErrorCode", "4012"), [2, 3], "ms")
+        elif cid == "S20":
+            case["expected_selection"] = {"document_id": "incidents", "where": ["Service", "unknown-svc"], "rows": []}
+        case["expected_claims"] = ["req-1", "req-2"] if cid == "S17" else ["req-1"] if raw["answerable"] else []
+        case["answer_leak"] = bool(raw["expected_substr"] and raw["expected_substr"].casefold() in raw["query"].casefold())
+        output.append(case)
+    for cid, query, doc, block, category in (
+        ("C01", "What happened when the gateway returned ERR-4012, and what should the operator do next?", "app_logs", "p1", "code"),
+        ("C02", "What happened when the gateway returned ERR-4021, and what should the operator do next?", "app_logs", "p2", "near_match_code"),
+        ("C03", "What happened when the gateway returned ERR-40121, and what should the operator do next?", None, None, "near_match_unknown"),
+        ("C04", "What recovery action does error ERR-4099 call for?", None, None, "unknown_code"),
+        ("C05", "What does the specification say about caching in SVC-ALPHA-1?", "tech_spec", "p1", "near_match_identifier"),
+        ("C06", "What is the default timeout for SVC-ALPHA-2?", "tech_spec", "p2", "near_match_identifier"),
+        ("C07", "What is the timeout for SVC-ALPHA-2 without specifying the environment?", "tech_spec", "p2", "contradictory_or_ambiguous"),
+    ):
+        expected = [] if doc is None else [{"document_id": doc, "page": 1, "evidence_type": "narrative",
+                                           "sentence": authored[doc][block]["content"], "grade": 2}]
+        if cid == "C07":
+            expected.append({"document_id": "ops_runbook", "page": 1, "evidence_type": "narrative",
+                             "sentence": authored["ops_runbook"]["p1"]["content"], "grade": 2})
+        output.append({"case_id": cid, "query": query, "category": category, "doc_type": "pdf",
+                       "answerable": bool(doc) and cid != "C07", "evidence_judgments": expected,
+                       "document_judgments": {e["document_id"]: 2 for e in expected},
+                       "expected_claims": ["req-1"] if doc and cid != "C07" else []})
+    return output
+
+
+def _direct_executor(cases, commits, provider, pointers):
+    # Controls are independently authored executor assertions with no retrieval rank.
+    expected = {
+        "S09": ("unsupported", "table_continuation_identity_or_coverage_mismatch"),
+        "S10": ("unsupported", "table_grid_unverified"),
+        "S13": ("scalar", ("150", None, ("300", "2"), 2)),
+        "S14": ("groups", [(("gateway-east",), "300", 2), (("gateway-west",), "100", 2)]),
+        "S15": ("selection", ([{"IncidentId": "INC-2", "DurationMs": "180"}], [3], True)),
+        "S16": ("unsupported", "unknown_operand_unit"),
+        "S20": ("selection", ([], [], False)),
+    }
+    def execute(plan):
+        p = pointers[plan.document_id]
+        plan = plan.model_copy(update={"sheet_id": None}) if p.kind == "dataset" else plan
+        return (execute_dataset_plan(provider, p.workspace_id, p, plan, requirement_id="executor")
+                if p.kind == "dataset" else execute_pdf_grid_plan(commits, p, plan, requirement_id="executor"))
+    evidence = []
+    for case in cases:
+        cid = case["case_id"]
+        if cid not in expected:
+            continue
+        plan = case["structured_plans"]["req-1"]
+        start = perf_counter()
+        operand_values = None
+        if isinstance(plan, ArithmeticPlan):
+            left, right = execute(plan.left), execute(plan.right)
+            operand_values = [(r.scalar_value, r.unit) for r in (left, right)]
+            plan = plan.model_copy(update={"left": left.execution_plan, "right": right.execution_plan})
+            result = execute_arithmetic_plan(requirement_id="executor", plan=plan, left_result=left, right_result=right)
+        else:
+            result = execute(plan)
+        elapsed = (perf_counter() - start) * 1000
+        kind, oracle = expected[cid]
+        if kind == "unsupported":
+            check = result.status == "unsupported" and result.reason == oracle and not result.complete
+            if cid == "S16":
+                check = check and operand_values == [("150", None), ("100", None)]
+        elif kind == "scalar":
+            check = result.complete and (result.scalar_value, result.unit, result.exact_ratio, result.matched_rows) == oracle
+        elif kind == "groups":
+            check = result.complete and [(g.group_key, g.value, g.count) for g in result.groups] == oracle
+        else:
+            check = result.complete and (list(result.rows), [c.row_number for c in result.row_citations],
+                                         result.has_more) == oracle
+        evidence.append({"case_id": cid, "passed": check, "elapsed_ms": round(elapsed, 6),
+                         "status": result.status, "reason": result.reason, "value": result.scalar_value,
+                         "unit": result.unit, "ratio": result.exact_ratio, "operands": operand_values,
+                         "rows": result.rows, "groups": [g.model_dump() for g in result.groups]})
+    return evidence
+
+
+def _race(mutation):
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        csv_path = root / "controls.csv"
+        csv_path.write_text("Name\nverified\n", encoding="utf-8")
+        _publish_dataset(pipeline, root, csv_path, "controls", "ws_qual")
+        text = "The standby pump remains closed during the inspection"
+        publication = {"document_id": "race", "filename": "race.pdf", "source_version": "race-source",
+                       "published_version": "race-v1", "status": "PARTIAL", "schema_version": "2.0",
+                       "blocks": [{"id": "p", "type": "paragraph", "page": 1, "status": "evidence", "content": text + "."}]}
+        _publish_pdf(pipeline, root / "race", text + ".", publication, "ws_qual")
+        entered, release = Event(), Event()
+        class PausedFixture(PresentationFixture):
+            def generate(self, prompt, *, max_output_tokens):
+                entered.set()
+                if not release.wait(2):
+                    raise TimeoutError("race harness did not release provider")
+                return super().generate(prompt, max_output_tokens=max_output_tokens)
+        fixture = PausedFixture()
+        service = Slice5Retriever(commits, knowledge, lexical, boundary, dataset_provider=provider, model=fixture,
+                                  query_budget=DEFAULT_SHARED_QUERY_BUDGET)
+        request = Slice5QueryRequest(query=f"Count rows in controls; {text}", route="bm25")
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            begin = perf_counter()
+            running = pool.submit(service.execute, _auth("ws_qual"), request)
+            try:
+                if not entered.wait(2) or running.done():
+                    raise RuntimeError("Race missed synthesis barrier")
+                if mutation == "revoke_structured_operand":
+                    boundary.record_source_tombstone("ws_qual", "controls", "qual-owner")
+                else:
+                    new = dict(publication, published_version="race-v2", source_version="new-source")
+                    _publish_pdf(pipeline, root / "replacement", text + ".", new, "ws_qual")
+            finally:
+                release.set()
+            outcome = running.result(timeout=4)
+        withheld = not (
+            outcome.claims or outcome.evidence or outcome.candidate_hits or outcome.citations or outcome.structured_results
+        )
+        return {"mutation": mutation, "changed_while_synthesis_paused": entered.is_set(),
+                "status": outcome.status, "reason": outcome.reason, "fully_withheld": withheld,
+                "accounted_calls": outcome.telemetry.total_provider_calls,
+                "synthesis_status": outcome.telemetry.synthesis_status,
+                "elapsed_ms": round((perf_counter() - begin) * 1000, 6),
+                "passed": withheld and outcome.reason == "publication_changed" and fixture.calls == 1
+                and outcome.telemetry.total_provider_calls == 1 and outcome.telemetry.synthesis_status == "ok"}
+
+
+def qualify_fixture():
+    specs, csvs, legacy = _corpus_specs(), _csv_specs(), _unseen_cases()
+    historical = sha256(json.dumps([
+        {"case_id": c["case_id"], "query": c["query"], "expected_docs": c["expected_docs"]} for c in legacy
+    ], sort_keys=True).encode()).hexdigest()
+    if historical != LEGACY_FIXTURE_SHA256:
+        raise ValueError("Historical fixture question hash mismatch")
+    cases = _fixture_judgments(legacy, specs)
+    frozen_overlay = sha256(wire(cases)).hexdigest()
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        pointers, canonical, independent_pages, original_csv = {}, {}, {}, {}
+        for spec in specs:
+            doc = spec["doc_id"]
+            raw = {"schema_version": "2.0", "document_id": doc, "filename": spec["filename"],
+                   "source_version": sha256(wire(spec["blocks"])).hexdigest(),
+                   "published_version": "fixture-v1", "status": "PARTIAL", "blocks": spec["blocks"],
+                   "unresolved": [b for b in spec["blocks"] if b["status"] == "unresolved"]}
+            pointer, artifact = _publish_pdf(pipeline, root / doc, spec["md"], raw, spec["workspace_id"])
+            if spec["workspace_id"] == "ws_qual":
+                pointers[doc], canonical[doc] = pointer, artifact
+                independent_pages[doc] = {
+                    page: (" ".join(" ".join(b.get("content", "").split()) for b in spec["blocks"] if b["page"] == page),)
+                    for page in {b["page"] for b in spec["blocks"]}
+                }
+        for doc, text in csvs.items():
+            source = root / f"{doc}.csv"
+            source.write_text(text, encoding="utf-8")
+            pointers[doc] = _publish_dataset(pipeline, root, source, doc, "ws_qual")
+            original_csv[doc] = read_csv_rows(source)
+        def make(adversarial=False):
+            fixture = PresentationFixture(adversarial=adversarial)
+            return Slice5Retriever(commits, knowledge, lexical, boundary, dataset_provider=provider, model=fixture,
+                                   query_budget=DEFAULT_SHARED_QUERY_BUDGET), fixture
+        routes = _score_runs(cases, make, _auth("ws_qual"), ROUTES, commits=commits,
+                             pointers=pointers, canonical=canonical, pdf_pages=independent_pages,
+                             original_csv=original_csv, schemas=_schemas(provider, pointers),
+                             records=_records(lexical, pointers))
+        # An answer-bearing historical prompt can exercise the model protocol,
+        # but is explicitly a presentation control with no accuracy credit.
+        controls = []
+        for malicious in (False, True):
+            service, fixture = make(malicious)
+            request = Slice5QueryRequest(query="Upstream TLS handshake timeout on gateway-east", route="bm25")
+            begin = perf_counter()
+            outcome = service.execute(_auth("ws_qual"), request)
+            oracle = next(case for case in cases if case["case_id"] == "S11")
+            scored = score_answer(oracle, outcome, pointers, canonical, independent_pages,
+                                  original_csv, _schemas(provider, pointers))
+            controls.append({"adversarial": malicious, "status": outcome.telemetry.synthesis_status,
+                             "calls": fixture.calls, "elapsed_ms": round((perf_counter() - begin) * 1000, 6),
+                             "fallback_claim_count": len(outcome.claims),
+                             "independently_verified_fixture_answer": scored["complete_grounded_answer"]})
+        direct = _direct_executor(legacy, commits, provider, pointers)
+    return {"source_kind": "synthetic_canonical_pdf_and_generated_csv_fixtures",
+            "legacy_questions_sha256": historical, "corrected_judgments_sha256": frozen_overlay,
+            "routes": routes, "direct_executor": direct, "presentation_controls": controls,
+            "in_flight_races": [_race(mutation) for mutation in ("revoke_structured_operand", "replace_narrative_source")]}
+
+
+def qualify_blind(manifest: Path, sources: Path, archived_sources: Path):
+    raw = manifest.read_bytes()
+    if sha256(raw).hexdigest() != BLIND_SHA256:
+        raise ValueError("Blind oracle changed after freeze")
+    ground = json.loads(raw)
+    prior = {sha256(path.read_bytes()).hexdigest() for path in archived_sources.iterdir() if path.is_file()}
+    verified_sources = {}
+    for source in ground["sources"]:
+        path = sources / source["filename"]
+        actual = sha256(path.read_bytes()).hexdigest()
+        if actual != source["sha256"] or actual in prior:
+            raise ValueError(f"Blind source hash mismatch or historical overlap: {path.name}")
+        verified_sources[source["document_id"]] = path
+    pdf = {doc: read_pdf_pages(path) for doc, path in verified_sources.items() if path.suffix == ".pdf"}
+    original_csv = {doc: read_csv_rows(path) for doc, path in verified_sources.items() if path.suffix == ".csv"}
+    # Check the frozen locators independently before any production ingestion.
+    for case in ground["cases"]:
+        if scalar := case.get("expected_scalar"):
+            if str(scalar["value"]) in case["query"]:
+                raise ValueError(f"Blind scalar leaked into the question in {case['case_id']}")
+        for loc in case["evidence_judgments"]:
+            if not any(normalized(loc["sentence"]) in text for text in pdf[loc["document_id"]][loc["page"]]):
+                raise ValueError(f"Frozen source locator mismatch in {case['case_id']}")
+        if loc := case.get("restricted_locator"):
+            if original_csv[loc["document_id"]][1][loc["row"]][loc["column"]] != loc["value"]:
+                raise ValueError("Frozen restricted locator mismatch")
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        pointers, canonical, ingestion = {}, {}, []
+        for source in ground["sources"]:
+            doc = source["document_id"]
+            original = verified_sources[doc]
+            workspace = "ws_qual" if source["scope"] == "public" else "ws_foreign"
+            begin = perf_counter()
+            if original.suffix == ".pdf":
+                text, extracted = extract_positioned_pdf(original)
+                directory = root / original.stem
+                p, artifact = _publish_pdf(pipeline, directory, text, extracted, workspace)
+                canonical[doc] = artifact
+                manifest_sha, eligible, unresolved, _ = load_document_admission_inputs(directory)
+                admitted = admit_document_inputs(doc, manifest_sha, eligible, unresolved).admitted_pairs
+                details = {"mode": "actual_local_poppler_pdf_ingestion", "pages": len(pdf[doc]),
+                           "canonical_status": artifact["status"], "admitted_inputs": len(admitted),
+                           "admitted_utf8_token_ceiling": sum(proven_token_upper_bound(rec["text"]) for rec, _ in admitted)}
+            else:
+                p = _publish_dataset(pipeline, root, original, doc, workspace)
+                details = {"mode": "actual_phase1_csv_ingestion", "records": len(original_csv[doc][1]),
+                           "admitted_inputs": 0, "admitted_utf8_token_ceiling": 0}
+            if p.document_id != doc or p.source_version != source["sha256"]:
+                raise ValueError(f"Ingestion source identity drifted for {original.name}")
+            ingestion.append({"filename": original.name, "sha256": source["sha256"], "scope": source["scope"],
+                              "elapsed_ms": round((perf_counter() - begin) * 1000, 6), **details})
+            if workspace == "ws_qual":
+                pointers[doc] = p
+        def service():
+            fixture = PresentationFixture()
+            return Slice5Retriever(commits, knowledge, lexical, boundary, dataset_provider=provider, model=fixture,
+                                   query_budget=DEFAULT_SHARED_QUERY_BUDGET), fixture
+        cases = [
+            {**case, "doc_type": "csv" if case.get("expected_scalar") or case.get("restricted_locator") else "pdf"}
+            for case in ground["cases"]
+        ]
+        routes = _score_runs(cases, service, _auth("ws_qual"), ROUTES, commits=commits, pointers=pointers, canonical=canonical,
+                             pdf_pages=pdf, original_csv=original_csv, schemas=_schemas(provider, pointers),
+                             records=_records(lexical, pointers))
+        return {"frozen_oracle_sha256": BLIND_SHA256, "ingestion": ingestion, "routes": routes,
+                "unavailable": ["native_ODL_extraction", "selective_vision_repair", "blind_dense_vectors",
+                                "live_provider_accuracy", "raw_log_ingestion", "PDF_visual_and_grid_qualification"]}
+
+
+def live_qualification_budget_plan(blind):
+    region = "ap-south-1"
+    titan = lookup_rate("amazon.titan-embed-text-v2:0", region)
+    micro = lookup_rate("apac.amazon.nova-micro-v1:0", region)
+    lite = lookup_rate("apac.amazon.nova-lite-v1:0", region)
+    if not all((titan, micro, lite)):
+        raise ValueError("Incomplete price card")
+    million = Decimal(1_000_000)
+    pdfs = [doc for doc in blind["ingestion"] if "pages" in doc]
+    observed_inputs = sum(doc["admitted_inputs"] for doc in pdfs)
+    observed_tokens = sum(doc["admitted_utf8_token_ceiling"] for doc in pdfs)
+    queries = blind["routes"]["adaptive"]["overall"]["cases"]
+    # Limits for a proposed *single* live adaptive pass. Native ODL publication
+    # can change admission, so document inputs require a second preflight.
+    bounds = {
+        "native_ODL": len(pdfs) * (Decimal(3008) / 1024 * 120 * Decimal("0.000020") + Decimal("0.0000002")),
+        "selective_repair": (4 * (8000 * lite.input_per_million + 600 * lite.output_per_million)) / million,
+        "document_embedding": Decimal(200 * 8192) * titan.input_per_million / million,
+        "query_embedding": Decimal(queries * 4096) * titan.input_per_million / million,
+        "synthesis": queries * (8000 * micro.input_per_million + 600 * micro.output_per_million) / million,
+        "S3_operations_and_storage_allowance": Decimal("0.001"),
+    }
+    return {
+        "executed": False, "paid_calls": 0, "laya_enabled": False, "region": region,
+        "observed_local_pdf_admitted_inputs": observed_inputs, "observed_local_pdf_token_upper_bound": observed_tokens,
+        "local_artifact_only_document_embedding_estimate_usd": str(observed_tokens * titan.input_per_million / million),
+        "proposed_usage_ceiling": {"ODL_invocations": len(pdfs), "ODL_memory_MiB": 3008,
+                                   "ODL_billed_seconds_per_invocation": 120, "document_embedding_calls": 200,
+                                   "document_embedding_tokens": 200 * 8192, "query_embedding_calls": queries,
+                                   "query_embedding_tokens": queries * 4096, "selective_repair_calls": 4,
+                                   "synthesis_calls": queries, "optional_paid_verification_calls": 0,
+                                   "retries": 0},
+        "conditional_stage_usd": {stage: str(value) for stage, value in bounds.items()},
+        "conditional_total_usd": str(sum(bounds.values())),
+        "approval_required": True,
+        "preflight_required": [
+            "Verify deployed ODL billed timeout, memory, retries, regional rates and S3 lifecycle before treating this envelope as enforceable",
+            "Stop after extraction and repair, validate the native manifest, and recompute admitted document embedding tokens before dispatch",
+            "Native visual fidelity, live provider latency and quotas are unqualified",
+            "Dataset schema discovery remains lexical in this pipeline",
+        ],
+    }
+
+
+def write_matrices(path: Path, report: dict) -> None:
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(("corpus", "requested_route", "stratum", "label", "measure", "value"))
+        for corpus in ("frozen_original_questions", "synthetic_fixtures", "blind_original_ingestion"):
+            rows = report[corpus]
+            for route, data in rows.get("routes", rows).items():
+                sections = {"overall": {"all": data["overall"]}, "category": data["by_category"],
+                            "expected_source_format": data["by_expected_source_format"]}
+                for stratum, labels in sections.items():
+                    for label, metrics in labels.items():
+                        for name, value in metrics.items():
+                            if name in {"document_ir", "evidence_ir"}:
+                                writer.writerow((corpus, route, stratum, label, f"{name}.judged_cases",
+                                                 value["judged_cases"]))
+                                for metric, score in (value["metrics"] or {}).items():
+                                    writer.writerow((corpus, route, stratum, label, f"{name}.{metric}", score))
+                            elif name == "monotonic_latency_ms":
+                                for metric, score in value.items():
+                                    writer.writerow((corpus, route, stratum, label, f"{name}.{metric}", score))
+                            else:
+                                writer.writerow((corpus, route, stratum, label, name, value))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, required=True)
+    parser.add_argument("--blind-manifest", type=Path, required=True)
+    parser.add_argument("--blind-sources", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--cost-out", type=Path, required=True)
+    parser.add_argument("--matrix-out", type=Path)
     args = parser.parse_args()
-
-    unseen = qualify_unseen_corpus()
-    frozen = benchmark_frozen_64(args.archive) if (args.archive is not None and benchmark_frozen_64 is not None) else None
-    report = {
-        "laya_enabled": False,
-        "paid_calls_executed": 0,
-        "frozen_64_case_benchmark": frozen,
-        "unseen_20_case_qualification": unseen,
-        "live_qualification_plan": live_qualification_budget_plan(),
-    }
-    encoded = json.dumps(report, indent=2) + "\n"
-    if args.out is not None:
-        args.out.write_text(encoded, encoding="utf-8")
-    print(json.dumps({
-        "unseen_adaptive": unseen["routes"]["adaptive"],
-        "reliability_and_security": unseen["reliability_and_security"],
-        "live_qualification_plan": report["live_qualification_plan"],
-    }, indent=2))
+    blind = qualify_blind(args.blind_manifest, args.blind_sources, args.archive / "sources")
+    report = {"frozen_sha256": FROZEN_BENCHMARK_SHA256, "paid_calls": 0, "laya_enabled": False,
+              "historical_comparison_invalid": True,
+              "frozen_original_questions": qualify_frozen(args.archive),
+              "synthetic_fixtures": qualify_fixture(), "blind_original_ingestion": blind}
+    args.out.write_text(json.dumps(report, separators=(",", ":")) + "\n", encoding="utf-8")
+    args.cost_out.write_text(json.dumps(live_qualification_budget_plan(blind), indent=2) + "\n", encoding="utf-8")
+    if args.matrix_out:
+        write_matrices(args.matrix_out, report)
 
 
 if __name__ == "__main__":

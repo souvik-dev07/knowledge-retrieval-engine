@@ -1,0 +1,462 @@
+"""Independent source and ranking checks for Slice 6 qualification only."""
+
+from __future__ import annotations
+
+import csv
+from decimal import Decimal
+from fractions import Fraction
+from hashlib import sha256
+import json
+from math import log2
+from pathlib import Path
+import re
+from statistics import mean
+from unicodedata import normalize
+
+from pypdf import PdfReader
+
+KS = (1, 3, 5, 10)
+_HIT = re.compile(r"^(`{3,})text\n(.*?)\n\1$", re.M | re.S)
+
+
+def normalized(value: str) -> str:
+    return " ".join(normalize("NFKC", value).split())
+
+
+def wire(value) -> bytes:
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode()
+
+
+def _fraction(value):
+    try:
+        return Fraction(str(value).replace(",", ""))
+    except (ValueError, ZeroDivisionError, TypeError):
+        return None
+
+
+def _paragraphs(text):
+    return re.split(r'(?<=[.!?])\s+(?=[A-Z“"\[])', normalized(text))
+
+
+def ir_metrics(grades: list[int], judged: list[int]) -> dict | None:
+    """One distinct judged unit per rank, zero gain for missing or duplicate units."""
+    if not judged:
+        return None
+    ideal = sorted(judged, reverse=True)
+    first = next((i for i, grade in enumerate(grades, 1) if grade), None)
+    metrics = {"MRR": 1 / first if first else 0.0}
+    for k in KS:
+        observed = grades[:k]
+        found = sum(grade > 0 for grade in observed)
+        def dcg(values):
+            return sum((2**grade - 1) / log2(i + 2) for i, grade in enumerate(values))
+        metrics.update({
+            f"Precision@{k}": found / k, f"Recall@{k}": found / len(judged),
+            f"nDCG@{k}": dcg(observed) / dcg(ideal[:k]),
+        })
+    return {name: round(value, 6) for name, value in metrics.items()}
+
+
+def rank_result(hits, documents, evidence, records, source_pages=None):
+    """Score candidate hits emitted by the retriever, never executor source selections."""
+    doc_rank = list(dict.fromkeys(hit.document_id for hit in hits))
+    distinct = list(dict.fromkeys((hit.document_id, hit.input_id) for hit in hits))
+    earned = set()
+    evidence_rank = []
+    for document_id, input_id in distinct:
+        record = records.get((document_id, input_id))
+        possible = []
+        if record:
+            for i, j in enumerate(evidence):
+                if (i in earned or document_id != j["document_id"] or j["page"] not in record.page_refs
+                        or record.evidence_type != j["evidence_type"]):
+                    continue
+                # Historical judgments supply anchors. Blind judgments supply a detached
+                # source sentence, checked word for word at the frozen page.
+                if source_pages is not None:
+                    text = source_pages.get((document_id, input_id), {}).get(j["page"], "")
+                else:
+                    text = record.text
+                text = normalized(text).casefold()
+                probes = [j["sentence"]] if "sentence" in j else j["anchors"]
+                if probes and all(re.search(r"(?<!\w)" + re.escape(normalized(probe).casefold()) + r"(?!\w)", text)
+                                  for probe in probes):
+                    possible.append((j["grade"], -i))
+        grade, index = max(possible, default=(0, 0))
+        if grade:
+            earned.add(-index)
+        evidence_rank.append({"document_id": document_id, "input_id": input_id, "grade": grade,
+                              "judgment": -index if grade else None})
+    return {
+        "document_ranking": doc_rank, "evidence_ranking": evidence_rank,
+        "document_ir": ir_metrics([documents.get(doc, 0) for doc in doc_rank], list(documents.values())),
+        "evidence_ir": ir_metrics([item["grade"] for item in evidence_rank], [j["grade"] for j in evidence]),
+    }
+
+
+def candidate_source_pages(commits, pointers, canonical, records):
+    """Bind ranked input text to its original physical pages in the admitted manifest."""
+    pages_by_input = {}
+    for document, artifact in canonical.items():
+        retained = commits.canonical_publication(pointers[document])
+        if retained is None:
+            raise ValueError(f"No retained artifact for {document}")
+        for entry in json.loads(retained.manifest)["inputs"]:
+            key = document, entry["id"]
+            record = records.get(key)
+            if record is None:
+                continue
+            pages: dict[int, list[str]] = {}
+            for span in entry["source"]["spans"]:
+                block = artifact["blocks"].get(str(span["block_id"]))
+                if not block or block.get("status") != "evidence":
+                    continue
+                content = block.get("content") or ""
+                ranges = block.get("source_spans") or [{"page": block.get("page"), "start": 0, "end": len(content)}]
+                for physical in ranges:
+                    start = max(span["start"], physical["start"])
+                    end = min(span["end"], physical["end"])
+                    if start < end and physical["page"] in record.page_refs:
+                        pages.setdefault(physical["page"], []).append(content[start:end])
+            pages_by_input[key] = {page: "\n".join(parts) for page, parts in pages.items()}
+            # A typed serialization may be the exact indexed evidence even when
+            # cell grids have no text offsets, provided its input has one page.
+            if len(record.page_refs) == 1 and record.evidence_type != "narrative":
+                pages_by_input[key] = {record.page_refs[0]: record.text}
+    return pages_by_input
+
+
+def read_pdf_pages(path: Path) -> dict[int, tuple[str, str]]:
+    """Read the untouched source using a different library from Poppler ingestion."""
+    return {i: (normalized(page.extract_text()), normalized(page.extract_text(extraction_mode="layout")))
+            for i, page in enumerate(PdfReader(path).pages, 1)}
+
+
+def read_csv_rows(path: Path):
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        header = tuple(reader.fieldnames or ())
+        rows = {}
+        while True:
+            source_row = reader.line_num + 1
+            row = next(reader, None)
+            if row is None:
+                return header, rows
+            rows[source_row] = row
+
+
+def audit_passage(part, pointer, artifact, pages):
+    c = part.citation
+    if not pointer or not artifact or (c.publication_id, c.source_version, c.published_version, c.artifact_sha256) != (
+        pointer.publication_id, pointer.source_version, pointer.published_version, pointer.canonical_digest,
+    ):
+        return "publication_mismatch"
+    location = c.model_dump(mode="json", exclude={"citation_id"})
+    expected_id = sha256(json.dumps([pointer.workspace_id, location], sort_keys=True).encode()).hexdigest()
+    if c.citation_id != expected_id:
+        return "citation_identity_mismatch"
+    block = artifact["blocks"].get(c.block_id)
+    if not block or block.get("status") != "evidence" or sha256(part.text.encode()).hexdigest() != c.passage_sha256:
+        return "canonical_digest_or_block_mismatch"
+    if c.start is not None and c.end is not None:
+        ranges = block.get("source_spans")
+        physically_bound = (block.get("page") == c.page if ranges is None else any(
+            span["page"] == c.page and span["start"] <= c.start < c.end <= span["end"] for span in ranges
+        ))
+        content = block.get("content") or ""
+        if (not physically_bound or not 0 <= c.start < c.end <= len(content) or content[c.start:c.end] != part.text):
+            return "canonical_span_mismatch"
+    elif c.row_index is not None and c.cell_coordinates:
+        # A printed table need not serialize into the same string as canonical rows.
+        # Score a table row conservatively by all coordinates and the original row.
+        rows = block.get("rows") or []
+        selected = [row for i, row in enumerate(rows, 1)
+                    if (row.get("row number", i) if isinstance(row, dict) else i) == c.row_index]
+        if len(selected) != 1 or any((r, p) != (c.row_index, c.page) for r, _, p in c.cell_coordinates):
+            return "canonical_grid_locator_mismatch"
+        raw = selected[0]
+        cells = raw["cells"] if isinstance(raw, dict) else raw
+        if any(not 1 <= col <= len(cells) for _, col, _ in c.cell_coordinates):
+            return "canonical_grid_locator_mismatch"
+        values = [cells[col-1] for _, col, _ in c.cell_coordinates]
+        sequence = normalized(" ".join(str(v.get("text", v.get("content", ""))) if isinstance(v, dict) else str(v)
+                                       for v in values))
+        if sequence and any(sequence in text for text in pages.get(c.page, ())):
+            return None
+        return "original_grid_row_unverified"
+    else:
+        return "missing_source_span"
+    if not any(normalized(part.text) in text for text in pages.get(c.page, ())):
+        return "original_passage_missing"
+    return None
+
+
+def _structured_display(sr):
+    """Parse deterministic output independently, using labels and exact tokens."""
+    if sr.operation == "select" or sr.operation == "group_by":
+        return None
+    unit = sr.unit
+    if unit == "%" and sr.source_kind == "dataset" and getattr(sr.execution_plan, "op", "delta") == "delta":
+        unit = "(fraction of 1, source format percent)"
+    return (f"{sr.operation} on {json.dumps(sr.document_id, ensure_ascii=False)} = {sr.scalar_value}"
+            f"{' ' + unit if unit else ''}. Scanned {sr.scanned_rows} rows. Matched {sr.matched_rows} rows.")
+
+
+def audit_scalar(result, expected, pointer, original, column_ids):
+    if not expected or not pointer or original is None or result.execution_plan is None:
+        return False
+    if (result.document_id, result.operation, result.unit, result.complete) != (
+        expected["document_id"], expected["operation"], expected["unit"], True,
+    ) or result.status != "supported":
+        return False
+    header, raw = original
+    if len(header) != len(column_ids):
+        return False
+    selectors = dict(zip(header, column_ids, strict=True))
+    plan = result.execution_plan
+    if not hasattr(plan, "predicates") or plan.document_id != pointer.document_id or plan.operation != result.operation:
+        return False
+    column = expected["column"]
+    condition = expected["where"]
+    target = selectors.get(column) if column else None
+    if plan.target_column != target:
+        return False
+    actual_filters = [(p.column, p.op, p.value) for p in plan.predicates]
+    if actual_filters != ([(selectors.get(condition[0]), "eq", condition[1])] if condition else []):
+        return False
+    if plan.group_by_columns or plan.select_columns or plan.cursor or plan.sort_keys:
+        return False
+    selected = [(i, row) for i, row in raw.items() if not condition or row[condition[0]] == condition[1]]
+    if expected["rows"] is not None and [i for i, _ in selected] != expected["rows"]:
+        return False
+    values = []
+    for _, row in selected:
+        if column and row[column] not in {"", "NA"}:
+            value = _fraction(row[column])
+            if value is None:
+                return False
+            values.append(value)
+    if result.operation == "count":
+        value = Fraction(len(selected) if column is None else len(values))
+    elif values and result.operation in {"sum", "avg", "min", "max"}:
+        value = {"sum": sum(values), "avg": sum(values) / len(values),
+                 "min": min(values), "max": max(values)}[result.operation]
+    else:
+        return False
+    if (_fraction(result.scalar_value) != value or _fraction(expected["value"]) != value
+            or not result.exact_ratio or _fraction(result.exact_ratio[0]) is None
+            or not _fraction(result.exact_ratio[1])
+            or _fraction(result.exact_ratio[0]) / _fraction(result.exact_ratio[1]) != value):
+        return False
+    if len(result.lineage) != 1:
+        return False
+    proof = result.lineage[0]
+    if (proof.document_id, proof.workspace_id, proof.publication_id, proof.artifact_id, proof.source_version,
+        proof.published_version, proof.sheet_id) != (
+        pointer.document_id, pointer.workspace_id, pointer.publication_id, pointer.dataset_artifact_id,
+        pointer.source_version, pointer.published_version, plan.sheet_id,
+    ):
+        return False
+    if (proof.scanned_rows, result.scanned_rows, result.expected_total_rows,
+        proof.matched_rows, result.matched_rows) != (len(raw), len(raw), len(raw), len(selected), len(selected)):
+        return False
+    if (proof.plan_digest != sha256(wire(plan.model_dump(mode="json", exclude={"cursor"}))).hexdigest()
+            or result.plan_digest != sha256(wire(plan.model_dump(mode="json"))).hexdigest()):
+        return False
+    used = [name for name in header if name == column or (condition and name == condition[0])]
+    if tuple(selectors[name] for name in used) != proof.column_ids:
+        return False
+    digest = sha256()
+    for index, row in selected:
+        cells = []
+        for name in used:
+            raw_value = row[name]
+            if not raw_value:
+                cells.append(["text", True, None, None])
+            else:
+                numeric = _fraction(raw_value)
+                kind = "number" if numeric is not None else "text"
+                display = str(Decimal(raw_value)) if kind == "number" else raw_value
+                cells.append([kind, False, display, None])
+        digest.update(sha256(wire([None, index, None, [], cells])).digest())
+    return proof.selection_sha256 == digest.hexdigest()
+
+
+def audit_empty_selection(result, expected, pointer, original, column_ids):
+    if not expected or expected["rows"] or pointer is None or original is None:
+        return False
+    header, rows = original
+    column, value = expected["where"]
+    plan = result.execution_plan
+    if (plan is None or result.document_id != expected["document_id"]
+            or plan.document_id != pointer.document_id or plan.operation != "select"
+            or not hasattr(plan, "predicates") or len(result.lineage) != 1
+            or column not in header or len(header) != len(column_ids) or plan.select_columns):
+        return False
+    column_id = column_ids[header.index(column)]
+    proof = result.lineage[0]
+    return (
+        [(p.column, p.op, p.value) for p in plan.predicates] == [(column_id, "eq", value)]
+        and not any(row[column] == value for row in rows.values())
+        and result.complete and result.status == "supported" and not result.rows and not result.row_citations
+        and result.scanned_rows == proof.scanned_rows == len(rows)
+        and result.matched_rows == proof.matched_rows == 0 and not result.has_more and not result.next_cursor
+        and proof.plan_digest == sha256(wire(plan.model_dump(mode="json", exclude={"cursor"}))).hexdigest()
+        and proof.column_ids == tuple(column_ids)
+        and proof.selection_sha256 == sha256(b"").hexdigest()
+        and (proof.publication_id, proof.artifact_id, proof.source_version, proof.published_version) == (
+            pointer.publication_id, pointer.dataset_artifact_id, pointer.source_version, pointer.published_version,
+        )
+    )
+
+
+def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas):
+    """Score complete typed answers and cross-verify every surfaced citation."""
+    claims, evidence, compared = result.claims, result.claim_evidence, {}
+    notes = []
+    citations = {c.citation_id: c for c in result.citations}
+    candidate_failures = {}
+    for ev in (*result.evidence, *evidence):
+        for part in ev.passages:
+            key = part.citation.citation_id
+            if key not in compared:
+                document = part.citation.document_id
+                compared[key] = audit_passage(part, pointers.get(document), canonical.get(document),
+                                              pdf_pages.get(document, {}))
+    for reason in compared.values():
+        if reason:
+            candidate_failures[reason] = candidate_failures.get(reason, 0) + 1
+    if len(citations) != len(result.citations):
+        notes.append("duplicate_citation")
+    if {cid for c in claims for cid in c.citation_ids} != citations.keys():
+        notes.append("extraneous_or_missing_citations")
+    found_sentences = set()
+    proved = []
+    for claim in claims:
+        if claim.kind == "calculation":
+            structured = [sr for sr in result.structured_results if sr.requirement_id == claim.requirement_id]
+            if (len(structured) != 1 or claim.citation_ids or claim.evidence_keys
+                    or claim.structured_digests != (structured[0].result_digest,)):
+                notes.append("unbound_calculation")
+                continue
+            sr = structured[0]
+            if (not audit_scalar(sr, case.get("expected_scalar"), pointers.get(sr.document_id),
+                                 csv_rows.get(sr.document_id), schemas.get(sr.document_id, ()))
+                    or claim.text != _structured_display(sr) or result.rendered_answer.count(claim.text) != 1):
+                notes.append("typed_value_operand_unit_or_lineage_mismatch")
+                continue
+        elif claim.kind == "selection":
+            matches = [sr for sr in result.structured_results if sr.requirement_id == claim.requirement_id]
+            if len(matches) != 1:
+                notes.append("unbound_selection")
+                continue
+            sr = matches[0]
+            label = json.dumps(sr.document_id, ensure_ascii=False)
+            display = f"select on {label}. Scanned {sr.scanned_rows} rows. Matched 0 rows. Showing 0 rows on this page."
+            if (claim.structured_digests != (sr.result_digest,) or claim.citation_ids or claim.evidence_keys
+                    or claim.text != display or result.rendered_answer.count(display) != 1
+                    or not audit_empty_selection(sr, case.get("expected_selection"), pointers.get(sr.document_id),
+                                                 csv_rows.get(sr.document_id), schemas.get(sr.document_id, ()))):
+                notes.append("selection_value_or_lineage_mismatch")
+                continue
+        elif claim.kind == "excerpt":
+            scoped = [ev for ev in evidence if ev.requirement_id == claim.requirement_id
+                      and f"{ev.document_id}:{ev.evidence_id}" in claim.evidence_keys]
+            parts = [p for ev in scoped for p in ev.passages]
+            bindings = {p.citation.citation_id: p.citation for p in parts}
+            if (tuple(f"{ev.document_id}:{ev.evidence_id}" for ev in scoped) != claim.evidence_keys
+                    or not parts or claim.structured_digests or set(claim.citation_ids) != bindings.keys()
+                    or any(citations.get(key) != value or compared.get(key) for key, value in bindings.items())):
+                notes.append("citation_binding_or_original_mismatch")
+                continue
+            expected_blocks = [f"Source {p.citation.document_id}, page {p.citation.page}\n{p.text}" for p in parts]
+            title, _, body = claim.text.partition("\n")
+            matches = list(_HIT.finditer(body))
+            if (title != "Verified source excerpts" or [m[2] for m in matches] != expected_blocks
+                    or _HIT.sub("", body).strip() or result.rendered_answer.count(claim.text) != 1):
+                notes.append("fabricated_or_altered_excerpt")
+                continue
+            found_sentences.update(
+                (p.citation.document_id, p.citation.page, normalized(sentence))
+                for p in parts for sentence in _paragraphs(p.text)
+            )
+        else:
+            notes.append("no_independent_answer_oracle_for_claim_kind")
+            continue
+        proved.append(claim.requirement_id)
+
+    positive = case["answerable"]
+    rendered = "\n".join(claim.text for claim in claims)
+    gaps = [f"{entry.requirement_id} ({entry.reason or entry.status})" for entry in result.coverage
+            if entry.status != "supported"]
+    if gaps:
+        rendered = "\n".join(filter(None, (rendered, "Requirements with insufficient verified support\n"
+                                           + ", ".join(gaps) + ".")))
+    permitted = {rendered or "Insufficient verified evidence."}
+    if result.status == "unavailable":
+        permitted.add(f"Unavailable ({result.reason}).")
+    if result.rendered_answer not in permitted:
+        notes.append("rendered_answer_contains_unbound_text")
+    emitted = bool(claims or result.citations or any(sr.status == "supported" for sr in result.structured_results))
+    emitted = emitted or "rendered_answer_contains_unbound_text" in notes
+    expected_sentences = {
+        (j["document_id"], j["page"], sentence)
+        for j in case["evidence_judgments"] if "sentence" in j for sentence in _paragraphs(j["sentence"])
+    }
+    full_oracle = bool(case.get("expected_scalar") or case.get("expected_selection") or expected_sentences)
+    relation = case.get("expected_relation")
+    relation_proved = relation is None or any(
+        (claim.requirement_id in proved and _paragraphs(claim.text)[0].casefold() == relation.casefold() + ".")
+        for claim in claims
+    )
+    expected_ids = case.get("expected_claims", [])
+    complete = (
+        positive and full_oracle and set(proved) == set(expected_ids) and len(proved) == len(expected_ids)
+        and expected_sentences <= found_sentences and relation_proved and not notes and result.status == "answered"
+        and len(claims) == len(proved) and bool(claims)
+    )
+    abstained = (not emitted and result.status in ("insufficient_evidence", "clarification_required")
+                 and not notes)
+    return {
+        "complete_grounded_answer": complete, "correct_abstention": not positive and abstained,
+        "false_positive": not positive and emitted, "false_negative": positive and not complete,
+        "incorrect_asserted_answer": positive and emitted and not complete,
+        "full_answer_oracle": full_oracle, "emitted_answer_material": emitted,
+        "independently_verified_claims": len(proved), "claim_count": len(claims), "errors": notes,
+        "citation_audit": {"checked": len(compared), "failed": sum(candidate_failures.values()),
+                           "failure_reasons": candidate_failures},
+    }
+
+
+def summarize(rows):
+    positives = sum(row["answerable"] for row in rows)
+    negatives = len(rows) - positives
+    def average_ir(key):
+        values = [r[key] for r in rows if r[key] is not None]
+        return {"judged_cases": len(values), "metrics": {
+            name: round(mean(v[name] for v in values), 6) for name in values[0]
+        } if values else None}
+    def percentile(p):
+        values = sorted(row["elapsed_ms"] for row in rows)
+        return round(values[min(len(values)-1, round((len(values)-1)*p))], 3) if values else None
+    def ratio(key, n):
+        return round(sum(row[key] for row in rows) / n, 6) if n else None
+    return {
+        "cases": len(rows), "answerable": positives, "unanswerable": negatives,
+        "positives_with_full_answer_oracle": sum(row["answerable"] and row["full_answer_oracle"] for row in rows),
+        "grounded_answers": sum(r["complete_grounded_answer"] for r in rows),
+        "grounded_accuracy": ratio("complete_grounded_answer", positives),
+        "complete_oracle_grounded_accuracy": ratio(
+            "complete_grounded_answer", sum(row["answerable"] and row["full_answer_oracle"] for row in rows),
+        ),
+        "abstention_accuracy": ratio("correct_abstention", negatives),
+        "false_positives": sum(r["false_positive"] for r in rows),
+        "false_negatives": sum(r["false_negative"] for r in rows),
+        "false_positive_rate": ratio("false_positive", negatives),
+        "incorrect_asserted_answers": sum(r["incorrect_asserted_answer"] for r in rows),
+        "document_ir": average_ir("document_ir"), "evidence_ir": average_ir("evidence_ir"),
+        "monotonic_latency_ms": {"p50": percentile(.50), "p95": percentile(.95)},
+        "synthesis_accepted": sum(r["synthesis_accepted"] for r in rows),
+        "synthesis_rejected": sum(r["synthesis_rejected"] for r in rows),
+        "foreign_hits": sum(r["foreign_hits"] for r in rows),
+    }
