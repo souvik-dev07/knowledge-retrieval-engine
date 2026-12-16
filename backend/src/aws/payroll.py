@@ -105,8 +105,9 @@ class LedgerSnapshot:
 
 
 class _Account:
-    def __init__(self, limit):
+    def __init__(self, limit, parent: Scope | None = None):
         self.limit = limit
+        self.parent = parent
         self.confirmed = Usage()
         self.uncertain = Usage()
         self.pending = {}
@@ -128,12 +129,17 @@ class UsageLedger:
         self._accounts = {}
         self._global = None
 
-    def configure(self, scope: Scope, limit: Usage):
+    def configure(self, scope: Scope, limit: Usage, *, parent: Scope | None = None):
         with self._lock:
+            if parent is not None and (
+                scope == parent or parent.workspace_id != scope.workspace_id
+                or parent not in self._accounts or self._accounts[parent].parent is not None
+            ):
+                raise ValueError('Invalid parent budget')
             current = self._accounts.get(scope)
             if current is None:
-                self._accounts[scope] = _Account(limit)
-            elif current.limit != limit:
+                self._accounts[scope] = _Account(limit, parent)
+            elif current.limit != limit or current.parent != parent:
                 raise ValueError('Existing job budget cannot be changed or reset')
 
     def configure_global(self, limit: Usage):
@@ -144,9 +150,10 @@ class UsageLedger:
                 return
             global_account = _Account(limit)
             if self._accounts:
-                existing_confirmed = sum((a.confirmed for a in self._accounts.values()), Usage())
-                existing_uncertain = sum((a.uncertain for a in self._accounts.values()), Usage())
-                existing_pending = {k: v for a in self._accounts.values() for k, v in a.pending.items()}
+                roots = [a for a in self._accounts.values() if a.parent is None]
+                existing_confirmed = sum((a.confirmed for a in roots), Usage())
+                existing_uncertain = sum((a.uncertain for a in roots), Usage())
+                existing_pending = {k: v for a in roots for k, v in a.pending.items()}
                 existing_total = existing_confirmed + existing_uncertain + sum(existing_pending.values(), Usage())
                 if not existing_total.fits(limit):
                     raise BudgetExceeded('Existing job usage exceeds global budget limit')
@@ -163,10 +170,18 @@ class UsageLedger:
         with self._lock:
             return self._global.snapshot() if self._global else None
 
+    def _charging_accounts(self, scope: Scope):
+        account = self._accounts[scope]
+        accounts = [account]
+        if account.parent is not None:
+            accounts.append(self._accounts[account.parent])
+        if self._global is not None:
+            accounts.append(self._global)
+        return accounts
+
     def _reserve(self, scope, amount):
         with self._lock:
-            account = self._accounts[scope]
-            accounts = [account] + ([self._global] if self._global else [])
+            accounts = self._charging_accounts(scope)
             if not all(a.permits(amount) for a in accounts):
                 raise BudgetExceeded('Call would exceed the configured budget')
             ticket = uuid4().hex
@@ -176,7 +191,7 @@ class UsageLedger:
 
     def _settle(self, scope, ticket, actual):
         with self._lock:
-            accounts = [self._accounts[scope]] + ([self._global] if self._global else [])
+            accounts = self._charging_accounts(scope)
             for a in accounts:
                 reserved = a.pending.pop(ticket)
                 if actual is None:
@@ -189,7 +204,7 @@ class UsageLedger:
 
     def _check_call_capacity(self, scope: Scope) -> None:
         with self._lock:
-            accounts = [self._accounts[scope]] + ([self._global] if self._global else [])
+            accounts = self._charging_accounts(scope)
             if not all(a.permits(Usage(calls=1)) for a in accounts):
                 raise BudgetExceeded('No call capacity remaining')
 

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from contextlib import nullcontext
 from time import monotonic
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from phase2.datasets.contracts import DatasetProvider
 from phase2.indexing.contracts import DenseIndexConfig
@@ -84,6 +85,7 @@ class Slice4QueryResult(BaseModel, frozen=True):
     citations: tuple[CitationRef, ...] = ()
     reason: str | None = None
     telemetry: Slice4Telemetry
+    _delivery_pointers: tuple[CommitPointer, ...] = PrivateAttr(default=())
 
 
 class Slice4Retriever:
@@ -149,6 +151,19 @@ class Slice4Retriever:
         *,
         query_id: str | None = None,
     ) -> Slice4QueryResult:
+        return self._execute(auth, request, query_id=query_id)
+
+    def _execute(
+        self,
+        auth: TrustedAuthContext,
+        request: Slice4QueryRequest,
+        *,
+        query_id: str | None = None,
+        pinned_view: tuple[WorkspaceSnapshot | None, tuple[CommitPointer, ...]] | None = None,
+        access_revision: int | None = None,
+        deadline: float | None = None,
+        allow_paid_embedding: bool = True,
+    ) -> Slice4QueryResult:
         t0 = monotonic()
         execution_id = query_id or uuid4().hex
         workspace = auth.authorized_workspace_id
@@ -160,7 +175,7 @@ class Slice4Retriever:
             preserve_structured_operands=True,
         )
 
-        budget = StructuredBudget(deadline=t0 + 8)
+        budget = StructuredBudget(deadline=t0 + 8 if deadline is None else deadline)
         structured_ms = 0.0
         s3_tel = Slice3Telemetry(
             elapsed_ms=0.0,
@@ -198,9 +213,12 @@ class Slice4Retriever:
         try:
             initial_revision = self._access_revision(auth)
             authorized = True
+            if access_revision is not None and initial_revision != access_revision:
+                return make_unavailable("publication_changed")
             if set(request.structured_plans) - {r.id for r in plan.requirements}:
                 return make_unavailable("unknown_structured_requirement")
-            with self.commits.pinned_workspace_view(workspace) as (snapshot, pointers):
+            view = nullcontext(pinned_view) if pinned_view is not None else self.commits.pinned_workspace_view(workspace)
+            with view as (snapshot, pointers):
                 if snapshot is None or snapshot.revoked:
                     return make_unavailable("no_verified_passage")
                 refs = tuple(WorkspaceDocumentRef.from_pointer(p) for p in pointers)
@@ -280,6 +298,7 @@ class Slice4Retriever:
                         skip_requirements=skipped,
                         deadline=budget.deadline,
                         discovery=discovery,
+                        allow_paid_embedding=allow_paid_embedding,
                     )
                     s3_tel = s3_res.telemetry
                     if s3_res.reason in {"publication_changed", "deadline_exceeded", "authority_unavailable"}:
@@ -330,7 +349,9 @@ class Slice4Retriever:
                 dependencies = tuple(p for p in pointers if p.document_id in contributing_docs)
                 if monotonic() >= budget.deadline:
                     return make_unavailable("deadline_exceeded")
-                if self._access_revision(auth) != initial_revision or (dependencies and not self._deliverable(auth, dependencies)):
+                if (len(dependencies) != len(contributing_docs)
+                        or self._access_revision(auth) != initial_revision
+                        or (dependencies and not self._deliverable(auth, dependencies))):
                     return make_unavailable("publication_changed")
 
                 if any(c.status == "supported" for c in combined_cov):
@@ -342,7 +363,7 @@ class Slice4Retriever:
                 else:
                     status = "insufficient_evidence"
 
-                return Slice4QueryResult(
+                result = Slice4QueryResult(
                     execution_id=execution_id,
                     status=status,
                     plan=plan,
@@ -361,6 +382,8 @@ class Slice4Retriever:
                         retrieval_telemetry=s3_tel,
                     ),
                 )
+                result._delivery_pointers = dependencies
+                return result
         except FileNotFoundError:
             if not authorized:
                 raise

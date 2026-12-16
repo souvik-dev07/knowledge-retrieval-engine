@@ -1,43 +1,54 @@
-"""Bounded narrative synthesis, deterministic rendering, and strict claim validation."""
+"""Server-owned claim atoms, deterministic rendering, and optional presentation."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from decimal import Decimal
+from dataclasses import dataclass
+from hashlib import sha256
 import json
 import re
+from time import monotonic
+
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from aws.bedrock import BedrockClient, BedrockError, BedrockModelName
-from aws.payroll import BudgetExceeded, Model, ModelReply, Pricing, Scope, UsageLedger
+from aws.payroll import BudgetExceeded, Model, ModelReply, Pricing, Scope, Usage, UsageLedger
+from aws.provider_deadline import ProviderDeadlineExceeded, ProviderNotDispatched, call_before, has_single_sdk_attempt
 from phase1.audit.pricing import lookup_rate
 from token_count import proven_token_upper_bound
 
 from .contracts import HydratedEvidence, QueryPlan, RequirementCoverage
-from .planner import extract_terms
-from .structured_contracts import StructuredExecutionResult
+from .structured_contracts import ArithmeticPlan, StructuredExecutionResult
+from .support import measurement
 from .synthesis_contracts import (
-    MAX_SYNTHESIS_OUTPUT_TOKENS,
-    ContextPacket,
-    SynthesisAttemptStatus,
-    SynthesizedClaim,
+    MAX_SYNTHESIS_OUTPUT_TOKENS, MAX_SYNTHESIS_PROMPT_TOKENS, ContextPacket, SynthesisAttemptStatus, SynthesizedClaim,
 )
 
-_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?%?")
-_INJECTION_RE = re.compile(
-    r"(?:ignore\s+(?:all\s+)?previous\s+instructions|system\s+prompt|tool_call|"
-    r"https?://|\[[^\]]+\]\([^)]+\))",
-    re.IGNORECASE,
-)
+
+def _converse_request(prompt: str, limit: int) -> dict:
+    return {
+        "messages": [{"role": "user", "content": [{"text": prompt}]}],
+        "inferenceConfig": {"maxTokens": limit, "temperature": 0.0},
+    }
+
+
+def _envelope_bound(request: dict) -> int:
+    # Include serialized request metadata and an allowance for provider message framing.
+    return proven_token_upper_bound(json.dumps(request, ensure_ascii=True, separators=(",", ":"))) + 64
+
+
+def full_request_bound(model: Model, prompt: str) -> int:
+    provider_bound = model.count_input_upper_bound(prompt)
+    if type(provider_bound) is not int or provider_bound <= 0:
+        raise ValueError("Invalid synthesis token bound")
+    return max(provider_bound, _envelope_bound(_converse_request(prompt, MAX_SYNTHESIS_OUTPUT_TOKENS)))
 
 
 class BedrockSynthesisModel:
-    """Single-attempt aws.payroll.Model adapter over BedrockClient."""
+    """Single-attempt Model adapter over the existing Bedrock transport."""
 
     def __init__(
-        self,
-        client: BedrockClient,
-        *,
-        model: BedrockModelName = BedrockModelName.NOVA_MICRO,
+        self, client: BedrockClient, *, model: BedrockModelName = BedrockModelName.NOVA_MICRO,
         region: str = "ap-south-1",
     ) -> None:
         self._client = client
@@ -49,250 +60,235 @@ class BedrockSynthesisModel:
         self.pricing = Pricing(rate.input_per_million, rate.output_per_million)
 
     def count_input_upper_bound(self, request: object) -> int:
-        return max(1, proven_token_upper_bound(str(request)))
+        return _envelope_bound({"modelId": self.model_id, **_converse_request(str(request), MAX_SYNTHESIS_OUTPUT_TOKENS)})
 
     def generate(self, request: object, *, max_output_tokens: int) -> ModelReply:
-        prompt = str(request)
-        if not prompt.strip():
-            raise ValueError("Synthesis prompt must not be empty")
-        kwargs = {
-            "modelId": self.model_id,
-            "messages": [{"role": "user", "content": [{"text": prompt}]}],
-            "inferenceConfig": {"maxTokens": max_output_tokens, "temperature": 0.0},
-        }
-        response = self._client._bedrock.converse(**kwargs)
+        if not has_single_sdk_attempt(self._client._bedrock):
+            raise ProviderNotDispatched("Synthesis requires zero SDK retries")
+        response = self._client._bedrock.converse(
+            modelId=self.model_id, **_converse_request(str(request), max_output_tokens),
+        )
         parsed = BedrockClient._parse_response(response, self._model, max_output_tokens, 1)
         if parsed.input_tokens is None or parsed.output_tokens is None:
             raise BedrockError("Bedrock returned incomplete token usage")
-        return ModelReply(
-            text=parsed.text,
-            input_tokens=parsed.input_tokens,
-            output_tokens=parsed.output_tokens,
-        )
+        return ModelReply(parsed.text, parsed.input_tokens, parsed.output_tokens)
 
 
-def _normalize_number(token: str) -> str:
-    return token.replace(",", "").rstrip("%")
+def _literal_block(value: str) -> str:
+    # Use a longer fence than any run in the source so source markup stays literal.
+    longest = max((len(run) for run in re.findall(r"`+", value)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}text\n{value}\n{fence}"
 
 
-def _extract_numbers(text: str) -> set[str]:
-    return {_normalize_number(m.group(0)) for m in _NUMBER_RE.finditer(text)}
+def _structured_text(result: StructuredExecutionResult) -> str:
+    source = json.dumps(result.document_id, ensure_ascii=False)
+    label = f"{result.operation} on {source}"
+    counts = f"Scanned {result.scanned_rows} rows. Matched {result.matched_rows} rows."
+    unit = result.unit
+    if unit == "%" and result.source_kind == "dataset" and (
+        not isinstance(result.execution_plan, ArithmeticPlan) or result.execution_plan.op == "delta"
+    ):
+        unit = "(fraction of 1, source format percent)"
+    if result.operation == "select":
+        rows = "\n".join(json.dumps(row, ensure_ascii=False) for row in result.rows)
+        page = f"{label}. {counts} Showing {len(result.rows)} rows on this page."
+        if result.has_more:
+            page += " More rows are available via the returned cursor."
+        return f"{page}\n{_literal_block(rows)}" if rows else page
+    if result.operation == "group_by":
+        groups = result.groups[:50]
+        values = "\n".join(json.dumps({"group": group.group_key, "value": group.value, "unit": unit},
+                                      ensure_ascii=False) for group in groups)
+        summary = f"{label}. {counts} Showing {len(groups)} of {len(result.groups)} groups."
+        return f"{summary}\n{_literal_block(values)}" if values else summary
+    if result.scalar_value is None:
+        return f"{label}. {counts} No non-null value for this calculation."
+    number = " ".join(part for part in (result.scalar_value, unit) if part)
+    return f"{label} = {number}. {counts}"
 
 
-def _structured_text(sr: StructuredExecutionResult) -> str:
-    if sr.scalar_value is not None:
-        unit = f" {sr.unit}" if sr.unit else ""
-        return f"{sr.operation} on {sr.document_id}: {sr.scalar_value}{unit} (scanned {sr.scanned_rows} rows, matched {sr.matched_rows})."
-    if sr.groups:
-        parts = [f"{','.join(str(x or '') for x in g.group_key)}={g.value}" for g in sr.groups[:5]]
-        return f"group_by on {sr.document_id}: " + "; ".join(parts)
-    if sr.rows:
-        return f"select on {sr.document_id}: {sr.matched_rows} matched rows (scanned {sr.scanned_rows})."
-    return f"select on {sr.document_id}: 0 matched rows (scanned {sr.scanned_rows})."
-
-
-def render_deterministic_claims(
+def build_claim_atoms(
     plan: QueryPlan,
     claim_evidence: Sequence[HydratedEvidence],
     structured_results: Sequence[StructuredExecutionResult],
     coverage: Sequence[RequirementCoverage],
-) -> tuple[tuple[SynthesizedClaim, ...], str]:
-    """Render verified exact lookups, calculations, comparisons, and gaps with zero model calls."""
-    ev_by_req: dict[str, list[HydratedEvidence]] = {}
+) -> tuple[SynthesizedClaim, ...]:
+    """Only verified, complete support enters a server-owned atom."""
+    by_requirement: dict[str, dict[str, HydratedEvidence]] = {}
     for ev in claim_evidence:
-        ev_by_req.setdefault(ev.requirement_id, []).append(ev)
-    sr_by_req = {sr.requirement_id: sr for sr in structured_results if sr.status == "supported"}
-    cov_by_req = {c.requirement_id: c for c in coverage}
-
-    claims: list[SynthesizedClaim] = []
-    lines: list[str] = []
-    idx = 0
+        if ev.passages and tuple(p.citation for p in ev.passages) == ev.citations:
+            by_requirement.setdefault(ev.requirement_id, {})[f"{ev.document_id}:{ev.evidence_id}"] = ev
+    structured = {result.requirement_id: result for result in structured_results
+                  if result.status == "supported" and result.complete and result.lineage}
+    covered = {entry.requirement_id: entry for entry in coverage if entry.status == "supported"}
+    atoms = []
     for req in plan.requirements:
-        cov = cov_by_req.get(req.id)
-        if cov is None or cov.status != "supported":
+        if (entry := covered.get(req.id)) is None or not entry.evidence_ids:
             continue
-        sr = sr_by_req.get(req.id)
-        if sr is not None:
-            idx += 1
-            text = _structured_text(sr)
-            claims.append(
-                SynthesizedClaim(
-                    claim_id=f"claim-{idx}",
-                    requirement_id=req.id,
-                    text=text,
-                    structured_digests=(sr.result_digest,),
-                )
-            )
-            lines.append(text)
-            continue
-        req_evs = ev_by_req.get(req.id, [])
-        if req_evs:
-            idx += 1
-            text = " ".join(ev.text for ev in req_evs)
-            claims.append(
-                SynthesizedClaim(
-                    claim_id=f"claim-{idx}",
-                    requirement_id=req.id,
-                    text=text,
-                    evidence_keys=tuple(f"{ev.document_id}:{ev.evidence_id}" for ev in req_evs),
-                    citation_ids=tuple(c.citation_id for ev in req_evs for c in ev.citations),
-                )
-            )
-            lines.append(text)
-    if not lines:
-        reasons = sorted({c.reason for c in coverage if c.reason})
-        return (), f"Insufficient verified evidence ({', '.join(reasons) or 'no_verified_passage'})."
-    return tuple(claims), "\n".join(lines)
+        kind = "excerpt"
+        evidence_keys, citation_ids, digests = (), (), ()
+        if (result := structured.get(req.id)) is not None:
+            if (entry.evidence_ids != (f"{result.document_id}:{result.result_digest[:16]}",)
+                    or len(result.rows) != len(result.row_citations)
+                    or result.has_more != bool(result.next_cursor)):
+                continue
+            text = _structured_text(result)
+            kind = "selection" if result.operation in ("select", "group_by") else "calculation"
+            digests = (result.result_digest,)
+        else:
+            if req.kind == "compare":
+                if len(req.dependencies) != 2 or any(dep not in covered for dep in req.dependencies):
+                    continue
+                operands = [tuple(by_requirement.get(dep, {}).values()) for dep in req.dependencies]
+                if any(len(group) != 1 for group in operands):
+                    continue
+                evs = tuple(group[0] for group in operands)
+                left, right = (measurement(ev.text) for ev in evs)
+                if (left is None or right is None or left.subject == right.subject
+                        or (left.metric, left.period, left.unit) != (right.metric, right.period, right.unit)):
+                    continue
+                relation = "greater than" if left.value > right.value else "less than" if left.value < right.value else "equal to"
+                prefix = f"The first verified value is {relation} the second.\n"
+                kind = "comparison"
+            else:
+                evs = tuple(by_requirement.get(req.id, {}).values())
+                prefix = ""
+            evidence_keys = tuple(f"{ev.document_id}:{ev.evidence_id}" for ev in evs)
+            if not evs or evidence_keys != entry.evidence_ids:
+                continue
+            excerpts: list[str] = []
+            for ev in evs:
+                for part in ev.passages:
+                    citation = part.citation
+                    excerpts.append(_literal_block(f"Source {citation.document_id}, page {citation.page}\n{part.text}"))
+            citation_ids = tuple(dict.fromkeys(c.citation_id for ev in evs for c in ev.citations))
+            text = prefix + "Verified source excerpts\n" + "\n".join(excerpts)
+        encoded = json.dumps((plan.query_id, req.id, kind, evidence_keys, citation_ids, digests, text), ensure_ascii=True)
+        atoms.append(SynthesizedClaim(
+            claim_id=sha256(encoded.encode()).hexdigest(), requirement_id=req.id, text=text, kind=kind,
+            evidence_keys=evidence_keys, structured_digests=digests, citation_ids=citation_ids,
+        ))
+    return tuple(atoms)
+
+
+def render_answer(atoms: Sequence[SynthesizedClaim], coverage: Sequence[RequirementCoverage]) -> str:
+    lines = [atom.text for atom in atoms]
+    gaps = [
+        f"{entry.requirement_id} ({entry.reason or entry.status})"
+        for entry in coverage if entry.status != "supported"
+    ]
+    if gaps:
+        lines.append("Requirements with insufficient verified support\n" + ", ".join(gaps) + ".")
+    return "\n".join(lines) if lines else "Insufficient verified evidence."
+
+
+class _PresentedAtom(BaseModel, frozen=True):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    atom_id: str
+    requirement_id: str
+    evidence_keys: list[str]
+    presentation: str
+
+
+class _Presentation(BaseModel, frozen=True):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    claims: list[_PresentedAtom]
+
+
+def _unique_json_fields(items: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError("Duplicate JSON field")
+    return result
 
 
 def validate_synthesized_claims(
-    raw_text: str,
-    packet: ContextPacket,
-    plan: QueryPlan,
+    raw_text: str, packet: ContextPacket,
 ) -> tuple[tuple[SynthesizedClaim, ...], str | None]:
-    """Validate structured JSON synthesis output against ContextPacket and anti-injection rules."""
-    cleaned = raw_text.strip()
-    if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.DOTALL).strip()
+    """Validate complete presentation of exact atoms. No provider prose is admissible."""
+    if not isinstance(raw_text, str) or len(raw_text) > 16_384:
+        return (), "malformed_output"
     try:
-        payload = json.loads(cleaned)
-    except (json.JSONDecodeError, TypeError):
+        payload = json.loads(raw_text, object_pairs_hook=_unique_json_fields)
+    except (ValueError, RecursionError):
         return (), "malformed_output"
-    if not isinstance(payload, dict) or not isinstance(payload.get("claims"), list) or not payload["claims"]:
-        return (), "malformed_output"
+    try:
+        presented = _Presentation.model_validate(payload)
+    except ValidationError:
+        return (), "invalid_presentation"
+    allowed = {atom.claim_id: atom for atom in packet.atoms}
+    selected = []
+    seen = set()
+    for item in presented.claims:
+        atom = allowed.get(item.atom_id)
+        if (atom is None or item.atom_id in seen or item.requirement_id != atom.requirement_id
+                or tuple(item.evidence_keys) != atom.evidence_keys or item.presentation != "excerpt"
+                or atom.kind != "excerpt"):
+            return (), "invalid_atom_binding"
+        seen.add(item.atom_id)
+        selected.append(atom)
+    if seen != allowed.keys():
+        return (), "incomplete_atom_selection"
+    return tuple(selected), None
 
-    items_by_key = {item.evidence_key: item for item in packet.ordered_items}
-    sr_by_digest = {sr.result_digest: sr for sr in packet.structured_items}
-    req_by_id = {req.id: req for req in plan.requirements}
 
-    validated: list[SynthesizedClaim] = []
-    for idx, raw_claim in enumerate(payload["claims"], start=1):
-        if not isinstance(raw_claim, dict):
-            return (), "malformed_output"
-        req_id = raw_claim.get("requirement_id")
-        text = raw_claim.get("text")
-        ev_keys = raw_claim.get("evidence_keys") or []
-        sr_digests = raw_claim.get("structured_digests") or []
-        if (
-            not isinstance(req_id, str)
-            or req_id not in req_by_id
-            or not isinstance(text, str)
-            or not text.strip()
-            or not isinstance(ev_keys, list)
-            or not isinstance(sr_digests, list)
-        ):
-            return (), "malformed_output"
-
-        req = req_by_id[req_id]
-        if req.planning_reason in ("requirement_budget_exceeded", "ambiguous_requirement", "unsupported_execution"):
-            return (), "ineligible_requirement"
-        if _INJECTION_RE.search(text):
-            return (), "prompt_injection"
-        if not ev_keys and not sr_digests:
-            return (), "missing_claim_citation"
-
-        source_texts: list[str] = []
-        citation_ids: list[str] = []
-        for ek in ev_keys:
-            if not isinstance(ek, str) or ek not in items_by_key:
-                return (), "fabricated_citation"
-            item = items_by_key[ek]
-            source_texts.append(item.text)
-            citation_ids.extend(item.citation_ids)
-        for sd in sr_digests:
-            if not isinstance(sd, str) or sd not in sr_by_digest:
-                return (), "fabricated_citation"
-            sr = sr_by_digest[sd]
-            source_texts.append(_structured_text(sr))
-            if sr.scalar_value is not None:
-                source_texts.append(sr.scalar_value)
-            for row in sr.rows:
-                source_texts.extend(str(v) for v in row.values() if v is not None)
-
-        combined_source = " ".join(source_texts)
-        claim_nums = _extract_numbers(text)
-        source_nums = _extract_numbers(combined_source)
-        if not claim_nums <= source_nums:
-            return (), "altered_number"
-
-        claim_terms = set(extract_terms(text))
-        source_terms = set(extract_terms(combined_source))
-        if claim_terms and not (claim_terms & source_terms):
-            return (), "unsupported_inference"
-
-        validated.append(
-            SynthesizedClaim(
-                claim_id=f"syn-{idx}",
-                requirement_id=req_id,
-                text=text.strip(),
-                evidence_keys=tuple(ev_keys),
-                structured_digests=tuple(sr_digests),
-                citation_ids=tuple(dict.fromkeys(citation_ids)),
-            )
-        )
-    return tuple(validated), None
+@dataclass(frozen=True)
+class SynthesisOutcome:
+    status: SynthesisAttemptStatus = "not_needed"
+    atoms: tuple[SynthesizedClaim, ...] = ()
+    confirmed: Usage = Usage()
+    uncertain: Usage = Usage()
+    reason: str | None = None
+    validation_ms: float = 0.0
 
 
 def synthesize_narrative_claims(
-    *,
-    model: Model,
-    ledger: UsageLedger,
-    scope: Scope,
-    packet: ContextPacket,
-    plan: QueryPlan,
-    max_output_tokens: int = MAX_SYNTHESIS_OUTPUT_TOKENS,
-) -> tuple[tuple[SynthesizedClaim, ...], SynthesisAttemptStatus, int, int, str, bool, tuple[str, ...]]:
-    """Run at most one bounded synthesis call and validate every generated claim."""
-    if not packet.ordered_items and not packet.structured_items:
-        return (), "not_needed", 0, 0, "0", False, ()
-
+    *, model: Model, ledger: UsageLedger, scope: Scope, packet: ContextPacket, deadline: float,
+) -> SynthesisOutcome:
+    if not packet.atoms:
+        return SynthesisOutcome()
     try:
-        reply = ledger.invoke(scope, model, packet.prompt_text, max_output_tokens=max_output_tokens)
+        bound = full_request_bound(model, packet.prompt_text)
+        if bound != packet.prompt_tokens_bound or bound > MAX_SYNTHESIS_PROMPT_TOKENS:
+            return SynthesisOutcome("budget_exceeded", reason="synthesis_prompt_bound")
+        pricing = model.pricing
+        if not isinstance(pricing, Pricing):
+            return SynthesisOutcome("unavailable", reason="synthesis_pricing_required")
+        reserved = pricing.usage(bound, MAX_SYNTHESIS_OUTPUT_TOKENS)
+        ticket = ledger._reserve(scope, reserved)
     except BudgetExceeded:
-        snap = ledger.snapshot(scope)
-        uncertain = snap.uncertain.calls > 0 or snap.uncertain.cost_usd > Decimal(0)
-        return (
-            (),
-            "budget_exceeded",
-            snap.confirmed.input_tokens,
-            snap.confirmed.output_tokens,
-            str(snap.confirmed.cost_usd),
-            uncertain,
-            ("synthesis_budget_exceeded",),
-        )
+        return SynthesisOutcome("budget_exceeded", reason="synthesis_budget_exceeded")
+    except (AttributeError, KeyError, OSError, TypeError, ValueError):
+        return SynthesisOutcome("unavailable", reason="synthesis_accounting_unavailable")
+
+    actual = None
+    outcome = SynthesisOutcome()
+    try:
+        reply = call_before(deadline, lambda: model.generate(packet.prompt_text, max_output_tokens=MAX_SYNTHESIS_OUTPUT_TOKENS))
+        actual = pricing.usage(reply.input_tokens, reply.output_tokens)
+    except ProviderNotDispatched:
+        actual = Usage()
+        outcome = SynthesisOutcome("time_budget_exceeded", reason="synthesis_not_dispatched")
+    except ProviderDeadlineExceeded:
+        outcome = SynthesisOutcome("time_budget_exceeded", uncertain=reserved, reason="synthesis_deadline_exceeded")
     except Exception:
-        snap = ledger.snapshot(scope)
-        uncertain = snap.uncertain.calls > 0 or snap.uncertain.cost_usd > Decimal(0)
-        return (
-            (),
-            "provider_error",
-            snap.confirmed.input_tokens,
-            snap.confirmed.output_tokens,
-            str(snap.confirmed.cost_usd),
-            uncertain,
-            ("synthesis_provider_error",),
+        outcome = SynthesisOutcome("provider_error", uncertain=reserved, reason="synthesis_provider_error")
+    try:
+        ledger._settle(scope, ticket, actual)
+    except (OSError, ValueError, KeyError):
+        return SynthesisOutcome(
+            "unavailable", confirmed=actual or Usage(), uncertain=reserved if actual is None else Usage(),
+            reason="synthesis_settlement_unavailable",
         )
 
-    snap = ledger.snapshot(scope)
-    uncertain = snap.uncertain.calls > 0 or snap.uncertain.cost_usd > Decimal(0)
-    claims, err = validate_synthesized_claims(reply.text, packet, plan)
-    if err is not None:
-        status: SynthesisAttemptStatus = "malformed_output" if err == "malformed_output" else "rejected_validation"
-        return (
-            (),
-            status,
-            reply.input_tokens,
-            reply.output_tokens,
-            str(snap.confirmed.cost_usd),
-            uncertain,
-            (err,),
-        )
-    return (
-        claims,
-        "ok",
-        reply.input_tokens,
-        reply.output_tokens,
-        str(snap.confirmed.cost_usd),
-        uncertain,
-        (),
+    if outcome.reason:
+        return outcome
+    if not actual.fits(reserved):
+        return SynthesisOutcome("budget_exceeded", confirmed=actual, reason="synthesis_usage_exceeded_reservation")
+    started = monotonic()
+    atoms, reason = validate_synthesized_claims(reply.text, packet)
+    status: SynthesisAttemptStatus = "ok" if reason is None else (
+        "malformed_output" if reason == "malformed_output" else "rejected_validation"
     )
+    return SynthesisOutcome(status, atoms, actual, reason=reason, validation_ms=(monotonic() - started) * 1000.0)

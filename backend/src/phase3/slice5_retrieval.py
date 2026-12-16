@@ -1,54 +1,45 @@
-"""Phase 3 Slice 5 coordinator: bounded synthesis, validation, and post-synthesis delivery fence."""
+"""Slice 5 coordinator for bounded presentation and publication-safe delivery."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
-import logging
+from math import isfinite
 import sqlite3
 from time import monotonic
 from uuid import uuid4
 
-from aws.payroll import Model, Scope, Usage, UsageLedger
+from aws.payroll import Model, Pricing, Scope, Usage, UsageLedger
 from phase2.datasets.contracts import DatasetProvider
 from phase2.indexing.contracts import DenseIndexConfig
 from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.indexing.store import QdrantDenseIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.pipeline import PublicationCommitStore
+from phase2.pipeline.contracts import CommitPointer, WorkspaceSnapshot
 from src.db.workspace_boundary_repo import WorkspaceBoundaryRepositoryBase
 from src.schemas.contracts.boundary import StorageUnavailableError
 from src.schemas.contracts.envelope import TrustedAuthContext
 
 from .context_packet import build_context_packet
-from .contracts import RequirementCoverage, Slice3Telemetry
-from .embedding_seam import QueryEmbedder
-from .slice4_retrieval import Slice4QueryRequest, Slice4Retriever
-from .synthesis import render_deterministic_claims, synthesize_narrative_claims
+from .contracts import QueryPlan, RequirementCoverage, Slice3Telemetry
+from .embedding_seam import QueryEmbedder, SavedVectorQueryEmbedder, TitanQueryEmbedder
+from .planner import decompose_query
+from .slice4_retrieval import Slice4QueryRequest, Slice4QueryResult, Slice4Retriever
+from .synthesis import SynthesisOutcome, build_claim_atoms, full_request_bound, render_answer, synthesize_narrative_claims
 from .synthesis_contracts import (
-    MAX_SYNTHESIS_OUTPUT_TOKENS,
-    MAX_SYNTHESIS_PROMPT_TOKENS,
-    QueryResultStatus,
-    Slice5QueryRequest,
-    Slice5QueryResult,
-    Slice5Telemetry,
-    SynthesisAttemptStatus,
+    MAX_SYNTHESIS_OUTPUT_TOKENS, QueryResultStatus, Slice5QueryRequest, Slice5QueryResult, Slice5Telemetry,
 )
-
-logger = logging.getLogger(__name__)
 
 DEFAULT_QUERY_DEADLINE_S = 8.0
-MIN_SYNTHESIS_RESERVE_S = 0.5
-DEFAULT_SHARED_QUERY_BUDGET = Usage(
-    calls=2,
-    input_tokens=16_000,
-    output_tokens=MAX_SYNTHESIS_OUTPUT_TOKENS,
-    cost_usd=Decimal("0.05"),
-)
+FINISHING_RESERVE_S = 2.5
+DELIVERY_RESERVE_S = 0.1
+DEFAULT_SHARED_QUERY_BUDGET = Usage(calls=2, input_tokens=16_000, output_tokens=MAX_SYNTHESIS_OUTPUT_TOKENS,
+                                   cost_usd=Decimal("0.05"))
+_AUTHORITY_ERRORS = (FileNotFoundError, StorageUnavailableError, sqlite3.Error, OSError)
 
 
 class Slice5Retriever:
-    """Unified Slice 5 coordinator adding bounded narrative synthesis over Slice 4."""
-
     def __init__(
         self,
         commits: PublicationCommitStore,
@@ -65,289 +56,251 @@ class Slice5Retriever:
         query_budget: Usage | None = None,
         query_deadline_s: float = DEFAULT_QUERY_DEADLINE_S,
     ) -> None:
+        if not isfinite(query_deadline_s) or not 0 < query_deadline_s <= DEFAULT_QUERY_DEADLINE_S:
+            raise ValueError("Query deadline must be positive and at most eight seconds")
+        if embedder is not None and not isinstance(embedder, (TitanQueryEmbedder, SavedVectorQueryEmbedder)):
+            raise ValueError("Slice 5 requires a metered Titan embedder or the saved-vector adapter")
         self.commits = commits
         self.boundary = boundary
         self.model = model
-        self.ledger = ledger or UsageLedger()
-        self.query_budget = query_budget or DEFAULT_SHARED_QUERY_BUDGET
+        embedding_ledger = embedder.ledger if isinstance(embedder, TitanQueryEmbedder) else None
+        self.ledger = ledger or embedding_ledger or UsageLedger()
+        self.query_budget = query_budget
         self.query_deadline_s = query_deadline_s
+        if isinstance(embedder, TitanQueryEmbedder):
+            embedder = embedder.with_shared_query_budget(self.ledger, query_budget)
         self._slice4 = Slice4Retriever(
-            commits,
-            knowledge,
-            lexical,
-            boundary,
-            dense=dense,
-            dense_config=dense_config,
-            embedder=embedder,
+            commits, knowledge, lexical, boundary, dense=dense, dense_config=dense_config, embedder=embedder,
             dataset_provider=dataset_provider,
         )
 
     def execute(
-        self,
-        auth: TrustedAuthContext,
-        request: Slice5QueryRequest,
-        *,
-        query_id: str | None = None,
+        self, auth: TrustedAuthContext, request: Slice5QueryRequest, *, query_id: str | None = None,
     ) -> Slice5QueryResult:
-        t0 = monotonic()
-        deadline = t0 + self.query_deadline_s
+        started = monotonic()
+        deadline = started + self.query_deadline_s
         execution_id = query_id or uuid4().hex
         workspace = auth.authorized_workspace_id
-
-        s4_res = self._slice4.execute(
-            auth,
-            Slice4QueryRequest(
-                query=request.query,
-                document_ids=request.document_ids,
-                max_requirements=request.max_requirements,
-                hydrate_context=request.hydrate_context,
-                route=request.route,
-                structured_plans=request.structured_plans,
-            ),
-            query_id=execution_id,
-        )
-        ret_tel: Slice3Telemetry = s4_res.telemetry.retrieval_telemetry
-
-        retrieval_failures = tuple(
-            dict.fromkeys(
-                [
-                    *(
-                        cov.reason
-                        for cov in s4_res.coverage
-                        if cov.status != "supported"
-                        and cov.requirement_id not in request.structured_plans
-                        and cov.reason
-                    ),
-                    *(
-                        [ret_tel.embedding_status]
-                        if ret_tel.embedding_status not in ("not_needed", "ok", "cached")
-                        else []
-                    ),
-                ]
-            )
-        )
-        structured_failures = tuple(
-            dict.fromkeys(
-                sr.reason
-                for sr in s4_res.structured_results
-                if sr.status != "supported" and sr.reason
-            )
-        )
-
-        if s4_res.status == "unavailable":
-            return Slice5QueryResult(
-                execution_id=execution_id,
-                status="unavailable",
-                rendered_answer=f"Unavailable ({s4_res.reason or 'authority_unavailable'}).",
-                plan=s4_res.plan,
-                route_decisions=s4_res.route_decisions,
-                coverage=s4_res.coverage,
-                reason=s4_res.reason,
-                telemetry=Slice5Telemetry(
-                    elapsed_ms=round((monotonic() - t0) * 1000.0, 3),
-                    structured_ms=s4_res.telemetry.structured_ms,
-                    retrieval_telemetry=ret_tel,
-                    retrieval_failures=retrieval_failures,
-                    structured_failures=structured_failures,
-                ),
-            )
-
-        cov_by_id = {c.requirement_id: c for c in s4_res.coverage}
-        narrative_pending = [
-            req
-            for req in s4_res.plan.requirements
-            if req.id not in request.structured_plans
-            and cov_by_id[req.id].status != "supported"
-            and req.planning_reason in (None, "unsupported_inference")
-            and any(ev.requirement_id == req.id for ev in s4_res.evidence)
-        ]
-
-        synthesis_ms = 0.0
-        validation_ms = 0.0
-        synthesis_attempts = 0
-        synthesis_status: SynthesisAttemptStatus = "not_needed"
-        syn_in_tokens = 0
-        syn_out_tokens = 0
-        syn_cost_usd = "0"
-        syn_uncertain = False
-        synthesis_failures: tuple[str, ...] = ()
-        context_packet_tokens = 0
-        limitations: list[str] = []
-
-        claims, rendered = render_deterministic_claims(
-            s4_res.plan,
-            s4_res.claim_evidence,
-            s4_res.structured_results,
-            s4_res.coverage,
-        )
-        final_coverage = list(s4_res.coverage)
-        final_claim_evidence = list(s4_res.claim_evidence)
-        final_citations = {c.citation_id: c for c in s4_res.citations}
-
-        syn_uncertain_cost = Decimal("0")
-        if request.allow_synthesis and self.model is not None and narrative_pending:
-            packet = build_context_packet(
-                s4_res.plan,
-                [ev for ev in s4_res.evidence if ev.requirement_id in {r.id for r in narrative_pending}],
-                s4_res.structured_results,
-                max_prompt_tokens=MAX_SYNTHESIS_PROMPT_TOKENS,
-            )
-            context_packet_tokens = packet.prompt_tokens_bound
-            if packet.omitted_evidence_keys:
-                limitations.append("context_packet_truncated")
-
-            if monotonic() + MIN_SYNTHESIS_RESERVE_S > deadline:
-                synthesis_status = "time_budget_exceeded"
-                synthesis_failures = ("time_budget_exceeded",)
-                limitations.append("synthesis_time_budget_exceeded")
-            elif packet.ordered_items or packet.structured_items:
-                scope = Scope(workspace, f"phase3_query:{execution_id}")
-                try:
-                    self.ledger.configure(scope, self.query_budget)
-                except ValueError:
-                    pass
-                ts0 = monotonic()
-                (
-                    syn_claims,
-                    synthesis_status,
-                    syn_in_tokens,
-                    syn_out_tokens,
-                    syn_cost_usd,
-                    syn_uncertain,
-                    synthesis_failures,
-                ) = synthesize_narrative_claims(
-                    model=self.model,
-                    ledger=self.ledger,
-                    scope=scope,
-                    packet=packet,
-                    plan=s4_res.plan,
-                    max_output_tokens=MAX_SYNTHESIS_OUTPUT_TOKENS,
-                )
-                synthesis_ms = (monotonic() - ts0) * 1000.0
-                snap = self.ledger.snapshot(scope)
-                synthesis_attempts = snap.confirmed.calls + snap.uncertain.calls
-                syn_uncertain_cost = snap.uncertain.cost_usd
-
-                if synthesis_status == "ok" and syn_claims:
-                    tv0 = monotonic()
-                    ev_by_key = {f"{ev.document_id}:{ev.evidence_id}": ev for ev in s4_res.evidence}
-                    syn_req_ids = {c.requirement_id for c in syn_claims}
-                    cited_keys = {ek for c in syn_claims for ek in c.evidence_keys}
-                    for ek in cited_keys:
-                        ev = ev_by_key.get(ek)
-                        if ev is not None:
-                            final_claim_evidence.append(ev)
-                            for cit in ev.citations:
-                                final_citations[cit.citation_id] = cit
-                    final_coverage = [
-                        RequirementCoverage(
-                            requirement_id=cov.requirement_id,
-                            status="supported",
-                            evidence_ids=tuple(
-                                ek for c in syn_claims if c.requirement_id == cov.requirement_id for ek in c.evidence_keys
-                            ) or cov.evidence_ids,
-                            candidate_evidence_ids=cov.candidate_evidence_ids,
-                        )
-                        if cov.requirement_id in syn_req_ids
-                        else cov
-                        for cov in final_coverage
-                    ]
-                    claims = (*claims, *syn_claims)
-                    rendered = "\n".join(c.text for c in claims)
-                    validation_ms = (monotonic() - tv0) * 1000.0
-                else:
-                    limitations.append(f"synthesis_fallback:{synthesis_status}")
-
-        # Final authorization and publication fence AFTER synthesis and validation
-        td0 = monotonic()
-        delivery_ok = True
+        result = None
         try:
-            with self.commits.pinned_workspace_view(workspace) as (_snap, pointers):
-                contributing = (
-                    {h.document_id for h in s4_res.candidate_hits}
-                    | {ev.document_id for ev in s4_res.evidence}
-                    | {sr.document_id for sr in s4_res.structured_results if "+" not in sr.document_id}
-                )
-                for sr in s4_res.structured_results:
-                    if "+" in sr.document_id:
-                        contributing.update(sr.document_id.split("+"))
-                deps = tuple(p for p in pointers if p.document_id in contributing)
-                if deps and not self._slice4._deliverable(auth, deps):
-                    delivery_ok = False
-        except (FileNotFoundError, StorageUnavailableError, sqlite3.Error, OSError):
-            delivery_ok = False
-        delivery_ms = (monotonic() - td0) * 1000.0
+            revision = self._slice4._access_revision(auth)
+        except FileNotFoundError:
+            raise
+        except _AUTHORITY_ERRORS:
+            return self._authority_unavailable(request, execution_id, started)
 
-        titan_cost = Decimal(ret_tel.cost_usd or "0")
-        syn_cost = Decimal(syn_cost_usd or "0")
-        total_confirmed = titan_cost + syn_cost
-        total_uncertain = syn_uncertain_cost
-        if ret_tel.cost_uncertain:
-            total_uncertain += titan_cost
-        cache_hits = 1 if ret_tel.embedding_status == "cached" else 0
+        try:
+            with self.commits.pinned_workspace_view(workspace) as view:
+                result = self._execute_pinned(auth, request, execution_id, started, deadline, revision, view)
+        except _AUTHORITY_ERRORS:
+            if result is not None:
+                return self._withhold(result.plan, "authority_unavailable", result.telemetry)
+            return self._authority_unavailable(request, execution_id, started)
+        return result
 
-        telemetry = Slice5Telemetry(
-            elapsed_ms=round((monotonic() - t0) * 1000.0, 3),
-            structured_ms=s4_res.telemetry.structured_ms,
-            retrieval_telemetry=ret_tel,
-            synthesis_ms=round(synthesis_ms, 3),
-            validation_ms=round(validation_ms, 3),
-            delivery_ms=round(delivery_ms, 3),
-            synthesis_attempts=synthesis_attempts,
-            synthesis_status=synthesis_status,
-            synthesis_input_tokens=syn_in_tokens,
-            synthesis_output_tokens=syn_out_tokens,
-            synthesis_cost_usd=syn_cost_usd,
-            synthesis_cost_uncertain=syn_uncertain,
-            total_provider_calls=ret_tel.provider_calls + synthesis_attempts,
-            total_confirmed_cost_usd=str(total_confirmed),
-            total_uncertain_cost_usd=str(total_uncertain),
-            cache_hits=cache_hits,
-            context_packet_tokens=context_packet_tokens,
-            retrieval_failures=retrieval_failures,
-            structured_failures=structured_failures,
-            synthesis_failures=synthesis_failures,
+    @staticmethod
+    def _withhold(plan: QueryPlan, reason: str, telemetry: Slice5Telemetry) -> Slice5QueryResult:
+        # Financial settlement survives a failed fence. Source discovery metadata does not.
+        retrieval = telemetry.retrieval_telemetry.model_copy(update={
+            "hydrated_anchors": 0, "context_bytes": 0, "effective_routes": {},
+        })
+        safe = telemetry.model_copy(update={
+            "retrieval_telemetry": retrieval, "context_packet_tokens": 0,
+            "retrieval_failures": (), "structured_failures": (),
+        })
+        return Slice5QueryResult(
+            execution_id=plan.query_id, status="unavailable", rendered_answer=f"Unavailable ({reason}).", plan=plan,
+            coverage=tuple(RequirementCoverage(requirement_id=req.id, status="unavailable", reason=reason)
+                           for req in plan.requirements),
+            reason=reason, telemetry=safe,
         )
 
-        if not delivery_ok:
-            return Slice5QueryResult(
-                execution_id=execution_id,
-                status="unavailable",
-                rendered_answer="Unavailable (publication_changed).",
-                plan=s4_res.plan,
-                route_decisions=s4_res.route_decisions,
-                coverage=tuple(
-                    RequirementCoverage(requirement_id=r.id, status="unavailable", reason="publication_changed")
-                    for r in s4_res.plan.requirements
-                ),
-                reason="publication_changed",
-                telemetry=telemetry,
-            )
+    def _authority_unavailable(self, request, execution_id, started):
+        plan = decompose_query(request.query, hard_document_ids=request.document_ids,
+                               max_requirements=request.max_requirements, query_id=execution_id,
+                               preserve_structured_operands=True)
+        return self._withhold(plan, "authority_unavailable", Slice5Telemetry(
+            elapsed_ms=(monotonic() - started) * 1000.0, structured_ms=0.0,
+            retrieval_telemetry=Slice3Telemetry(
+                elapsed_ms=0, discovery_ms=0, embedding_ms=0, bm25_ms=0, dense_ms=0, retrieval_ms=0,
+                hydration_ms=0, fallback_used=False, lexical_fallback_used=False, hydrated_anchors=0, context_bytes=0,
+            ),
+        ))
 
-        if any(c.status == "supported" for c in final_coverage):
-            status: QueryResultStatus = (
-                "answered" if all(c.status == "supported" for c in final_coverage) else "partial"
-            )
-        elif any(c.status == "ambiguous" for c in final_coverage):
+    def _delivery_ok(self, auth: TrustedAuthContext, revision: int, result: Slice4QueryResult) -> bool:
+        before = self._slice4._access_revision(auth)
+        if before != revision:
+            return False
+        pointers = result._delivery_pointers
+        by_doc = {p.document_id: p for p in pointers}
+        required = {hit.document_id for hit in result.candidate_hits}
+        required.update(ev.document_id for ev in (*result.evidence, *result.claim_evidence))
+        for structured in result.structured_results:
+            if structured.status == "supported" and not structured.lineage:
+                return False
+            for lineage in structured.lineage:
+                required.add(lineage.document_id)
+                pointer = by_doc.get(lineage.document_id)
+                if pointer is None or (
+                    lineage.workspace_id, lineage.publication_id, lineage.source_version, lineage.published_version,
+                    lineage.artifact_id,
+                ) != (
+                    pointer.workspace_id, pointer.publication_id, pointer.source_version, pointer.published_version,
+                    pointer.dataset_artifact_id if lineage.source_kind == "dataset" else pointer.canonical_digest,
+                ):
+                    return False
+        citations = (*result.citations, *(c for ev in (*result.evidence, *result.claim_evidence) for c in ev.citations))
+        for citation in citations:
+            pointer = by_doc.get(citation.document_id)
+            if pointer is None or (
+                citation.publication_id, citation.source_version, citation.published_version, citation.artifact_sha256,
+            ) != (pointer.publication_id, pointer.source_version, pointer.published_version, pointer.canonical_digest):
+                return False
+        if not required <= by_doc.keys():
+            return False
+        workspace = auth.authorized_workspace_id
+        if pointers and (
+            any(self.boundary.has_tombstone(workspace, "source", pointer.document_id) for pointer in pointers)
+            or not self.commits.publications_are_current(workspace, pointers)
+        ):
+            return False
+        return self._slice4._access_revision(auth) == before
+
+    def _execute_pinned(
+        self, auth: TrustedAuthContext, request: Slice5QueryRequest, execution_id: str,
+        started: float, deadline: float, revision: int,
+        view: tuple[WorkspaceSnapshot | None, tuple[CommitPointer, ...]],
+    ) -> Slice5QueryResult:
+        workspace = auth.authorized_workspace_id
+        scope = Scope(workspace, f"phase3_query:{execution_id}")
+        budget_error = None
+        if self.query_budget is None:
+            budget_error = "query_budget_required"
+        else:
+            try:
+                self.ledger.configure(scope, self.query_budget)
+            except ValueError:
+                budget_error = "query_budget_conflict"
+
+        optional_synthesis = request.allow_synthesis and self.model is not None
+        can_reserve_time = optional_synthesis and budget_error is None and monotonic() + FINISHING_RESERVE_S < deadline
+        retrieval_deadline = deadline - (FINISHING_RESERVE_S if can_reserve_time else 0)
+        result = self._slice4._execute(
+            auth, Slice4QueryRequest(
+                query=request.query, document_ids=request.document_ids, max_requirements=request.max_requirements,
+                hydrate_context=request.hydrate_context, route=request.route, structured_plans=request.structured_plans,
+            ),
+            query_id=execution_id, pinned_view=view, access_revision=revision, deadline=retrieval_deadline,
+            allow_paid_embedding=budget_error != "query_budget_conflict",
+        )
+        ret_tel = result.telemetry.retrieval_telemetry
+        claims = build_claim_atoms(result.plan, result.claim_evidence, result.structured_results, result.coverage)
+        backed = {claim.requirement_id for claim in claims}
+        coverage = tuple(
+            entry if entry.status != "supported" or entry.requirement_id in backed else entry.model_copy(update={
+                "status": "unavailable", "evidence_ids": (), "reason": "incomplete_claim_support",
+            })
+            for entry in result.coverage
+        )
+        eligible = {
+            req.id for req in result.plan.requirements if req.kind == "narrative" and req.planning_reason is None
+            and not req.text.casefold().startswith("quote ") and not any(quote in req.text for quote in ('"', '“'))
+        }
+        narrative = tuple(claim for claim in claims if claim.kind == "excerpt" and claim.requirement_id in eligible)
+        synth = SynthesisOutcome()
+        prompt_bound = 0
+        synthesis_ms = 0.0
+        limitations = []
+        if result.status != "unavailable" and optional_synthesis and narrative:
+            if budget_error:
+                synth = SynthesisOutcome("unavailable", reason=budget_error)
+            elif not can_reserve_time or monotonic() + FINISHING_RESERVE_S > deadline:
+                synth = SynthesisOutcome("time_budget_exceeded", reason="synthesis_finishing_reservation_unavailable")
+            else:
+                ts = monotonic()
+                try:
+                    if not isinstance(getattr(self.model, "pricing", None), Pricing):
+                        raise ValueError("Synthesis pricing is missing")
+                    packet = build_context_packet(result.plan, narrative, count=lambda prompt: full_request_bound(self.model, prompt))
+                    prompt_bound = packet.prompt_tokens_bound
+                    if packet.omitted_atom_ids:
+                        limitations.append("context_packet_truncated")
+                    if packet.atoms and monotonic() + FINISHING_RESERVE_S > deadline:
+                        synth = SynthesisOutcome("time_budget_exceeded", reason="synthesis_finishing_reservation_unavailable")
+                    elif packet.atoms:
+                        stage = Scope(workspace, f"{scope.job_id}:synthesis")
+                        self.ledger.configure(
+                            stage, replace(self.query_budget, calls=min(1, self.query_budget.calls)), parent=scope,
+                        )
+                        synth = synthesize_narrative_claims(
+                            model=self.model, ledger=self.ledger, scope=stage, packet=packet,
+                            deadline=min(deadline, monotonic() + FINISHING_RESERVE_S) - DELIVERY_RESERVE_S,
+                        )
+                    elif packet.omitted_atom_ids:
+                        synth = SynthesisOutcome("budget_exceeded", reason="complete_support_group_exceeds_prompt_budget")
+                except (AttributeError, OSError, TypeError, ValueError):
+                    synth = SynthesisOutcome("unavailable", reason="synthesis_configuration_unavailable")
+                synthesis_ms = (monotonic() - ts) * 1000.0
+
+        if synth.atoms:
+            presented = {atom.claim_id for atom in synth.atoms}
+            order = iter(synth.atoms)
+            claims = tuple(next(order) if claim.claim_id in presented else claim for claim in claims)
+        if synth.reason:
+            limitations.append(f"synthesis_fallback:{synth.status}")
+
+        # Render and buffer before taking the final delivery fence.
+        rendered = render_answer(claims, coverage)
+        delivery_started = monotonic()
+        error = (result.reason or "authority_unavailable") if result.status == "unavailable" else None
+        if error is None:
+            try:
+                if not self._delivery_ok(auth, revision, result):
+                    error = "publication_changed"
+            except FileNotFoundError:
+                error = "publication_changed"
+            except _AUTHORITY_ERRORS:
+                error = "authority_unavailable"
+        if error is None and monotonic() >= deadline:
+            error = "deadline_exceeded"
+
+        confirmed = synth.confirmed + ret_tel.embedding_confirmed
+        uncertain = synth.uncertain + ret_tel.embedding_uncertain
+        telemetry = Slice5Telemetry(
+            elapsed_ms=round((monotonic() - started) * 1000.0, 3), structured_ms=result.telemetry.structured_ms,
+            retrieval_telemetry=ret_tel, synthesis_ms=round(synthesis_ms, 3), validation_ms=round(synth.validation_ms, 3),
+            delivery_ms=round((monotonic() - delivery_started) * 1000.0, 3),
+            synthesis_attempts=synth.confirmed.calls + synth.uncertain.calls, synthesis_status=synth.status,
+            synthesis_input_tokens=synth.confirmed.input_tokens, synthesis_output_tokens=synth.confirmed.output_tokens,
+            synthesis_cost_usd=str(synth.confirmed.cost_usd), synthesis_cost_uncertain=bool(synth.uncertain.calls),
+            synthesis_confirmed=synth.confirmed, synthesis_uncertain=synth.uncertain,
+            total_provider_calls=confirmed.calls + uncertain.calls,
+            total_confirmed_cost_usd=str(confirmed.cost_usd), total_uncertain_cost_usd=str(uncertain.cost_usd),
+            total_confirmed_input_tokens=confirmed.input_tokens, total_uncertain_input_tokens=uncertain.input_tokens,
+            total_confirmed_output_tokens=confirmed.output_tokens, total_uncertain_output_tokens=uncertain.output_tokens,
+            cache_hits=int(ret_tel.embedding_status == "cached"), context_packet_tokens=prompt_bound,
+            retrieval_failures=tuple(dict.fromkeys(c.reason for c in coverage if c.reason and c.status != "supported")),
+            structured_failures=tuple(dict.fromkeys(sr.reason for sr in result.structured_results if sr.reason)),
+            synthesis_failures=(synth.reason,) if synth.reason else (),
+        )
+        if error:
+            return self._withhold(result.plan, error, telemetry)
+
+        if any(c.status == "supported" for c in coverage):
+            status: QueryResultStatus = "answered" if all(c.status == "supported" for c in coverage) else "partial"
+        elif any(c.status == "ambiguous" for c in coverage):
             status = "clarification_required"
-        elif any(c.status == "unavailable" for c in final_coverage):
-            status = "unavailable"
+        elif any(c.status == "unavailable" for c in coverage):
+            return self._withhold(result.plan, "incomplete_claim_support", telemetry)
         else:
             status = "insufficient_evidence"
-
+        cited = {citation_id for atom in claims for citation_id in atom.citation_ids}
         return Slice5QueryResult(
-            execution_id=execution_id,
-            status=status,
-            rendered_answer=rendered,
-            claims=claims,
-            plan=s4_res.plan,
-            route_decisions=s4_res.route_decisions,
-            candidate_hits=s4_res.candidate_hits,
-            evidence=s4_res.evidence,
-            claim_evidence=tuple(final_claim_evidence),
-            structured_results=s4_res.structured_results,
-            coverage=tuple(final_coverage),
-            citations=tuple(final_citations.values()),
-            limitations=tuple(dict.fromkeys(limitations)),
-            telemetry=telemetry,
+            execution_id=execution_id, status=status, rendered_answer=rendered, claims=claims, plan=result.plan,
+            route_decisions=result.route_decisions, candidate_hits=result.candidate_hits, evidence=result.evidence,
+            claim_evidence=tuple(ev for ev in result.claim_evidence if ev.citations
+                                 and all(c.citation_id in cited for c in ev.citations)),
+            structured_results=result.structured_results, coverage=coverage,
+            citations=tuple(c for c in result.citations if c.citation_id in cited),
+            limitations=tuple(limitations), telemetry=telemetry,
         )

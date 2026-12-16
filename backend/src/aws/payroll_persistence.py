@@ -62,11 +62,12 @@ def _account_to_dict(acc: _Account) -> dict[str, Any]:
         "uncertain": _usage_to_dict(acc.uncertain),
         "pending": {tid: _usage_to_dict(u) for tid, u in acc.pending.items()},
         "blocked": acc.blocked,
+        **({"parent": [acc.parent.workspace_id, acc.parent.job_id]} if acc.parent is not None else {}),
     }
 
 
 def _dict_to_account(raw: dict[str, Any]) -> _Account:
-    acc = _Account(_dict_to_usage(raw["limit"]))
+    acc = _Account(_dict_to_usage(raw["limit"]), Scope(*raw["parent"]) if "parent" in raw else None)
     acc.confirmed = _dict_to_usage(raw.get("confirmed", {}))
     acc.uncertain = _dict_to_usage(raw.get("uncertain", {}))
     acc.pending = {ticket: _dict_to_usage(usage) for ticket, usage in raw.get("pending", {}).items()}
@@ -136,9 +137,9 @@ class PersistentUsageLedger(UsageLedger):
         with self._transaction():
             return self._snapshot(self._global) if self._global is not None else None
 
-    def configure(self, scope: Scope, limit: Usage) -> None:
+    def configure(self, scope: Scope, limit: Usage, *, parent: Scope | None = None) -> None:
         with self._transaction():
-            super().configure(scope, limit)
+            super().configure(scope, limit, parent=parent)
             self._save()
 
     def configure_global(self, limit: Usage) -> None:

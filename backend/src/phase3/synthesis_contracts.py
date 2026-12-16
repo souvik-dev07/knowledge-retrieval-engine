@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from phase2.contracts import EvidenceType
+from aws.payroll import Usage
 
 from .contracts import (
     CandidateHit,
@@ -42,35 +42,25 @@ QueryResultStatus = Literal[
 ]
 
 
-class ContextEvidenceItem(BaseModel, frozen=True):
-    evidence_key: str
+class SynthesizedClaim(BaseModel, frozen=True):
+    """Server-minted claim atom. A provider can only reference its identity."""
+
+    claim_id: str
     requirement_id: str
-    document_id: str
-    evidence_id: str
-    evidence_type: EvidenceType
-    pages: tuple[int, ...]
-    section_path: tuple[str, ...] = ()
     text: str
+    kind: Literal["excerpt", "selection", "calculation", "comparison"] = "excerpt"
+    evidence_keys: tuple[str, ...] = ()
+    structured_digests: tuple[str, ...] = ()
     citation_ids: tuple[str, ...] = ()
 
 
 class ContextPacket(BaseModel, frozen=True):
     query_id: str
     original_query: str
-    ordered_items: tuple[ContextEvidenceItem, ...] = ()
-    structured_items: tuple[StructuredExecutionResult, ...] = ()
+    atoms: tuple[SynthesizedClaim, ...] = ()
     prompt_text: str = ""
     prompt_tokens_bound: int = 0
-    omitted_evidence_keys: tuple[str, ...] = ()
-
-
-class SynthesizedClaim(BaseModel, frozen=True):
-    claim_id: str
-    requirement_id: str
-    text: str
-    evidence_keys: tuple[str, ...] = ()
-    structured_digests: tuple[str, ...] = ()
-    citation_ids: tuple[str, ...] = ()
+    omitted_atom_ids: tuple[str, ...] = ()
 
 
 class Slice5QueryRequest(BaseModel):
@@ -98,7 +88,13 @@ class Slice5Telemetry(BaseModel, frozen=True):
     synthesis_output_tokens: int = 0
     synthesis_cost_usd: str = "0"
     synthesis_cost_uncertain: bool = False
+    synthesis_confirmed: Usage = Field(default_factory=Usage)
+    synthesis_uncertain: Usage = Field(default_factory=Usage)
     total_provider_calls: int = 0
+    total_confirmed_input_tokens: int = 0
+    total_uncertain_input_tokens: int = 0
+    total_confirmed_output_tokens: int = 0
+    total_uncertain_output_tokens: int = 0
     total_confirmed_cost_usd: str = "0"
     total_uncertain_cost_usd: str = "0"
     cache_hits: int = 0

@@ -1,0 +1,1026 @@
+{
+  "benchmark_sha256": "cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156",
+  "paid_calls": 0,
+  "frozen_fixture_calls": 0,
+  "cases": [
+    {
+      "case_id": "Q01",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 74,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q02",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        },
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 141,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q03",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 234,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q04",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        },
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 191,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q05",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 52,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q06",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 74,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q07",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 325,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q08",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 242,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q09",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 174,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q10",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 185,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q11",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 134,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q12",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 270,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q13",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 266,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q14",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 816,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q15",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 554,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q16",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 551,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q17",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 364,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q18",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 357,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q19",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 65,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q20",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 131,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q21",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 146,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q22",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 255,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q23",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 328,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q24",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 295,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q25",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 227,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q26",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 311,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q27",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 305,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q28",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 110,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q29",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        },
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        },
+        {
+          "status": "missing",
+          "reason": "missing_comparison_operand"
+        }
+      ],
+      "candidate_passages": 533,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q30",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 199,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q31",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 251,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q32",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 322,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q33",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 176,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q34",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 154,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q35",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 84,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q36",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 67,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q37",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 128,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q38",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        },
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        },
+        {
+          "status": "missing",
+          "reason": "missing_comparison_operand"
+        }
+      ],
+      "candidate_passages": 206,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q39",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 330,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q40",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 245,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q41",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 188,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q42",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 32,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q43",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 485,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q44",
+      "status": "answered",
+      "coverage": [
+        {
+          "status": "supported",
+          "reason": null
+        }
+      ],
+      "candidate_passages": 0,
+      "claims": [
+        "calculation"
+      ],
+      "matched_structured_targets": [
+        "world_bank_population"
+      ],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q45",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 235,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q46",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 247,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q47",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 354,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q48",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 208,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q49",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 223,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q50",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 176,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q51",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 525,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q52",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 223,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q53",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 195,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q54",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 385,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q55",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 417,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q56",
+      "status": "clarification_required",
+      "coverage": [
+        {
+          "status": "ambiguous",
+          "reason": "ambiguous_requirement"
+        }
+      ],
+      "candidate_passages": 15,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q57",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        },
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        },
+        {
+          "status": "missing",
+          "reason": "missing_comparison_operand"
+        }
+      ],
+      "candidate_passages": 264,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q58",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 319,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q59",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 299,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q60",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "over_budget",
+          "reason": "hydration_budget_exceeded"
+        },
+        {
+          "status": "over_budget",
+          "reason": "hydration_budget_exceeded"
+        },
+        {
+          "status": "missing",
+          "reason": "missing_comparison_operand"
+        }
+      ],
+      "candidate_passages": 394,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q61",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 143,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q62",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 165,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q63",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "missing",
+          "reason": "no_verified_passage"
+        }
+      ],
+      "candidate_passages": 379,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    },
+    {
+      "case_id": "Q64",
+      "status": "insufficient_evidence",
+      "coverage": [
+        {
+          "status": "unsupported",
+          "reason": "unsupported_inference"
+        }
+      ],
+      "candidate_passages": 229,
+      "claims": [],
+      "matched_structured_targets": [],
+      "synthesis_status": "not_needed",
+      "fixture_calls": 0
+    }
+  ],
+  "presentation_controls": [
+    {
+      "fixture": "ok",
+      "attempts": 1,
+      "attributed_excerpt": true
+    },
+    {
+      "fixture": "rejected_validation",
+      "attempts": 1,
+      "attributed_excerpt": true
+    }
+  ],
+  "answered": 1,
+  "partial": 0,
+  "unanswerable_answered": []
+}

@@ -39,7 +39,7 @@ from .contracts import (
     Slice3Telemetry,
 )
 from .discovery import discover_candidates
-from .embedding_seam import QueryEmbedder, QueryEmbeddingOutcome
+from .embedding_seam import QueryEmbedder, QueryEmbeddingOutcome, TitanQueryEmbedder
 from .exact_evidence import CitationRef
 from .hydration import CanonicalDocumentReader, HydrationBudget, UnboundSearchHit
 from .planner import can_discover, decompose_query
@@ -110,6 +110,7 @@ class Slice3Retriever:
         skip_requirements: frozenset[str] = frozenset(),
         deadline: float | None = None,
         discovery: tuple[dict[str, tuple[CommitPointer, DocumentMap]], dict[str, list[str]], bool] | None = None,
+        allow_paid_embedding: bool = True,
     ) -> Slice3QueryResult:
         t0 = monotonic()
         execution_id = query_id or uuid4().hex
@@ -206,6 +207,8 @@ class Slice3Retriever:
                     input_tokens=embed_outcome.input_tokens,
                     cost_usd=embed_outcome.cost_usd,
                     cost_uncertain=embed_outcome.cost_uncertain,
+                    embedding_confirmed=embed_outcome.confirmed_usage,
+                    embedding_uncertain=embed_outcome.uncertain_usage,
                     effective_routes=effective_routes,
                 ),
             )
@@ -271,12 +274,15 @@ class Slice3Retriever:
                 )
                 if needs_dense and self.embedder is not None:
                     remaining_s = max(0.0, budget.deadline - monotonic())
-                    embed_outcome = self.embedder.embed_query(
-                        plan.original_query,
-                        workspace_id=workspace,
-                        query_id=execution_id,
-                        deadline=perf_counter() + remaining_s,
-                    )
+                    if not allow_paid_embedding and isinstance(self.embedder, TitanQueryEmbedder):
+                        embed_outcome = QueryEmbeddingOutcome(status="unavailable", reason="embedding_budget_conflict")
+                    else:
+                        embed_outcome = self.embedder.embed_query(
+                            plan.original_query,
+                            workspace_id=workspace,
+                            query_id=execution_id,
+                            deadline=perf_counter() + remaining_s,
+                        )
                     embedding_ms = embed_outcome.latency_ms
                     if embed_outcome.vector is None:
                         for req_id, dec in list(decision_by_req.items()):

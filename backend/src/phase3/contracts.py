@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from aws.payroll import Usage
 from pydantic import BaseModel, ConfigDict, Field
 
 from phase2.contracts import EvidenceType
@@ -154,6 +155,8 @@ class Slice3Telemetry(BaseModel, frozen=True):
     output_tokens: Literal[0] = 0
     cost_usd: str = "0"
     cost_uncertain: bool = False
+    embedding_confirmed: Usage = Field(default_factory=Usage)
+    embedding_uncertain: Usage = Field(default_factory=Usage)
     effective_routes: dict[str, EffectiveRoute] = Field(default_factory=dict)
 
 

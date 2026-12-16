@@ -13,7 +13,8 @@ from threading import Event, Lock, Semaphore
 from typing import Any, Literal
 
 from aws.infra import AWSClient
-from aws.payroll import BudgetExceeded, Pricing, Scope, UsageLedger
+from aws.payroll import BudgetExceeded, Pricing, Scope, Usage, UsageLedger
+from aws.provider_deadline import ProviderDeadlineExceeded, ProviderNotDispatched, call_before, has_single_sdk_attempt
 from botocore.exceptions import BotoCoreError, ClientError
 from config import settings
 from phase1.audit.pricing import lookup_rate
@@ -26,7 +27,7 @@ TITAN_V2_DIMENSIONS = 1024
 TITAN_V2_MAX_INPUT_TOKENS = 8192
 TITAN_V2_MAX_INPUT_CHARS = 50_000
 
-AttemptOutcome = Literal["ok", "throttled", "uncertain"]
+AttemptOutcome = Literal["ok", "throttled", "uncertain", "not_dispatched"]
 
 
 class TitanEmbeddingError(RuntimeError):
@@ -193,6 +194,17 @@ class TitanEmbeddingClient:
             self._consecutive_throttles = 0
             self._circuit_open_until = 0.0
 
+    def _invoke(self, body: str) -> tuple[str | None, object]:
+        response = self._bedrock.invoke_model(
+            modelId=self.config.model_id, contentType="application/json", accept="application/json", body=body,
+        )
+        request_id = response.get("ResponseMetadata", {}).get("RequestId") if isinstance(response, dict) else None
+        raw_body = response.get("body") if isinstance(response, dict) else None
+        if raw_body is None:
+            raise TitanEmbeddingError("Bedrock returned empty invoke_model body")
+        payload = raw_body.read() if hasattr(raw_body, "read") else raw_body
+        return request_id, json.loads(payload.decode("utf-8") if isinstance(payload, bytes) else str(payload))
+
     def embed(
         self,
         text: str,
@@ -202,7 +214,11 @@ class TitanEmbeddingClient:
         before_attempt: Callable[[int], Callable[[int | None, AttemptOutcome | bool], None]] | None = None,
         ledger: UsageLedger | None = None,
         scope: Scope | None = None,
+        bound_transport: bool = False,
+        on_usage: Callable[[Usage, Usage], None] | None = None,
     ) -> TitanEmbeddingVector:
+        if bound_transport and (deadline is None or not has_single_sdk_attempt(self._bedrock)):
+            raise TitanEmbeddingError("Bounded transport requires a deadline and zero SDK retries")
         if not text or not text.strip():
             raise ValueError("Input text must not be empty")
         if len(text) > TITAN_V2_MAX_INPUT_CHARS:
@@ -224,12 +240,19 @@ class TitanEmbeddingClient:
                 ticket = ledger._reserve(scope, pricing.usage(est_tokens, 0))
 
                 def _finish(actual_tokens: int | None, outcome: AttemptOutcome | bool) -> None:
-                    if outcome == "throttled":
-                        ledger._settle(scope, ticket, pricing.usage(0, 0))
-                    elif outcome in ("ok", False) and actual_tokens is not None:
-                        ledger._settle(scope, ticket, pricing.usage(actual_tokens, 0))
-                    else:
-                        ledger._settle(scope, ticket, None)
+                    actual = None
+                    if outcome == "not_dispatched":
+                        actual = Usage()
+                    elif outcome == "throttled":
+                        actual = pricing.usage(0, 0)
+                    elif actual_tokens is not None and (outcome in ("ok", False) or on_usage is not None):
+                        actual = pricing.usage(actual_tokens, 0)
+                    if on_usage is not None:
+                        on_usage(actual or Usage(), pricing.usage(est_tokens, 0) if actual is None else Usage())
+                    ledger._settle(scope, ticket, actual)
+                    if on_usage is not None:
+                        if actual is not None and not actual.fits(pricing.usage(est_tokens, 0)):
+                            raise BudgetExceeded("Embedding usage exceeded the query reservation")
 
                 return _finish
 
@@ -252,19 +275,11 @@ class TitanEmbeddingClient:
                 request_id: str | None = None
                 outcome: AttemptOutcome = "uncertain"
                 try:
-                    response = self._bedrock.invoke_model(
-                        modelId=self.config.model_id,
-                        contentType="application/json",
-                        accept="application/json",
-                        body=body,
-                    )
-                    if isinstance(response, dict):
-                        request_id = response.get("ResponseMetadata", {}).get("RequestId")
-                    raw_body = response.get("body") if isinstance(response, dict) else None
-                    if raw_body is None:
-                        raise TitanEmbeddingError("Bedrock returned empty invoke_model body")
-                    payload_bytes = raw_body.read() if hasattr(raw_body, "read") else raw_body
-                    payload = json.loads(payload_bytes.decode("utf-8") if isinstance(payload_bytes, bytes) else str(payload_bytes))
+                    if bound_transport:
+                        transport_deadline = time.monotonic() + max(0.0, deadline - time.perf_counter())
+                        request_id, payload = call_before(transport_deadline, lambda: self._invoke(body))
+                    else:
+                        request_id, payload = self._invoke(body)
                     if not isinstance(payload, dict):
                         raise TitanEmbeddingError("Malformed Titan JSON response")
                     raw_tokens = payload.get("inputTextTokenCount")
@@ -277,6 +292,11 @@ class TitanEmbeddingClient:
                     )
                     outcome = "ok"
                     self._record_success()
+                except ProviderNotDispatched as exc:
+                    outcome = "not_dispatched"
+                    raise TitanEmbeddingError("Embedding transport unavailable") from exc
+                except ProviderDeadlineExceeded as exc:
+                    raise TitanEmbeddingError("Embedding transport deadline exceeded") from exc
                 except ClientError as exc:
                     code = exc.response.get("Error", {}).get("Code", "")
                     if code in {"ThrottlingException", "TooManyRequestsException"}:

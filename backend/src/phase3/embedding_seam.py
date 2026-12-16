@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from decimal import Decimal
 from time import perf_counter
 from typing import Protocol
 
@@ -35,6 +34,8 @@ class QueryEmbeddingOutcome(BaseModel, frozen=True):
     cost_uncertain: bool = False
     latency_ms: float = 0.0
     reason: str | None = None
+    confirmed_usage: Usage = Usage()
+    uncertain_usage: Usage = Usage()
 
 
 class QueryEmbedder(Protocol):
@@ -74,6 +75,18 @@ class TitanQueryEmbedder:
             )
         self._ledger = ledger
         self._query_budget = query_budget
+        self._shared = False
+
+    @property
+    def ledger(self) -> UsageLedger | None:
+        return self._ledger
+
+    def with_shared_query_budget(self, ledger: UsageLedger, budget: Usage | None) -> TitanQueryEmbedder:
+        if self._ledger is not None and self._ledger is not ledger:
+            raise ValueError("Embedding and synthesis require the same query ledger")
+        result = TitanQueryEmbedder(self._client, ledger=ledger, query_budget=(self._query_budget or budget) if budget else None)
+        result._shared = True
+        return result
 
     def embed_query(
         self,
@@ -103,62 +116,46 @@ class TitanQueryEmbedder:
         if self._query_budget is None:
             return QueryEmbeddingOutcome(status="unavailable", reason="embedding_budget_required")
 
-        scope = Scope(workspace_id, f"phase3_query:{query_id}")
+        query_scope = Scope(workspace_id, f"phase3_query:{query_id}")
+        scope = Scope(workspace_id, f"{query_scope.job_id}:embedding") if self._shared else query_scope
         try:
-            self._ledger.configure(scope, replace(self._query_budget, calls=min(1, self._query_budget.calls)))
+            self._ledger.configure(scope, replace(self._query_budget, calls=min(1, self._query_budget.calls)),
+                                   parent=query_scope if self._shared else None)
         except ValueError:
             return QueryEmbeddingOutcome(status="unavailable", reason="embedding_budget_conflict")
 
+        confirmed, uncertain = Usage(), Usage()
+
+        def account(actual: Usage, unknown: Usage) -> None:
+            nonlocal confirmed, uncertain
+            confirmed += actual
+            uncertain += unknown
+
+        def outcome(status: EmbeddingStatus, *, vector=None, reason=None) -> QueryEmbeddingOutcome:
+            total = confirmed + uncertain
+            return QueryEmbeddingOutcome(
+                vector=vector, status=status, reason=reason, attempts=total.calls,
+                input_tokens=total.input_tokens, cost_usd=str(total.cost_usd),
+                cost_uncertain=uncertain.calls > 0, latency_ms=(perf_counter() - started) * 1000.0,
+                confirmed_usage=confirmed, uncertain_usage=uncertain,
+            )
+
         try:
             res = self._client.embed(
-                normalized,
-                deadline=deadline,
-                ledger=self._ledger,
-                scope=scope,
+                normalized, deadline=deadline, ledger=self._ledger, scope=scope,
+                bound_transport=self._shared, on_usage=account,
             )
-            snap = self._ledger.snapshot(scope)
-            total = snap.confirmed + snap.uncertain
-            return QueryEmbeddingOutcome(
-                vector=res.vector,
-                status="ok",
-                attempts=res.attempts,
-                input_tokens=total.input_tokens,
-                cost_usd=str(total.cost_usd),
-                cost_uncertain=snap.uncertain.calls > 0,
-                latency_ms=(perf_counter() - started) * 1000.0,
-            )
+            return outcome("ok", vector=res.vector)
         except TitanEmbeddingPricingUnavailable:
-            return QueryEmbeddingOutcome(status="unavailable", reason="embedding_pricing_required")
-        except BudgetExceeded as exc:
-            return QueryEmbeddingOutcome(
-                status="budget_exceeded",
-                latency_ms=(perf_counter() - started) * 1000.0,
-                reason=str(exc),
-            )
-        except TitanEmbeddingThrottled as exc:
-            return self._failure_outcome("throttled", started, scope, str(exc))
-        except (TitanEmbeddingError, ValueError) as exc:
-            return self._failure_outcome("unavailable", started, scope, str(exc))
-
-    def _failure_outcome(
-        self,
-        status: EmbeddingStatus,
-        started: float,
-        scope: Scope,
-        reason: str,
-    ) -> QueryEmbeddingOutcome:
-        assert self._ledger is not None
-        snap = self._ledger.snapshot(scope)
-        total = snap.confirmed + snap.uncertain
-        return QueryEmbeddingOutcome(
-            status=status,
-            attempts=total.calls,
-            input_tokens=total.input_tokens,
-            cost_usd=str(total.cost_usd),
-            cost_uncertain=snap.uncertain.calls > 0,
-            latency_ms=(perf_counter() - started) * 1000.0,
-            reason=reason,
-        )
+            return outcome("unavailable", reason="embedding_pricing_required")
+        except BudgetExceeded:
+            return outcome("budget_exceeded", reason="embedding_budget_exceeded")
+        except TitanEmbeddingThrottled:
+            return outcome("throttled", reason="embedding_throttled")
+        except (OSError, KeyError):
+            return outcome("unavailable", reason="embedding_accounting_unavailable")
+        except (TitanEmbeddingError, ValueError):
+            return outcome("unavailable", reason="embedding_unavailable")
 
 
 class SavedVectorQueryEmbedder:

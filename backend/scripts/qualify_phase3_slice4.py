@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import ExitStack, closing
+from contextlib import ExitStack, closing, contextmanager
 import csv
 from decimal import Decimal
 from hashlib import sha256
@@ -35,13 +35,16 @@ def _independent_csv_rows(csv_path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def qualify(archive: Path) -> dict:
+def frozen_cases(archive: Path) -> list[dict]:
     raw = (archive / "benchmark_cases.json").read_bytes()
     if sha256(raw).hexdigest() != FROZEN_BENCHMARK_SHA256:
         raise ValueError("Frozen benchmark hash mismatch")
 
-    cases = json.loads(raw)["cases"]
+    return json.loads(raw)["cases"]
 
+
+@contextmanager
+def replay_workspace(archive: Path):
     with TemporaryDirectory() as folder, ExitStack() as stack:
         root = Path(folder)
         copy2(archive / "store/commits.sqlite", root / "saved.sqlite")
@@ -96,6 +99,13 @@ def qualify(archive: Path) -> dict:
                 raise ValueError(f"Publication failed for {pointer.document_id}: {out.failure_reason}")
             pinned[pointer.document_id] = out.commit_pointer
 
+        yield root, commits, knowledge, lexical, provider, boundary, pipeline, csv_sources, pinned, canonical
+
+
+def qualify(archive: Path) -> dict:
+    cases = frozen_cases(archive)
+    with replay_workspace(archive) as environment:
+        _, commits, knowledge, lexical, provider, boundary, _, csv_sources, pinned, canonical = environment
         retriever = Slice4Retriever(commits, knowledge, lexical, boundary, dataset_provider=provider)
         caller = TrustedAuthContext(
             authorized_workspace_id=WORKSPACE,
