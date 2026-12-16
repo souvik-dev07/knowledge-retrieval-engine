@@ -10,7 +10,7 @@ from phase2.contracts import EvidenceType
 
 from .exact_evidence import CitationRef
 
-RequirementKind = Literal["lookup", "narrative", "compare", "unbound"]
+RequirementKind = Literal["lookup", "narrative", "compare", "structured", "unbound"]
 CoverageStatus = Literal["supported", "missing", "unavailable", "unsupported", "ambiguous", "over_budget", "conflicting"]
 QueryStatus = Literal["answered", "partial", "insufficient_evidence", "unavailable"]
 RetrievalRoute = Literal["bm25", "dense", "hybrid_rrf", "adaptive"]

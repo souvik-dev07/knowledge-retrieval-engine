@@ -1,0 +1,97 @@
+{
+  "benchmark_sha256": "cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156",
+  "total_checks": 14,
+  "passed_checks": 14,
+  "checks": [
+    {
+      "case_id": "Q42",
+      "passed": true,
+      "expected": "54922",
+      "actual": "54922",
+      "scanned": 17460
+    },
+    {
+      "case_id": "Q43",
+      "passed": true,
+      "expected": "16950795",
+      "actual": "16950795"
+    },
+    {
+      "case_id": "Q44",
+      "passed": true,
+      "expected": "17460",
+      "actual": "17460"
+    },
+    {
+      "case_id": "Q46",
+      "passed": true,
+      "expected": "405586592.178771",
+      "actual": "405586592.178771"
+    },
+    {
+      "case_id": "Q47",
+      "passed": true,
+      "expected": "51215643905.5886",
+      "actual": "51215643905.5886"
+    },
+    {
+      "case_id": "Q50",
+      "passed": true,
+      "expected": "4.44",
+      "actual": "4.44"
+    },
+    {
+      "case_id": "Q51",
+      "passed": true,
+      "expected": "38.33",
+      "actual": "38.33"
+    },
+    {
+      "case_id": "Q57_ZWE_RATIO",
+      "passed": true,
+      "expected": "3021.43",
+      "actual": "3021.43"
+    },
+    {
+      "case_id": "Q13",
+      "passed": true,
+      "expected": "299",
+      "actual": "299",
+      "page": 3
+    },
+    {
+      "case_id": "Q14",
+      "passed": true,
+      "expected": "303",
+      "actual": "303",
+      "page": 4
+    },
+    {
+      "case_id": "Q15",
+      "passed": true,
+      "expected": "2,807",
+      "actual": "2,807",
+      "page": 6
+    },
+    {
+      "case_id": "Q16",
+      "passed": true,
+      "expected": "2,795",
+      "actual": "2,795",
+      "page": 6
+    },
+    {
+      "case_id": "Q55",
+      "passed": true,
+      "expected": "2,807",
+      "actual": "2,807",
+      "page": 6
+    },
+    {
+      "case_id": "ZERO_ROW_FENCE",
+      "passed": true,
+      "active_status": "answered",
+      "revoked_status": "unavailable"
+    }
+  ]
+}
