@@ -19,6 +19,7 @@ from src.schemas.contracts.boundary import (
     SourceItem,
     WorkspaceRecord,
     StorageUnavailableError,
+    WorkspaceAccessDeniedError,
 )
 from src.schemas.contracts.envelope import IdentityEnvelope, TrustedAuthContext
 from src.db.workspace_boundary_repo import get_workspace_boundary_repo
@@ -74,6 +75,7 @@ class WorkspaceQueryPayload(BaseModel):
     query: str = Field(..., min_length=1)
     session_id: str | None = None
     snapshot_id: str = "snap_default"
+    route: str = "adaptive"
 
 
 def _enforce_workspace_boundary(workspace_id: str, auth_context: TrustedAuthContext) -> None:
@@ -337,7 +339,10 @@ def query_workspace_boundary_endpoint(
             cache_store=cache_store,
             table_store=repo,
             execution_engine=execution_engine,
+            route=payload.route,
         )
+    except WorkspaceAccessDeniedError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
     except FileNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
     except StorageUnavailableError as err:

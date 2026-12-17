@@ -13,13 +13,15 @@ def build_phase3_retriever(
     store_root: Path | str,
     *,
     boundary_repo: Any = None,
+    embedder: Any = None,
 ) -> Any:
     """Construct a real Slice5Retriever wired to persisted Phase 2/3 stores."""
     from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
     from phase2.indexing import BM25LexicalIndexStore, QdrantDenseIndexStore
     from phase2.knowledge_map import KnowledgeMapStore
     from phase2.pipeline import PublicationCommitStore
-    from phase3.slice5_retrieval import Slice5Retriever
+    from phase3.embedding_seam import SavedVectorQueryEmbedder
+    from phase3.slice5_retrieval import DEFAULT_SHARED_QUERY_BUDGET, Slice5Retriever
     from src.db.workspace_boundary_repo import get_workspace_boundary_repo
 
     root = Path(store_root)
@@ -33,6 +35,13 @@ def build_phase3_retriever(
     provider = JsonlDatasetProvider(datasets)
     qdrant_dir = root / "qdrant"
     dense = QdrantDenseIndexStore(path=qdrant_dir) if qdrant_dir.exists() else None
+    if embedder is None:
+        cache_json = root / "titan_query_cache.json"
+        if cache_json.is_file():
+            import json
+            raw_cache = json.loads(cache_json.read_text(encoding="utf-8"))
+            if isinstance(raw_cache, dict):
+                embedder = SavedVectorQueryEmbedder.from_verified_cache(raw_cache)
     boundary = boundary_repo or get_workspace_boundary_repo()
     return Slice5Retriever(
         commits,
@@ -40,7 +49,9 @@ def build_phase3_retriever(
         lexical,
         boundary,
         dense=dense,
+        embedder=embedder,
         dataset_provider=provider,
+        query_budget=DEFAULT_SHARED_QUERY_BUDGET,
     )
 
 
@@ -64,27 +75,76 @@ class ProductionExecutionEngine:
         self.query_service = query_service
         self.slice5_retriever = slice5_retriever
 
+    def validate_cached_result(
+        self,
+        cached: CachedQueryResult,
+        auth_context: Any,
+        table_store: Any = None,
+    ) -> bool:
+        """Ensure cached hits cannot bypass Phase 3 authorization or committed publication state."""
+        if self.slice5_retriever is None:
+            return True
+        if auth_context is None:
+            return False
+        try:
+            self.slice5_retriever._slice4._access_revision(auth_context)
+            with self.slice5_retriever.commits.pinned_workspace_pointers(
+                auth_context.authorized_workspace_id
+            ) as pointers:
+                if not self.slice5_retriever.commits.publications_are_current(
+                    auth_context.authorized_workspace_id, pointers
+                ):
+                    return False
+                by_doc = {p.document_id: p for p in pointers}
+                for s_id, _ in cached.dependent_source_versions:
+                    ptr = by_doc.get(s_id)
+                    if ptr is None:
+                        return False
+                    if self.slice5_retriever.boundary.has_tombstone(
+                        auth_context.authorized_workspace_id, "source", s_id
+                    ):
+                        return False
+                for cit in cached.citations:
+                    ptr = by_doc.get(cit.source_id)
+                    if ptr is None:
+                        return False
+                    if cit.source_version_digest and ptr.source_version != cit.source_version_digest:
+                        return False
+                    if cit.published_version and ptr.published_version != cit.published_version:
+                        return False
+            return True
+        except Exception:
+            return False
+
     def _execute_phase3(
         self,
         workspace_id: str,
         query_text: str,
         *,
+        auth_context: Any,
+        route: str = "adaptive",
         surviving: list[str],
         tombstoned: list[str],
     ) -> QueryExecutionOutcome:
         from phase3.synthesis_contracts import Slice5QueryRequest
-        from src.schemas.contracts.boundary import CitationItem, StorageUnavailableError
-        from src.schemas.contracts.envelope import TrustedAuthContext
-        from src.schemas.contracts.location import DocumentLocation, TableLocation
-
-        res = self.slice5_retriever.execute(
-            TrustedAuthContext(
-                authorized_workspace_id=workspace_id,
-                principal_id="api_boundary",
-                access_policy_version="v1",
-            ),
-            Slice5QueryRequest(query=query_text),
+        from src.schemas.contracts.boundary import (
+            CitationItem,
+            StorageUnavailableError,
+            WorkspaceAccessDeniedError,
         )
+        from src.schemas.contracts.envelope import TrustedAuthContext
+        from src.schemas.contracts.location import DocumentLocation, TableLocation, TextLineLocation
+
+        if not isinstance(auth_context, TrustedAuthContext) or auth_context.authorized_workspace_id != workspace_id:
+            raise WorkspaceAccessDeniedError("Authenticated TrustedAuthContext required for Phase 3 execution")
+
+        try:
+            res = self.slice5_retriever.execute(
+                auth_context,
+                Slice5QueryRequest(query=query_text, route=route),
+            )
+        except FileNotFoundError:
+            raise
         if res.status == "unavailable":
             raise StorageUnavailableError("Phase 3 retrieval stores unavailable")
 
@@ -98,26 +158,61 @@ class ProductionExecutionEngine:
                 continue
             if ev.document_id not in seen_docs:
                 seen_docs.append(ev.document_id)
-            page_num = getattr(ev, "page", None)
-            if page_num is None and getattr(ev, "spans", ()):
-                page_num = getattr(ev.spans[0].locator, "page", 1)
-            block_id = getattr(ev, "block_id", None)
-            if block_id is None and getattr(ev, "spans", ()):
-                block_id = getattr(ev.spans[0].locator, "block_id", None)
-            loc = (
-                TableLocation(table_id=ev.document_id, row_id=block_id or "1")
-                if getattr(ev, "evidence_type", None) == "table"
-                else DocumentLocation(page=max(1, int(page_num or 1)), element_id=block_id or ev.evidence_id)
-            )
+            cit = ev.citations[0] if getattr(ev, "citations", ()) else None
+            block_id = cit.block_id if cit is not None else getattr(ev, "block_id", None)
+            if getattr(ev, "evidence_type", None) == "table":
+                loc = TableLocation(table_id=ev.document_id, row_id=str(cit.row_index or block_id or "1") if cit else (block_id or "1"))
+            elif cit is not None and cit.page is None and cit.line_start is not None:
+                loc = TextLineLocation(
+                    line_start=cit.line_start,
+                    line_end=cit.line_end or cit.line_start,
+                    offset_start=cit.offset_start,
+                    offset_end=cit.offset_end,
+                    block_id=block_id,
+                )
+            else:
+                page_num = cit.page if (cit is not None and cit.page is not None) else (ev.pages[0] if getattr(ev, "pages", ()) else 1)
+                loc = DocumentLocation(page=max(1, int(page_num)), element_id=block_id or ev.evidence_id)
             citations.append(
                 CitationItem(
                     evidence_id=ev.evidence_id or f"ev_{idx + 1}",
                     source_id=ev.document_id,
                     source_version=1,
+                    publication_id=cit.publication_id if cit is not None else None,
+                    source_version_digest=cit.source_version if cit is not None else None,
+                    published_version=cit.published_version if cit is not None else None,
+                    canonical_digest=cit.artifact_sha256 if cit is not None else None,
                     snippet=(ev.text or "")[:2048] or f"Data from {ev.document_id}",
                     location=loc,
                 )
             )
+        structured_payload = None
+        outcome_res_val = None
+        outcome_op = None
+        for sr in res.structured_results:
+            if sr.document_id not in tomb_set and sr.document_id not in seen_docs:
+                seen_docs.append(sr.document_id)
+            if sr.status == "supported":
+                outcome_op = sr.operation
+                outcome_res_val = sr.scalar_value
+                structured_payload = sr.model_dump(mode="json")
+                if not any(c.source_id == sr.document_id for c in citations):
+                    citations.append(
+                        CitationItem(
+                            evidence_id=f"{sr.document_id}:{sr.result_digest[:16]}",
+                            source_id=sr.document_id,
+                            source_version=1,
+                            publication_id=sr.lineage[0].publication_id if sr.lineage else None,
+                            source_version_digest=sr.source_version,
+                            published_version=sr.published_version,
+                            canonical_digest=sr.artifact_id,
+                            snippet=f"{sr.operation} on {sr.document_id}"[:2048],
+                            location=TableLocation(table_id=sr.document_id, row_id=sr.sheet_id or sr.block_id or "schema"),
+                            structured_payload=structured_payload,
+                            result_value=sr.scalar_value,
+                            operator=sr.operation,
+                        )
+                    )
         is_det = bool(res.structured_results) and not res.claims
         tel = res.telemetry
         return QueryExecutionOutcome(
@@ -133,6 +228,9 @@ class ProductionExecutionEngine:
             },
             execution_type="deterministic" if is_det else "grounded",
             generation_calls=tel.total_provider_calls,
+            result_value=str(outcome_res_val) if outcome_res_val is not None else None,
+            operator=str(outcome_op) if outcome_op is not None else None,
+            structured_payload=structured_payload,
         )
 
     def execute_query(
@@ -142,12 +240,16 @@ class ProductionExecutionEngine:
         is_aggregate: bool = False,
         descriptor: Any = None,
         table_store: Any = None,
+        auth_context: Any = None,
+        route: str = "adaptive",
     ) -> QueryExecutionOutcome:
         return self.recompute_query(
             workspace_id=workspace_id,
             query=query_text,
             descriptor=descriptor,
             table_store=table_store,
+            auth_context=auth_context,
+            route=route,
         )
 
     def recompute_query(
@@ -156,6 +258,8 @@ class ProductionExecutionEngine:
         query: Any,
         descriptor: Any = None,
         table_store: Any = None,
+        auth_context: Any = None,
+        route: str = "adaptive",
     ) -> QueryExecutionOutcome:
         from src.schemas.contracts.boundary import (
             CitationItem,
@@ -273,6 +377,8 @@ class ProductionExecutionEngine:
             return self._execute_phase3(
                 workspace_id,
                 query_text,
+                auth_context=auth_context,
+                route=route,
                 surviving=surviving,
                 tombstoned=tombstoned,
             )

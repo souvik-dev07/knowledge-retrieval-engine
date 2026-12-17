@@ -135,6 +135,7 @@ def extract_plain_text_or_log(
     structure = {
         "format": extension.lstrip("."),
         "encoding": encoding,
+        "offset_unit": "unicode_chars",
         "raw_sha256": sha256(raw).hexdigest(),
         "line_count": len(raw_lines),
         "block_count": len(blocks),

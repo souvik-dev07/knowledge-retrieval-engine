@@ -343,7 +343,15 @@ def test_production_execution_engine_routes_to_slice5_when_configured(tmp_path: 
         )
         retriever = Slice5Retriever(commits, knowledge, lexical, boundary)
         engine = ProductionExecutionEngine(slice5_retriever=retriever)
-        outcome = engine.execute_query("ws_1", "What should be done for ERR-5510?")
+        outcome = engine.execute_query(
+            "ws_1",
+            "What should be done for ERR-5510?",
+            auth_context=TrustedAuthContext(
+                authorized_workspace_id="ws_1",
+                principal_id="api_boundary",
+                access_policy_version="v1",
+            ),
+        )
         assert outcome.status == "SUCCESS"
         assert "restart the ingress proxy" in outcome.answer
         assert len(outcome.citations) >= 1

@@ -146,6 +146,71 @@ class DocumentsService:
             logger.warning("Could not persist Knowledge Graph for %s: %s", doc_id, kg_err)
             return "failed", 0, 0
 
+    @staticmethod
+    def _publish_to_phase3_store(
+        *,
+        temp_path: Path,
+        workspace_id: str,
+        doc_id: str,
+        filename: str,
+        content: bytes,
+        incoming_version: str,
+    ) -> None:
+        import os
+        configured = os.getenv("PHASE3_STORE_DIR") or os.getenv("KRE_PHASE3_STORE_DIR")
+        if not configured:
+            return
+        from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
+        from phase2.indexing import BM25LexicalIndexStore
+        from phase2.knowledge_map import KnowledgeMapStore
+        from phase2.pipeline import CombinedBaselinePipeline, PublicationCommitStore
+        from phase2.pipeline.plain_text import publish_plain_text_document
+
+        root = Path(configured)
+        root.mkdir(parents=True, exist_ok=True)
+        commits_path = root / "commits.sqlite" if (root / "commits.sqlite").exists() else root / "commits.db"
+        kmap_path = root / "knowledge_map.sqlite" if (root / "knowledge_map.sqlite").exists() else root / "kmap.sqlite"
+        commits = PublicationCommitStore(commits_path)
+        knowledge = KnowledgeMapStore(kmap_path)
+        lexical = BM25LexicalIndexStore(path=root / "bm25")
+        datasets = DatasetRegistry(root / "datasets.sqlite")
+        provider = JsonlDatasetProvider(datasets)
+        pipeline = CombinedBaselinePipeline(
+            commit_store=commits,
+            knowledge_map=knowledge,
+            lexical_store=lexical,
+            dataset_registry=datasets,
+            dataset_provider=provider,
+        )
+        suffix = Path(filename).suffix.lower()
+        try:
+            if suffix in {".txt", ".log", ".md"}:
+                res = publish_plain_text_document(
+                    pipeline,
+                    root / "artifacts" / workspace_id,
+                    workspace_id=workspace_id,
+                    document_id=doc_id,
+                    filename=filename,
+                    raw_bytes=content,
+                    source_version=incoming_version,
+                    published_version=f"pv-{incoming_version[:12]}",
+                )
+            elif suffix in {".csv", ".xlsx", ".xlsm", ".xls"}:
+                res = pipeline.publish_dataset(
+                    workspace_id=workspace_id,
+                    document_id=doc_id,
+                    source_path=temp_path,
+                    artifact_output_root=root / "datasets" / workspace_id,
+                    header_policy="first_row",
+                )
+            else:
+                return
+            if res.status == "FAILED":
+                raise RuntimeError(f"Canonical publication failed: {res.failure_reason}")
+        finally:
+            commits.close()
+            knowledge.close()
+
     def background_ingest(
         self,
         temp_path_str: str,
@@ -247,6 +312,15 @@ class DocumentsService:
                 document=document,
                 raw_bytes=content,
                 size_str=size_str,
+            )
+
+            self._publish_to_phase3_store(
+                temp_path=temp_path,
+                workspace_id=workspace_id,
+                doc_id=doc_id,
+                filename=filename,
+                content=content,
+                incoming_version=incoming_version,
             )
 
             # Record DocumentSnapshot and register source in boundary repo for 0004
@@ -472,6 +546,12 @@ class DocumentsService:
             content = await file.read()
             if len(content) > 50 * 1024 * 1024:
                 raise HTTPException(413, "Payload Too Large: File exceeds 50MB limit")
+            if suffix in {".txt", ".log"}:
+                from phase1.ingestion.validation import validate_file_bytes
+                try:
+                    validate_file_bytes(content, filename)
+                except ValueError as exc:
+                    raise HTTPException(400, str(exc)) from exc
             size_kb = len(content) / 1024.0
             size_str = (
                 f"{size_kb / 1024.0:.1f} MB" if size_kb >= 1024 else f"{size_kb:.0f} KB"

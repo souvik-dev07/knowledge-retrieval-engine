@@ -240,6 +240,10 @@ class CitationItem(BaseModel):
     evidence_id: str = Field(..., max_length=128)
     source_id: str = Field(..., max_length=128)
     source_version: int = Field(..., ge=1)
+    publication_id: str | None = None
+    source_version_digest: str | None = None
+    published_version: str | None = None
+    canonical_digest: str | None = None
     snippet: str = Field(..., max_length=2048)
     location: Location
     structured_payload: dict[str, Any] | None = None

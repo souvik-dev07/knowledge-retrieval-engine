@@ -15,6 +15,8 @@ from unicodedata import normalize
 
 from pypdf import PdfReader
 
+SCORER_VERSION = "2.0"
+
 KS = (1, 3, 5, 10)
 _HIT = re.compile(r"^(`{3,})text\n(.*?)\n\1$", re.M | re.S)
 
@@ -198,6 +200,9 @@ def _structured_display(sr):
     unit = sr.unit
     if unit == "%" and sr.source_kind == "dataset" and getattr(sr.execution_plan, "op", "delta") == "delta":
         unit = "(fraction of 1, source format percent)"
+    if sr.operation == "schema":
+        cols = ", ".join(sr.selected_columns)
+        return f"{label} columns: {cols}. Source version {sr.source_version}, published version {sr.published_version}."
     if sr.operation == "select":
         rows = "\n".join(json.dumps(row, ensure_ascii=False) for row in sr.rows)
         page = f"{label}. {counts} Showing {len(sr.rows)} rows on this page."
@@ -303,6 +308,46 @@ def audit_scalar(result, expected, pointer, original, column_ids):
     if tuple(selectors[name] for name in used) != proof.column_ids:
         return False
     return proof.selection_sha256 == _selection_digest(selected, used)
+
+
+def audit_schema(result, pointer, original, column_ids):
+    """Independently verify zero-row-scan schema output against original headers and pointer lineage."""
+    if pointer is None or original is None:
+        return False
+    header, _rows = original
+    plan = result.execution_plan
+    if (
+        plan is None
+        or plan.document_id != pointer.document_id
+        or plan.operation != "schema"
+        or result.operation != "schema"
+        or result.scanned_rows != 0
+        or result.matched_rows != 0
+        or len(result.lineage) != 1
+        or len(header) != len(column_ids)
+    ):
+        return False
+    lineage = result.lineage[0]
+    if (
+        lineage.workspace_id,
+        lineage.document_id,
+        lineage.publication_id,
+        lineage.source_version,
+        lineage.published_version,
+        lineage.artifact_id,
+    ) != (
+        pointer.workspace_id,
+        pointer.document_id,
+        pointer.publication_id,
+        pointer.source_version,
+        pointer.published_version,
+        pointer.dataset_artifact_id,
+    ):
+        return False
+    return (
+        tuple(result.selected_columns) == tuple(header)
+        and tuple(lineage.column_ids) == tuple(column_ids)
+    )
 
 
 def audit_selection(result, expected, pointer, original, column_ids):
@@ -554,6 +599,9 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
             if sr.operation == "group_by":
                 verified = audit_groups(sr, case.get("expected_groups"), pointers.get(sr.document_id),
                                         csv_rows.get(sr.document_id), schemas.get(sr.document_id, ()))
+            elif sr.operation == "schema":
+                verified = audit_schema(sr, pointers.get(sr.document_id),
+                                        csv_rows.get(sr.document_id), schemas.get(sr.document_id, ()))
             else:
                 verified = audit_selection(sr, case.get("expected_selection"), pointers.get(sr.document_id),
                                            csv_rows.get(sr.document_id), schemas.get(sr.document_id, ()))
@@ -631,7 +679,18 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
     )
     abstained = (not emitted and result.status in ("insufficient_evidence", "clarification_required")
                  and not notes)
-    valid_partial = positive and result.status == "partial" and bool(proved) and not notes
+    relevant_partial_ok = all(
+        sents <= found_by_req.get(rid, set())
+        for rid, sents in expected_by_req.items()
+        if rid in proved
+    )
+    valid_partial = (
+        positive
+        and bool(proved)
+        and not notes
+        and relevant_partial_ok
+        and (result.status == "partial" or (not full_oracle and result.status == "answered"))
+    )
     return {
         "complete_grounded_answer": complete, "correct_abstention": not positive and abstained,
         "valid_partial_answer": valid_partial,

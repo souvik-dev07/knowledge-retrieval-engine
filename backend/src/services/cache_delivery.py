@@ -81,6 +81,7 @@ def evaluate_query_delivery_and_recomputation(
     cache_store: Any,
     table_store: Any,
     execution_engine: Any | None = None,
+    route: str = "adaptive",
 ) -> QueryExecutionOutcome:
     """Reconcile AC-8 deleted resource 404 with AC-12 multi source query recomputation."""
     # 1. Validate requested workspace, descriptor principal, and access policy against TrustedAuthContext
@@ -124,7 +125,10 @@ def evaluate_query_delivery_and_recomputation(
                 cache_key_descriptor.snapshot_id,
                 table_store,
             )
-            if validated is not None:
+            if validated is not None and (
+                not hasattr(engine, "validate_cached_result")
+                or engine.validate_cached_result(validated, auth_context, table_store)
+            ):
                 return QueryExecutionOutcome(
                     execution_id=validated.execution_id,
                     status="SUCCESS",
@@ -135,17 +139,29 @@ def evaluate_query_delivery_and_recomputation(
                 )
 
     # 4. Recompute over surviving sources in the pinned snapshot, preserving original query input
-    outcome = engine.recompute_query(
-        workspace_id=workspace_id,
-        query=query_input,
-        descriptor=cache_key_descriptor,
-        table_store=table_store,
-    )
+    import inspect
+    recompute_params = inspect.signature(engine.recompute_query).parameters
+    kwargs: dict[str, Any] = {
+        "workspace_id": workspace_id,
+        "query": query_input,
+        "descriptor": cache_key_descriptor,
+        "table_store": table_store,
+    }
+    if "auth_context" in recompute_params:
+        kwargs["auth_context"] = auth_context
+    if "route" in recompute_params:
+        kwargs["route"] = route
+    outcome = engine.recompute_query(**kwargs)
 
     if outcome.status == "SUCCESS" and cache_store is not None:
         try:
             from datetime import datetime, timezone
             dep_sources = tuple((s_id, 1) for s_id in outcome.surviving_source_ids)
+            dep_artifacts = tuple(
+                dict.fromkeys(
+                    c.canonical_digest for c in outcome.citations if getattr(c, "canonical_digest", None)
+                )
+            )
             cached_result = CachedQueryResult(
                 cache_key=expected_cache_key,
                 execution_id=outcome.execution_id,
@@ -156,7 +172,7 @@ def evaluate_query_delivery_and_recomputation(
                 answer=outcome.answer,
                 citations=outcome.citations,
                 dependent_source_versions=dep_sources,
-                dependent_artifact_ids=(),
+                dependent_artifact_ids=dep_artifacts,
                 cached_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             )
             cache_store.set_cached_query(expected_cache_key, cached_result)

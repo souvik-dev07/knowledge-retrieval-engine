@@ -285,11 +285,12 @@ def test_production_api_factory_and_fail_closed_no_silent_legacy_fallback(tmp_pa
         knowledge.close()
 
     # Engine built from store_root routes through real Phase 3 Slice5Retriever
+    auth = TrustedAuthContext(authorized_workspace_id="ws_1", principal_id="api_boundary", access_policy_version="v1")
     engine = build_production_execution_engine(store_root=tmp_path, boundary_repo=boundary)
-    ok = engine.execute_query("ws_1", "What should the operator do for ERR-8812?")
+    ok = engine.execute_query("ws_1", "What should the operator do for ERR-8812?", auth_context=auth)
     assert ok.status == "SUCCESS"
     assert "reset the worker pool" in ok.answer
 
     # Unanswerable query returns INSUFFICIENT_COVERAGE without silently falling back to legacy query_service
-    miss = engine.execute_query("ws_1", "What is the secret password for admin?")
+    miss = engine.execute_query("ws_1", "What is the secret password for admin?", auth_context=auth)
     assert miss.status == "INSUFFICIENT_COVERAGE"

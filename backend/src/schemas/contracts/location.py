@@ -128,8 +128,21 @@ class SectionLocation(BaseModel):
         return v
 
 
+class TextLineLocation(BaseModel):
+    """Exact line and Unicode character offset location within a plain-text or log source."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["text"] = "text"
+    line_start: int = Field(..., ge=1, description="1 indexed start line")
+    line_end: int = Field(..., ge=1, description="1 indexed end line")
+    offset_start: int | None = Field(default=None, ge=0, description="0 indexed Unicode char start")
+    offset_end: int | None = Field(default=None, ge=0, description="0 indexed Unicode char end")
+    block_id: str | None = None
+
+
 Location = Annotated[
-    Union[DocumentLocation, TableLocation, SlideLocation, SectionLocation],
+    Union[DocumentLocation, TableLocation, SlideLocation, SectionLocation, TextLineLocation],
     Field(discriminator="type"),
 ]
 
