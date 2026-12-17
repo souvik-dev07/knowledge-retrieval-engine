@@ -306,6 +306,79 @@ def _subspan_passage(part: EvidencePassage, rel_start: int, rel_end: int, role: 
                            citation=CitationRef(citation_id=cit_id, **loc))
 
 
+_NL_STOP = frozenset({
+    "what", "how", "why", "when", "where", "which", "who", "does", "did", "can", "could",
+    "would", "should", "represent", "represents", "describe", "explain", "mean", "means",
+    "example", "given", "say", "about", "there", "that", "this", "into", "very", "used",
+    "using", "have", "has", "been", "being", "their", "them", "they", "with", "from",
+})
+
+
+def _sentence_spans(text: str) -> list[tuple[int, int, str]]:
+    spans: list[tuple[int, int, str]] = []
+    pos = 0
+    for sm in _SENTENCE_SPLIT.finditer(text):
+        chunk = text[pos:sm.start()].strip()
+        if chunk:
+            rel = text.index(chunk, pos)
+            spans.append((rel, rel + len(chunk), chunk))
+        pos = sm.end()
+    tail = text[pos:].strip()
+    if tail:
+        rel = text.index(tail, pos)
+        spans.append((rel, rel + len(tail), tail))
+    return spans
+
+
+def _sentence_level_support(
+    req: Requirement,
+    part: EvidencePassage,
+    candidate: HydratedEvidence,
+    workspace_id: str | None,
+) -> EvidencePassage | None:
+    """Bounded single-sentence semantic alignment for explanatory/definition/lookup NL questions."""
+    if req.intent not in {"definition", "lookup", "cause", "narrative", "list"}:
+        return None
+    if candidate.evidence_type not in {EvidenceType.NARRATIVE, EvidenceType.CAPTION}:
+        return None
+    content_terms = [t for t in req.terms if len(t) >= 3 and t not in _NL_STOP]
+    if len(content_terms) < 2:
+        return None
+
+    req_entities = tuple(e.casefold() for e in req.entity_constraints)
+    req_strict_codes = {m.group(1).casefold() for e in req.entity_constraints for m in _STRICT_CODE_RE.finditer(e)}
+    req_neg = any(t in _NEG_WORDS for t in req.terms)
+    heading_ctx = " ".join(p.text for p in candidate.passages if p.role == "parent_section").casefold()
+    needed = len(content_terms) if len(content_terms) <= 4 else max(4, (len(content_terms) * 4 + 4) // 5)
+    compound_terms = [m.group(0).casefold() for m in re.finditer(r"\b[a-z]+-[a-z]+\b", req.text, re.I)]
+
+    for s_start, s_end, sent in _sentence_spans(part.text):
+        words = sent.split()
+        if len(words) < 6:
+            continue
+        sent_low = normalized(sent)
+        if compound_terms and not all(ct in sent_low for ct in compound_terms):
+            continue
+        if req_entities and not all(_entity_present(e, sent_low) for e in req_entities):
+            continue
+        if req_strict_codes:
+            sent_codes = {m.group(1).casefold() for m in _STRICT_CODE_RE.finditer(sent)}
+            if sent_codes and not sent_codes <= req_strict_codes:
+                continue
+        if not all(_qualifier_present(q, sent_low) or (heading_ctx and _qualifier_present(q, heading_ctx)) for q in req.qualifiers):
+            continue
+        if not req_neg and (_NEG_EXISTENTIAL_RE.search(sent_low) or re.search(r"\b(?:cannot|can't|does not|doesn't|do not|don't|is not|are not|never)\b", sent_low)):
+            continue
+        matched = sum(1 for t in content_terms if _stem_match(t, sent_low))
+        if matched >= needed:
+            # Ensure the sentence provides new answer-bearing content beyond echoing the question
+            sent_tokens = {tok for tok in re.findall(r"[a-z0-9]{3,}", sent_low)}
+            req_tokens = set(req.terms) | _NL_STOP
+            if len(sent_tokens - req_tokens) >= 2:
+                return _subspan_passage(part, s_start, s_end, "primary", workspace_id)
+    return None
+
+
 def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: str | None = None) -> HydratedEvidence | None:
     """Accept only an exact or bounded typed fact form. Related context is never a free standing claim."""
     if req.planning_reason:
@@ -354,6 +427,10 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
                             ctx = _subspan_passage(part, fact.context_span[0], fact.context_span[1], "parent_section", workspace_id)
                             related = (ctx,)
                         break
+            if not supports and (_NL_PREFIX.match(req.text.strip()) or req.shared_entity is not None):
+                if (sent_part := _sentence_level_support(req, part, candidate, workspace_id)) is not None:
+                    supports = True
+                    selected_part = sent_part
         if supports:
             passages = (*related, selected_part)
             return candidate.model_copy(update={

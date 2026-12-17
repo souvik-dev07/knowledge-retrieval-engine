@@ -168,8 +168,8 @@ class DocumentsService:
 
         root = Path(configured)
         root.mkdir(parents=True, exist_ok=True)
-        commits_path = root / "commits.sqlite" if (root / "commits.sqlite").exists() else root / "commits.db"
-        kmap_path = root / "knowledge_map.sqlite" if (root / "knowledge_map.sqlite").exists() else root / "kmap.sqlite"
+        commits_path = root / "commits.db" if (root / "commits.db").exists() and not (root / "commits.sqlite").exists() else root / "commits.sqlite"
+        kmap_path = root / "knowledge_map.sqlite" if (root / "knowledge_map.sqlite").exists() and not (root / "kmap.sqlite").exists() else root / "kmap.sqlite"
         commits = PublicationCommitStore(commits_path)
         knowledge = KnowledgeMapStore(kmap_path)
         lexical = BM25LexicalIndexStore(path=root / "bm25")
@@ -203,6 +203,58 @@ class DocumentsService:
                     artifact_output_root=root / "datasets" / workspace_id,
                     header_policy="first_row",
                 )
+            elif suffix == ".pdf":
+                import io
+                import json as _json
+                from pypdf import PdfReader
+                from phase2.chunking.service import ContextAwareChunker
+                from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
+
+                reader = PdfReader(io.BytesIO(content), strict=False)
+                blocks = []
+                md_parts = []
+                pages_seen = []
+                for page_num, page in enumerate(reader.pages, start=1):
+                    page_text = (page.extract_text() or "").strip()
+                    if not page_text:
+                        continue
+                    pages_seen.append(page_num)
+                    blk_id = f"p{page_num}"
+                    blocks.append({
+                        "id": blk_id,
+                        "type": "paragraph",
+                        "page": page_num,
+                        "content": page_text,
+                        "status": "evidence",
+                    })
+                    md_parts.append(page_text)
+                if not blocks:
+                    raise RuntimeError(f"PDF has no extractable text layer: {filename}")
+                doc_dir = root / "artifacts" / workspace_id / doc_id
+                doc_dir.mkdir(parents=True, exist_ok=True)
+                md = "\n\n".join(md_parts) + "\n"
+                (doc_dir / "repaired.md").write_text(md, encoding="utf-8")
+                payload = {
+                    "schema_version": "2.0",
+                    "document_id": doc_id,
+                    "filename": filename,
+                    "source_version": incoming_version,
+                    "published_version": f"pv-{incoming_version[:12]}",
+                    "status": "COMPLETE" if len(pages_seen) == len(reader.pages) else "PARTIAL",
+                    "blocks": blocks,
+                    "unresolved": [],
+                }
+                (doc_dir / "blocks.json").write_text(_json.dumps(payload), encoding="utf-8")
+                chunks = ContextAwareChunker().chunk(md, payload)
+                chunked_bytes = (_json.dumps(chunks) + "\n").encode("utf-8")
+                (doc_dir / "chunked.json").write_bytes(chunked_bytes)
+                manifest = build_embedding_inputs(
+                    chunks,
+                    artifact_sha256=hashlib.sha256(chunked_bytes).hexdigest(),
+                    integrity="chunked.json",
+                )
+                (doc_dir / "embedding_inputs.json").write_bytes(encode_manifest(manifest))
+                res = pipeline.publish_document(doc_dir, workspace_id=workspace_id)
             else:
                 return
             if res.status == "FAILED":

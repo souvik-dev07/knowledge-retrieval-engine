@@ -14,20 +14,24 @@ def build_phase3_retriever(
     *,
     boundary_repo: Any = None,
     embedder: Any = None,
+    enable_live_titan: bool | None = None,
+    titan_client: Any = None,
 ) -> Any:
     """Construct a real Slice5Retriever wired to persisted Phase 2/3 stores."""
+    from aws.payroll import UsageLedger
     from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
+    from phase2.embedding.titan import TitanEmbeddingClient, TitanEmbeddingConfig
     from phase2.indexing import BM25LexicalIndexStore, QdrantDenseIndexStore
     from phase2.knowledge_map import KnowledgeMapStore
     from phase2.pipeline import PublicationCommitStore
-    from phase3.embedding_seam import SavedVectorQueryEmbedder
+    from phase3.embedding_seam import SavedVectorQueryEmbedder, TitanQueryEmbedder
     from phase3.slice5_retrieval import DEFAULT_SHARED_QUERY_BUDGET, Slice5Retriever
     from src.db.workspace_boundary_repo import get_workspace_boundary_repo
 
     root = Path(store_root)
     root.mkdir(parents=True, exist_ok=True)
-    commits_path = root / "commits.sqlite" if (root / "commits.sqlite").exists() else root / "commits.db"
-    kmap_path = root / "knowledge_map.sqlite" if (root / "knowledge_map.sqlite").exists() else root / "kmap.sqlite"
+    commits_path = root / "commits.db" if (root / "commits.db").exists() and not (root / "commits.sqlite").exists() else root / "commits.sqlite"
+    kmap_path = root / "knowledge_map.sqlite" if (root / "knowledge_map.sqlite").exists() and not (root / "kmap.sqlite").exists() else root / "kmap.sqlite"
     commits = PublicationCommitStore(commits_path)
     knowledge = KnowledgeMapStore(kmap_path)
     lexical = BM25LexicalIndexStore(path=root / "bm25")
@@ -35,13 +39,29 @@ def build_phase3_retriever(
     provider = JsonlDatasetProvider(datasets)
     qdrant_dir = root / "qdrant"
     dense = QdrantDenseIndexStore(path=qdrant_dir) if qdrant_dir.exists() else None
+    live_titan = (
+        enable_live_titan
+        if enable_live_titan is not None
+        else os.getenv("PHASE3_ENABLE_LIVE_TITAN", "").lower() == "true"
+    )
     if embedder is None:
-        cache_json = root / "titan_query_cache.json"
-        if cache_json.is_file():
-            import json
-            raw_cache = json.loads(cache_json.read_text(encoding="utf-8"))
-            if isinstance(raw_cache, dict):
-                embedder = SavedVectorQueryEmbedder.from_verified_cache(raw_cache)
+        if titan_client is not None or live_titan:
+            titan = TitanEmbeddingClient(
+                bedrock_client=titan_client,
+                config=TitanEmbeddingConfig(max_attempts=1),
+            )
+            embedder = TitanQueryEmbedder(
+                titan,
+                ledger=UsageLedger(),
+                query_budget=DEFAULT_SHARED_QUERY_BUDGET,
+            )
+        else:
+            cache_json = root / "titan_query_cache.json"
+            if cache_json.is_file():
+                import json
+                raw_cache = json.loads(cache_json.read_text(encoding="utf-8"))
+                if isinstance(raw_cache, dict):
+                    embedder = SavedVectorQueryEmbedder.from_verified_cache(raw_cache)
     boundary = boundary_repo or get_workspace_boundary_repo()
     return Slice5Retriever(
         commits,
