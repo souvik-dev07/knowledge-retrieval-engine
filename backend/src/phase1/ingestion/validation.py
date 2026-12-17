@@ -23,6 +23,7 @@ __all__ = [
 ALLOWED_PDF_MIME_TYPES = frozenset({"application/pdf", "application/x-pdf"})
 PLAIN_TEXT_EXTENSIONS = frozenset({
     ".txt",
+    ".log",
     ".md",
     ".json",
     ".ps1",
@@ -164,7 +165,7 @@ def validate_file_bytes(
         return ValidatedFile(ext, sha256, len(data), detected_format="json")
 
     # Plain text / CSV / code files
-    if b"\x00" in data[:8192]:
+    if b"\x00" in data:
         raise ValueError(f"Binary content detected in text file '{safe_name}'")
     try:
         data.decode("utf-8")

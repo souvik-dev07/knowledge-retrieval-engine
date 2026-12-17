@@ -53,12 +53,16 @@ class HydrationBudget:
 def _mint_citation(
     pointer: CommitPointer,
     digest: str,
-    page: int,
+    page: int | None,
     block_id: str,
     left: int | None,
     right: int | None,
     text: str,
     *,
+    line_start: int | None = None,
+    line_end: int | None = None,
+    offset_start: int | None = None,
+    offset_end: int | None = None,
     row_index: int | None = None,
     col_index: int | None = None,
     cell_coordinates: tuple[tuple[int, int, int], ...] = (),
@@ -73,6 +77,10 @@ def _mint_citation(
         "block_id": str(block_id),
         "start": left,
         "end": right,
+        "line_start": line_start,
+        "line_end": line_end,
+        "offset_start": offset_start,
+        "offset_end": offset_end,
         "row_index": row_index,
         "col_index": col_index,
         "cell_coordinates": cell_coordinates,
@@ -160,7 +168,16 @@ def verify_canonical_passage(part: EvidencePassage, canonical: dict[str, dict[st
     ranges = block.get("source_spans")
     physical = (
         any(span["page"] == citation.page and span["start"] <= start < end <= span["end"] for span in ranges)
-        if ranges is not None else block.get("page") == citation.page
+        if ranges is not None else (
+            block.get("page") == citation.page
+            if block.get("page") is not None
+            else (
+                citation.page is None
+                and block.get("line_start") is not None
+                and block.get("line_start") == citation.line_start
+                and block.get("line_end") == citation.line_end
+            )
+        )
     )
     return (
         physical
@@ -238,7 +255,7 @@ class CanonicalDocumentReader:
                 return HydratedEvidence(
                     requirement_id=requirement.id, document_id=pointer.document_id,
                     evidence_id=evidence.id, input_id=hit.input_id, evidence_type=evidence.type,
-                    pages=tuple(sorted({part.citation.page for part in passages})),
+                    pages=tuple(sorted({part.citation.page for part in passages if part.citation.page is not None})),
                     section_path=tuple(self.sections_by_id[hid].title for hid in evidence.heading_ids
                                        if hid in self.sections_by_id),
                     text="\n".join(part.text for part in passages),
@@ -265,7 +282,7 @@ class CanonicalDocumentReader:
                 raise CorruptedArtifactError("Canonical input span differs from its anchor")
             for passage in self._passages(block, left, right, "primary"):
                 page = passage.citation.page
-                if page not in evidence.page_refs or page not in source["page_refs"]:
+                if page is not None and (page not in evidence.page_refs or page not in source["page_refs"]):
                     raise CorruptedArtifactError("Canonical input span differs from its physical page")
                 passages.append(passage)
         if not passages:
@@ -275,7 +292,7 @@ class CanonicalDocumentReader:
         return HydratedEvidence(
             requirement_id=requirement.id, document_id=pointer.document_id,
             evidence_id=evidence.id, input_id=hit.input_id, evidence_type=evidence.type,
-            pages=tuple(sorted({part.citation.page for part in passages})),
+            pages=tuple(sorted({part.citation.page for part in passages if part.citation.page is not None})),
             section_path=tuple(self.sections_by_id[hid].title for hid in evidence.heading_ids
                                if hid in self.sections_by_id),
             text="\n".join(part.text for part in passages),
@@ -309,11 +326,24 @@ class CanonicalDocumentReader:
     def _passages(self, block: CanonicalBlock, left: int, right: int, role: str):
         if not block.content:
             return
+        extra = block.model_extra or {}
         for page, start, end in _physical_ranges(block, left, right):
             text = block.content[start:end]
             yield EvidencePassage(
-                text=text, role=role, grid_verified=bool((block.model_extra or {}).get("grid_verified")),
-                citation=_mint_citation(self.pointer, self.digest, page, str(block.id), start, end, text),
+                text=text, role=role, grid_verified=bool(extra.get("grid_verified")),
+                citation=_mint_citation(
+                    self.pointer,
+                    self.digest,
+                    page,
+                    str(block.id),
+                    start,
+                    end,
+                    text,
+                    line_start=extra.get("line_start"),
+                    line_end=extra.get("line_end"),
+                    offset_start=extra.get("offset_start"),
+                    offset_end=extra.get("offset_end"),
+                ),
             )
 
     def _context(self, evidence: EvidenceRef, passages: list[EvidencePassage],

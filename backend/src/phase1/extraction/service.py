@@ -12,6 +12,7 @@ from config import settings
 from phase1.datasets import HeaderPolicy, TABULAR_EXTENSIONS
 from phase1.extraction.odl import ODLExtractionResult, PDFExtractor
 from phase1.extraction.office import _extract_docx, _extract_pptx
+from phase1.extraction.plain_text import extract_plain_text_or_log
 from phase1.extraction.tabular import _decode_text
 from phase1.ingestion.datasets import extract_s3_dataset, publish_s3_dataset
 from phase1.ingestion.validation import PLAIN_TEXT_EXTENSIONS, validate_file_bytes
@@ -108,6 +109,8 @@ class DocumentExtractor:
     def _extract_by_extension(self, raw: bytes) -> tuple[str, dict[str, Any], tuple[dict[str, Any], ...]]:
         ext = self.extension
 
+        if ext in {".txt", ".log"}:
+            return extract_plain_text_or_log(raw, extension=ext)
         if ext in PLAIN_TEXT_EXTENSIONS:
             text, encoding = _decode_text(raw)
             return text, {"format": ext.lstrip("."), "encoding": encoding}, (

@@ -87,7 +87,7 @@ def evaluate_evidence_admission(rec: dict[str, Any]) -> tuple[bool, str]:
             return False, "policy_invalid_dataset_schema"
         return True, "auto_admitted_dataset_schema"
 
-    if kind in ("narrative", "code"):
+    if kind in ("narrative", "code", "caption"):
         if len(_WORD_RE.findall(body)) < 2:
             return False, "policy_insufficient_body_tokens"
         return True, f"auto_admitted_{kind}"

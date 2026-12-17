@@ -5,6 +5,7 @@ or tombstoned resources, and supports deterministic query delivery gate rechecks
 """
 
 import logging
+import os
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -23,7 +24,11 @@ from src.schemas.contracts.envelope import IdentityEnvelope, TrustedAuthContext
 from src.db.workspace_boundary_repo import get_workspace_boundary_repo
 from src.security.auth import require_auth_context
 from src.services.cache_delivery import evaluate_query_delivery_and_recomputation
-from src.api.boundary_adapters import ProductionExecutionEngine, RedisCacheAdapter
+from src.api.boundary_adapters import (
+    ProductionExecutionEngine,
+    RedisCacheAdapter,
+    build_production_execution_engine,
+)
 from src.phase3.exact_lookup import ExactLookup, ExactLookupRequest, ExactLookupResult
 
 router = APIRouter(prefix="", tags=["workspace-boundary"])
@@ -37,7 +42,9 @@ def get_cache_store() -> Any:
     return global_cache_store
 
 def get_execution_engine() -> Any:
-    return global_execution_engine
+    return build_production_execution_engine() if (
+        os.getenv("PHASE3_STORE_DIR") or os.getenv("KRE_PHASE3_STORE_DIR")
+    ) else global_execution_engine
 
 def get_boundary_repo() -> Any:
 

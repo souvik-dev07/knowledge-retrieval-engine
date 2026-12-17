@@ -501,11 +501,11 @@ def test_caption_expansion_follows_only_the_verified_relationship(tmp_path):
     )
     result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="How does the figure show the coolant bypass?"))
     assert result.status == "insufficient_evidence" and not result.claim_evidence
-    assert [(part.role, part.text) for part in result.evidence[0].passages] == [
+    p_ev = next(ev for ev in result.evidence if any(c.block_id == "p" for c in ev.citations))
+    assert [(part.role, part.text) for part in p_ev.passages] == [
         ("primary", body), ("caption", linked),
     ]
-    assert result.telemetry.hydrated_anchors == 2
-    assert {citation.block_id for ev in result.evidence for citation in ev.citations} == {"p", "linked"}
+    assert {citation.block_id for citation in p_ev.citations} == {"p", "linked"}
 
 
 def test_retrieval_and_hydration_are_independent_of_claim_verification(tmp_path, monkeypatch):

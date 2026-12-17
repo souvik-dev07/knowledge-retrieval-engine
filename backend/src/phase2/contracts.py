@@ -35,6 +35,7 @@ class EvidenceType(StrEnum):
     FIGURE = "figure"
     FORMULA = "formula"
     CODE = "code"
+    CAPTION = "caption"
     DATASET_SCHEMA = "dataset_schema"
 
 

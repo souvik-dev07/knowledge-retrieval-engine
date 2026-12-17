@@ -146,9 +146,8 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
             return None
         return StructuredPlan(
             plan_id=plan_id,
-            operation="select",
+            operation="schema",
             select_columns=tuple(c[1] for c in columns),
-            limit=1,
             **identity,
         )
     if gb := re.match(r"^group\s+by\s+(.+?)\s+(count|sum|total)\b(?:\s+(?:of\s+)?(.*))?$", text, re.I):
@@ -247,14 +246,16 @@ def bind_structured_requirement(
         return None, None
     text = _START.sub("", requirement.text.strip().rstrip("?")).strip()
     try:
-        for pattern, op in (
-            (r"(?:the )?(?:difference between|delta between) (.+?) (?:minus|and) (.+)", "delta"),
-            (r"(.+?)\s+minus\s+(.+)", "delta"),
-            (r"(?:the )?ratio of (.+?) (?:divided by|to) (.+)", "ratio"),
-            (r"(.+?)\s+divided by\s+(.+)", "ratio"),
-            (r"(?:the )?(?:percentage|percent) change from (.+?) to (.+)", "pct_change"),
+        for pattern, op, strict_arith in (
+            (r"(?:the )?(?:difference between|delta between) (.+?) (?:minus|and) (.+)", "delta", True),
+            (r"(.+?)\s+minus\s+(.+)", "delta", False),
+            (r"(?:the )?ratio of (.+?) (?:divided by|to) (.+)", "ratio", True),
+            (r"(.+?)\s+divided by\s+(.+)", "ratio", False),
+            (r"(?:the )?(?:percentage|percent) change from (.+?) to (.+)", "pct_change", True),
         ):
             if match := re.fullmatch(pattern, text, re.I):
+                if not strict_arith and re.search(r"\bplus\s+or\s+minus\b", text, re.I):
+                    continue
                 left_text, right_text = match.groups()
                 if op == "pct_change":
                     left_text, right_text = right_text, left_text
@@ -263,6 +264,8 @@ def bind_structured_requirement(
                 if left is None or right is None or any(
                     plan.operation not in {"count", "sum", "avg", "min", "max"} for plan in (left, right)
                 ):
+                    if not strict_arith:
+                        continue
                     return None, "ambiguous_arithmetic_operands"
                 return ArithmeticPlan(plan_id=requirement.id, op=op, left=left, right=right), None
         return _bind_single(text, requirement.id, sources, commits, hard_scoped), None

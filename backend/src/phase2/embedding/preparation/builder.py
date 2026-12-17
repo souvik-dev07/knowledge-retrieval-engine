@@ -109,6 +109,7 @@ def _assemble(doc, *, max_input_tokens, artifact_sha256, integrity) -> Embedding
         return block.get("caption")
 
     reference_index = EvidenceReferences(blocks, memberships, caption_for, unsafe | invalid)
+    bound_captions = {str(b.get("caption_id")) for b in ordered if b.get("caption_id") is not None}
     chunks_by_id = {chunk["id"]: chunk for chunk in doc["chunks"]}
 
     def record(
@@ -227,6 +228,8 @@ def _assemble(doc, *, max_input_tokens, artifact_sha256, integrity) -> Embedding
                    reason="canonical_document_failed" if doc["status"] == "FAILED" else reason, assets=assets)
             continue
         kind, extras, units, reason = typed_content(block, doc["filename"], caption_for(block))
+        if block["type"] == "caption" and key in bound_captions:
+            reason = "bound_caption"
         if not reason and not any(unit.strip() for unit in units):
             reason = "embedding_text_missing"
         prefix = context(heading_ids, extras)

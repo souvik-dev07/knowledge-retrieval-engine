@@ -90,6 +90,9 @@ def _structured_text(result: StructuredExecutionResult) -> str:
         not isinstance(result.execution_plan, ArithmeticPlan) or result.execution_plan.op == "delta"
     ):
         unit = "(fraction of 1, source format percent)"
+    if result.operation == "schema":
+        cols = ", ".join(result.selected_columns)
+        return f"{label} columns: {cols}. Source version {result.source_version}, published version {result.published_version}."
     if result.operation == "select":
         rows = "\n".join(json.dumps(row, ensure_ascii=False) for row in result.rows)
         page = f"{label}. {counts} Showing {len(result.rows)} rows on this page."
@@ -130,11 +133,11 @@ def build_claim_atoms(
         evidence_keys, citation_ids, digests = (), (), ()
         if (result := structured.get(req.id)) is not None:
             if (entry.evidence_ids != (f"{result.document_id}:{result.result_digest[:16]}",)
-                    or len(result.rows) != len(result.row_citations)
+                    or (result.operation == "select" and len(result.rows) != len(result.row_citations))
                     or result.has_more != bool(result.next_cursor)):
                 continue
             text = _structured_text(result)
-            kind = "selection" if result.operation in ("select", "group_by") else "calculation"
+            kind = "selection" if result.operation in ("select", "group_by", "schema") else "calculation"
             digests = (result.result_digest,)
         else:
             if req.kind == "compare":
@@ -161,7 +164,14 @@ def build_claim_atoms(
             for ev in evs:
                 for part in ev.passages:
                     citation = part.citation
-                    excerpts.append(_literal_block(f"Source {citation.document_id}, page {citation.page}\n{part.text}"))
+                    loc_label = (
+                        f"page {citation.page}"
+                        if citation.page is not None
+                        else f"lines {citation.line_start}-{citation.line_end}"
+                        if citation.line_start is not None
+                        else "source"
+                    )
+                    excerpts.append(_literal_block(f"Source {citation.document_id}, {loc_label}\n{part.text}"))
             citation_ids = tuple(dict.fromkeys(c.citation_id for ev in evs for c in ev.citations))
             text = prefix + "Verified source excerpts\n" + "\n".join(excerpts)
         encoded = json.dumps((plan.query_id, req.id, kind, evidence_keys, citation_ids, digests, text), ensure_ascii=True)

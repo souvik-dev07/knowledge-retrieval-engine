@@ -197,9 +197,8 @@ def test_structured_binding_leading_group_by_and_schema_queries(tmp_path: Path):
         schema_req = Requirement(id="req-2", text="Which columns are in alloc?", kind="lookup", offset_start=0, offset_end=27, terms=("columns", "alloc"))
         sc_plan, sc_err = bind_structured_requirement(schema_req, ((ptr, doc),), commits, hard_scoped=False)
         assert sc_err is None
-        assert sc_plan is not None and sc_plan.operation == "select"
+        assert sc_plan is not None and sc_plan.operation == "schema"
         assert sc_plan.select_columns == ("team", "hours")
-        assert sc_plan.limit == 1
 
         # Ambiguous multi-dataset schema question must reject without guessing
         ptr2 = SimpleNamespace(kind="dataset", document_id="costs", dataset_artifact_id="art-2", source_version="sv-1", published_version="pv-1")
@@ -219,10 +218,11 @@ def test_structured_binding_leading_group_by_and_schema_queries(tmp_path: Path):
 
 
 def test_raw_log_and_txt_ingestion_boundary_and_retrieval(tmp_path: Path):
-    # Upload validation accepts .txt but rejects raw .log at Phase 1 boundary
+    # Upload validation accepts both .txt and .log at Phase 1 boundary, rejecting binary content
     assert validate_file_bytes(b"hello", "app.txt").extension == ".txt"
-    with pytest.raises(ValueError, match="Unsupported file extension"):
-        validate_file_bytes(b"hello", "app.log")
+    assert validate_file_bytes(b"hello", "app.log").extension == ".log"
+    with pytest.raises(ValueError, match="Binary content"):
+        validate_file_bytes(b"hello\x00world", "app.log")
 
     # Smallest safe Phase 2 plain-text/log publisher indexes raw .log/.txt cleanly
     commits = PublicationCommitStore(tmp_path / "commits.db")

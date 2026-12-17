@@ -323,7 +323,7 @@ def _execute_rows(
         )
 
     if plan.operation == "arithmetic" or (
-        plan.operation != "select" and (plan.select_columns or plan.sort_keys)
+        plan.operation not in ("select", "schema") and (plan.select_columns or plan.sort_keys)
     ) or (plan.operation != "group_by" and plan.group_by_columns):
         return fail("unsupported", "incompatible_plan_fields")
     if budget is not None and monotonic() >= budget.deadline:
@@ -384,10 +384,10 @@ def _execute_rows(
 
     if plan.cursor is not None and plan.operation != "select":
         return fail("unsupported", "cursor_only_supported_for_select")
-    if plan.operation == "select" and len({col_names[i] for i in select_indices}) != len(select_indices):
+    if plan.operation in ("select", "schema") and len({col_names[i] for i in select_indices}) != len(select_indices):
         return fail("ambiguous", "duplicate_projected_column")
     used_indices = sorted({
-        *(select_indices if plan.operation == "select" else ()),
+        *(select_indices if plan.operation in ("select", "schema") else ()),
         *(idx for idx, _, _ in pred_indices), *(idx for idx, _ in sort_indices), *group_indices,
         *((target_idx,) if target_idx is not None else ()),
     })
@@ -414,7 +414,7 @@ def _execute_rows(
     groups: dict[tuple[str | None, ...], list] = {}
     selected_rows: list[_NormalizedRow] = []
 
-    for row in rows_iter:
+    for row in (() if plan.operation == "schema" else rows_iter):
         if budget is not None:
             if monotonic() >= budget.deadline:
                 return fail("over_budget", "query_deadline_exceeded", scanned)
@@ -513,13 +513,13 @@ def _execute_rows(
 
     if budget is not None and monotonic() >= budget.deadline:
         return fail("over_budget", "query_deadline_exceeded", scanned)
-    if scanned != expected_total_rows:
+    if plan.operation != "schema" and scanned != expected_total_rows:
         return fail("unavailable", "incomplete_selection", scanned)
 
     if plan.expected_unit and not observed_units:
         return fail("unsupported", "unknown_unit", scanned)
     unit = next(iter(observed_units), None)
-    selected_col_names = tuple(col_names[i] for i in select_indices) if plan.operation == "select" else tuple(
+    selected_col_names = tuple(col_names[i] for i in select_indices) if plan.operation in ("select", "schema") else tuple(
         col_names[i] for i in used_indices
     )
     lineage = StructuredLineage(**identity, scanned_rows=scanned, matched_rows=matched,
@@ -575,6 +575,8 @@ def _execute_rows(
                     exact_ratio=(str(cnt), "1") if target_idx is None else (_ratio(gsum) if nnc else None),
                 )
             )
+    elif plan.operation == "schema":
+        out_rows.append({"columns": ", ".join(col_names[si] for si in select_indices)})
     elif plan.operation == "select":
         if sort_indices:
             for idx, skey in reversed(sort_indices):
@@ -767,7 +769,7 @@ def execute_dataset_plan(
             sheet_id=sheet.sheet_id, scanned_rows=max(0, total_streamed - (sheet.header_row is not None)),
             expected_total_rows=sheet.row_count,
         )
-    if res.status == "supported" and total_streamed != sheet.record_count:
+    if plan.operation != "schema" and res.status == "supported" and total_streamed != sheet.record_count:
         return _error_result(
             requirement_id,
             plan,

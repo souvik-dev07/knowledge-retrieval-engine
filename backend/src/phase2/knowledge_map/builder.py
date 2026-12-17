@@ -26,7 +26,7 @@ from .index_refs import dense_reference, lexical_reference
 
 _TYPED_ALIASES = {
     "algorithm": EvidenceType.CODE,
-    "caption": EvidenceType.NARRATIVE,
+    "caption": EvidenceType.CAPTION,
     "equation": EvidenceType.FORMULA,
     "image": EvidenceType.FIGURE,
     "key_value": EvidenceType.NARRATIVE,

@@ -754,7 +754,7 @@ class DocumentsService:
                 if not fallback_text:
                     fallback_text = "Column 1,Column 2,Column 3\nValue A,Value B,Value C\n"
                 dummy_content = fallback_text.encode("utf-8")
-            elif suffix in [".md", ".markdown", ".txt", ".json", ".py", ".ts", ".js"]:
+            elif suffix in [".md", ".markdown", ".txt", ".log", ".json", ".py", ".ts", ".js"]:
                 if not fallback_text:
                     fallback_text = f"# {target_filename}\nNo raw binary file cached."
                 dummy_content = fallback_text.encode("utf-8")

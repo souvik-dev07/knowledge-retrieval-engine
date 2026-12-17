@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -6,6 +7,55 @@ from src.schemas.contracts.boundary import QueryExecutionOutcome, CachedQueryRes
 from src.schemas.models import QueryRequest
 
 logger = logging.getLogger(__name__)
+
+
+def build_phase3_retriever(
+    store_root: Path | str,
+    *,
+    boundary_repo: Any = None,
+) -> Any:
+    """Construct a real Slice5Retriever wired to persisted Phase 2/3 stores."""
+    from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
+    from phase2.indexing import BM25LexicalIndexStore, QdrantDenseIndexStore
+    from phase2.knowledge_map import KnowledgeMapStore
+    from phase2.pipeline import PublicationCommitStore
+    from phase3.slice5_retrieval import Slice5Retriever
+    from src.db.workspace_boundary_repo import get_workspace_boundary_repo
+
+    root = Path(store_root)
+    root.mkdir(parents=True, exist_ok=True)
+    commits_path = root / "commits.sqlite" if (root / "commits.sqlite").exists() else root / "commits.db"
+    kmap_path = root / "knowledge_map.sqlite" if (root / "knowledge_map.sqlite").exists() else root / "kmap.sqlite"
+    commits = PublicationCommitStore(commits_path)
+    knowledge = KnowledgeMapStore(kmap_path)
+    lexical = BM25LexicalIndexStore(path=root / "bm25")
+    datasets = DatasetRegistry(root / "datasets.sqlite")
+    provider = JsonlDatasetProvider(datasets)
+    qdrant_dir = root / "qdrant"
+    dense = QdrantDenseIndexStore(path=qdrant_dir) if qdrant_dir.exists() else None
+    boundary = boundary_repo or get_workspace_boundary_repo()
+    return Slice5Retriever(
+        commits,
+        knowledge,
+        lexical,
+        boundary,
+        dense=dense,
+        dataset_provider=provider,
+    )
+
+
+def build_production_execution_engine(
+    *,
+    store_root: Path | str | None = None,
+    boundary_repo: Any = None,
+    query_service: Any = None,
+) -> "ProductionExecutionEngine":
+    """Build ProductionExecutionEngine with Phase 3 Slice5Retriever when configured."""
+    configured = store_root or os.getenv("PHASE3_STORE_DIR") or os.getenv("KRE_PHASE3_STORE_DIR")
+    if configured:
+        retriever = build_phase3_retriever(configured, boundary_repo=boundary_repo)
+        return ProductionExecutionEngine(query_service=query_service, slice5_retriever=retriever)
+    return ProductionExecutionEngine(query_service=query_service)
 
 class ProductionExecutionEngine:
     """Production execution engine adapter for the boundary delivery gate."""

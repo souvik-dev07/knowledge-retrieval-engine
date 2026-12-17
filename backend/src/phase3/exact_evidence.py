@@ -22,10 +22,14 @@ class CitationRef(BaseModel, frozen=True):
     source_version: str
     published_version: str
     artifact_sha256: str
-    page: int
+    page: int | None = None
     block_id: str
     start: int | None = None
     end: int | None = None
+    line_start: int | None = None
+    line_end: int | None = None
+    offset_start: int | None = None
+    offset_end: int | None = None
     row_index: int | None = None
     col_index: int | None = None
     cell_coordinates: tuple[tuple[int, int, int], ...] = ()
@@ -35,12 +39,14 @@ class CitationRef(BaseModel, frozen=True):
 _manifest_adapter = TypeAdapter(EmbeddingManifest)
 
 
-def _physical_ranges(block: CanonicalBlock, start: int, end: int) -> Iterator[tuple[int, int, int]]:
-    """Intersect a canonical input span with its individual physical pages."""
+def _physical_ranges(block: CanonicalBlock, start: int, end: int) -> Iterator[tuple[int | None, int, int]]:
+    """Intersect a canonical input span with its individual physical pages or line ranges."""
     sources = (block.model_extra or {}).get("source_spans")
     if sources is None:
         if block.page is not None and block.page > 0:
             yield block.page, start, end
+        elif (block.model_extra or {}).get("line_start") is not None:
+            yield None, start, end
         return
     if not isinstance(sources, list) or not sources or block.content is None:
         raise CorruptedArtifactError("Missing physical page provenance for canonical block")

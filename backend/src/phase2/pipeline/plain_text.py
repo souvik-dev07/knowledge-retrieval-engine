@@ -6,6 +6,7 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
+from phase1.extraction.plain_text import extract_plain_text_or_log
 from phase2.chunking.service import ContextAwareChunker
 from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 from phase2.pipeline.contracts import PipelineResult
@@ -17,28 +18,47 @@ def prepare_plain_text_document_dir(
     *,
     document_id: str,
     filename: str,
-    text: str,
+    text: str | None = None,
+    raw_bytes: bytes | None = None,
     source_version: str = "sv-1",
     published_version: str = "pv-1",
 ) -> Path:
     """Materialize a raw .txt or .log payload into Phase 2 canonical document artifacts."""
+    if raw_bytes is None:
+        if text is None:
+            raise ValueError("Either raw_bytes or text must be supplied")
+        raw_bytes = text.encode("utf-8")
+
+    ext = Path(filename).suffix.lower()
+    if ext not in {".txt", ".log", ".md"}:
+        ext = ".txt"
+
+    _decoded, _structure, extracted_blocks = extract_plain_text_or_log(raw_bytes, extension=ext)
     doc_dir.mkdir(parents=True, exist_ok=True)
-    lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+
     blocks: list[dict[str, object]] = [
-        {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": filename, "status": "evidence"}
+        {
+            "id": "h1",
+            "type": "heading",
+            "level": 1,
+            "page": None,
+            "line_start": 1,
+            "line_end": 1,
+            "content": filename,
+            "status": "evidence",
+        }
     ]
     md_parts = [f"# {filename}"]
-    for idx, line in enumerate(lines, start=1):
-        blocks.append(
-            {
-                "id": f"line-{idx}",
-                "type": "paragraph",
-                "page": 1,
-                "content": line,
-                "status": "evidence",
-            }
-        )
-        md_parts.append(line)
+    for blk in extracted_blocks:
+        canonical_blk = {
+            **blk,
+            "type": "paragraph",
+            "source_type": blk["type"],
+            "page": None,
+            "status": "evidence",
+        }
+        blocks.append(canonical_blk)
+        md_parts.append(str(blk["content"]))
     md = "\n\n".join(md_parts) + "\n"
     (doc_dir / "repaired.md").write_text(md, encoding="utf-8")
     blocks_payload = {
@@ -71,7 +91,8 @@ def publish_plain_text_document(
     workspace_id: str,
     document_id: str,
     filename: str,
-    text: str,
+    text: str | None = None,
+    raw_bytes: bytes | None = None,
     source_version: str = "sv-1",
     published_version: str = "pv-1",
 ) -> PipelineResult:
@@ -81,6 +102,7 @@ def publish_plain_text_document(
         document_id=document_id,
         filename=filename,
         text=text,
+        raw_bytes=raw_bytes,
         source_version=source_version,
         published_version=published_version,
     )

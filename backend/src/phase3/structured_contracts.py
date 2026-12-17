@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-StructuredOp = Literal["select", "count", "sum", "avg", "min", "max", "group_by", "arithmetic"]
+StructuredOp = Literal["select", "count", "sum", "avg", "min", "max", "group_by", "arithmetic", "schema"]
 FilterOp = Literal["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains", "is_null", "is_not_null"]
 ArithmeticOp = Literal["delta", "ratio", "pct_change"]
 SortOrder = Literal["asc", "desc"]

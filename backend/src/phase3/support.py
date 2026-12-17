@@ -28,7 +28,7 @@ _NL_PREFIX = re.compile(
 )
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Za-z0-9“\"\[])")
 _CLAUSE_SPLIT = re.compile(r"\s*;\s*|,\s+(?:whereas|while|but)\s+|,\s+and\s+(?=[A-Za-z0-9_-]+[:\s])", re.I)
-_STRICT_CODE_RE = re.compile(r"\b([a-z]{2,}[_-][a-z0-9_-]+|[a-z]{2,}\d+[a-z0-9_-]*)\b", re.I)
+_STRICT_CODE_RE = re.compile(r"\b([a-z]{2,}[_-][a-z0-9_-]*\d+[a-z0-9_-]*|[a-z]{2,}\d+[a-z0-9_-]*)\b", re.I)
 
 _CODE_ENTRY_RE = re.compile(r"^(?P<entity>[a-z]{2,}[_-][a-z0-9_-]+|[a-z]{2,}\d+[a-z0-9_-]*)\s*:\s*(?P<body>.+)$", re.I)
 _ACTION_VERB_RE = re.compile(
@@ -295,6 +295,8 @@ def _subspan_passage(part: EvidencePassage, rel_start: int, rel_end: int, role: 
         "source_version": c.source_version, "published_version": c.published_version,
         "artifact_sha256": c.artifact_sha256, "page": c.page, "block_id": c.block_id,
         "start": c.start + rel_start, "end": c.start + rel_end,
+        "line_start": c.line_start, "line_end": c.line_end,
+        "offset_start": c.offset_start, "offset_end": c.offset_end,
         "row_index": c.row_index, "col_index": c.col_index,
         "cell_coordinates": c.cell_coordinates,
         "passage_sha256": sha256(span_text.encode()).hexdigest(),
@@ -323,7 +325,10 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
         elif target:
             description = reference_description(phrase)
             supports = (
-                candidate.evidence_type == target[0]
+                (
+                    candidate.evidence_type == target[0]
+                    or (target[0] == "figure" and candidate.evidence_type == EvidenceType.CAPTION)
+                )
                 and requested_reference(normalized(part.text)) == target
                 and (target[0] != "table" or part.grid_verified)
                 and (not description or literal_present(description, reference_description(part.text)))
@@ -352,7 +357,7 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
         if supports:
             passages = (*related, selected_part)
             return candidate.model_copy(update={
-                "pages": (selected_part.citation.page,),
+                "pages": (selected_part.citation.page,) if selected_part.citation.page is not None else (),
                 "text": "\n".join(p.text for p in passages),
                 "citations": tuple(p.citation for p in passages),
                 "hydrated_from": ("canonical_hit", "parent_section") if related else ("canonical_hit",),
