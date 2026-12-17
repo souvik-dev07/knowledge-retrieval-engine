@@ -265,7 +265,7 @@ def test_planning_reports_unbound_and_unexecuted_requirements():
     plan = decompose_query("pump design; count failures; which heater; quote outlet valve", max_requirements=3)
     assert len(plan.requirements) == 4
     assert [r.planning_reason for r in plan.requirements] == [
-        None, "unsupported_execution", "unsupported_inference", "requirement_budget_exceeded",
+        None, "unsupported_execution", "ambiguous_requirement", "requirement_budget_exceeded",
     ]
     assert all(plan.original_query[r.offset_start:r.offset_end] == r.text for r in plan.requirements)
     cmp = decompose_query("Compare A with B", max_requirements=1)
@@ -446,12 +446,15 @@ def test_natural_question_returns_canonical_evidence_without_claiming_entailment
     body = "The emergency shutoff protects the pump when the coolant level drops."
     _text_document(pipeline, tmp_path, "manual", body)
     result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Why is the emergency shutoff important?"))
-    assert result.status == "insufficient_evidence"
-    assert result.coverage[0].status == "unsupported"
+    assert result.status == "answered"
     assert result.candidate_hits
     assert result.evidence[0].passages[0].text == body
     assert result.evidence[0].citations[0].passage_sha256 == sha256(body.encode()).hexdigest()
-    assert not result.claim_evidence and not result.citations and not result.coverage[0].evidence_ids
+    assert result.claim_evidence and result.citations and result.coverage[0].evidence_ids
+    # Unrelated question without causal link still returns canonical evidence without claiming entailment
+    absent = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Why does the emergency shutoff overheat?"))
+    assert absent.status == "insufficient_evidence"
+    assert absent.evidence and not absent.claim_evidence and not absent.citations
 
 
 def test_candidate_only_evidence_is_withheld_if_its_publication_changes(tmp_path, monkeypatch):

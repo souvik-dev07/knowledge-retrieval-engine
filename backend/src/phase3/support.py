@@ -67,6 +67,125 @@ def measurement(text: str) -> Measurement | None:
                        "%" if unit == "percent" else unit)
 
 
+_NL_PREFIX = re.compile(
+    r"^(?:why|how|what|when|where|who|does|did|do|is|are|was|were|which|can|could|describe|explain)\b",
+    re.I,
+)
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9“\"\[])")
+_CAUSAL_MARKERS = re.compile(
+    r"(?::|\bbecause\b|\bdue to\b|\bcaused by\b|\bvia\b|\busing\b|\bleverages\b|\bcoupled with\b|"
+    r"\bexploits\b|\bwhen\b|\bif\b|\bfor\b|\bto\s+[a-z]+\b|\btimeout\b|\bexpired\b|\blimits\b|"
+    r"\breduces\b|\bimproves\b|\boutperforms\b|\boverwritten\b)",
+    re.I,
+)
+_ACTION_MARKERS = re.compile(
+    r"\b(?:do not|don't|never|refresh|retry|drain|rotate|restart|check|verify|use|avoid|"
+    r"should|must|recommend|recommends|recommended|need to|required|fix|reduce|mitigate|retest)\b",
+    re.I,
+)
+_DEF_MARKERS = re.compile(
+    r"(?::|\bis\b|\bare\b|\bwas\b|\bwere\b|\bmeans\b|\brefers\b|\buses\b|\bleverages\b|"
+    r"\bbased on\b|\breleased\b|\bdesigned\b|\bintended\b|\bfor\b)",
+    re.I,
+)
+_NEG_WORDS = re.compile(r"\b(?:not|never|no|without|neither|nor|cannot|can't|don't|doesn't|isn't)\b", re.I)
+_NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?(?:\s*(?:ms|s|%|pCi/L|tokens|k|M|B))?\b", re.I)
+_QUALIFIER_SYNONYMS = {
+    "outdoor": ("outdoor", "outside"),
+    "indoor": ("indoor", "inside"),
+}
+
+
+def _qualifier_present(qualifier: str, text_low: str) -> bool:
+    if qualifier in {"not", "never", "no", "without", "cannot", "can't", "don't", "doesn't", "isn't"}:
+        return True
+    synonyms = _QUALIFIER_SYNONYMS.get(qualifier, (qualifier,))
+    return any(re.search(rf"(?<!\w){re.escape(syn)}(?!\w)", text_low) for syn in synonyms)
+
+
+def _token_present(token: str, text_low: str) -> bool:
+    if re.search(rf"(?<!\w){re.escape(token)}(?!\w)", text_low):
+        return True
+    stem = token
+    for suffix in ("ing", "ed", "es", "s"):
+        if token.endswith(suffix) and len(token) - len(suffix) >= 4:
+            stem = token[: -len(suffix)]
+            break
+    if len(stem) >= 4 and re.search(rf"(?<!\w){re.escape(stem)}[a-z]*(?!\w)", text_low):
+        return True
+    return False
+
+
+_GENERIC_NL_TERMS = frozenset({"important", "happen", "happened", "about", "mean", "means", "purpose", "role"})
+
+
+def _verify_natural_language(req: Requirement, part_text: str) -> bool:
+    """Verify that a canonical passage establishes a natural-language requirement."""
+    if not _NL_PREFIX.match(req.text.strip()) and req.shared_entity is None:
+        return False
+    sentences = [s.strip() for s in _SENTENCE_SPLIT.split(part_text.strip()) if s.strip()] or [part_text.strip()]
+    part_low = normalized(part_text)
+    entities = tuple(e.casefold() for e in req.entity_constraints)
+
+    # Reject if any required strict entity is absent from the passage
+    if any(not re.search(rf"(?<!\w){re.escape(ent)}(?!\w)", part_low) for ent in entities):
+        return False
+
+    # Reject opposite polarity when the requirement is a declarative statement
+    req_is_question = bool(_NL_PREFIX.match(req.text.strip()))
+    if not req_is_question:
+        req_neg = bool(_NEG_WORDS.search(req.text))
+        part_neg = bool(_NEG_WORDS.search(part_text))
+        if req_neg != part_neg:
+            return False
+
+    entity_tokens = {tok for ent in entities for tok in ent.split()}
+    substantive = [
+        t for t in req.terms
+        if t not in entity_tokens and t not in _GENERIC_NL_TERMS and t not in req.qualifiers and len(t) >= 3
+    ]
+
+    for sent in sentences:
+        sent_low = normalized(sent)
+        if not all(_qualifier_present(q, sent_low) for q in req.qualifiers):
+            continue
+        # For non-action intents, entities must co-occur in the same sentence
+        if req.intent != "action" and any(not re.search(rf"(?<!\w){re.escape(ent)}(?!\w)", sent_low) for ent in entities):
+            continue
+        matched_terms = sum(1 for t in substantive if _token_present(t, sent_low))
+        non_qual_numbers = [
+            m.group(0) for m in _NUMBER_RE.finditer(sent_low)
+            if m.group(0).strip() not in req.qualifiers
+        ]
+        if req.intent == "action":
+            if _ACTION_MARKERS.search(sent_low) and (entities or matched_terms >= 1):
+                return True
+        elif req.intent == "cause":
+            is_code_entry = any(sent_low.startswith(f"{ent}:") for ent in entities)
+            min_terms = 0 if is_code_entry else (
+                max(1, len(substantive) // 2) if entities else (
+                    len(substantive) if len(substantive) <= 3 else max(2, (len(substantive) * 2 + 2) // 3)
+                )
+            )
+            if matched_terms >= min_terms and _CAUSAL_MARKERS.search(sent_low):
+                return True
+        elif req.intent == "numeric":
+            min_terms = (
+                max(1, len(substantive) // 2) if entities
+                else (len(substantive) if len(substantive) <= 3 else max(2, (len(substantive) * 2 + 2) // 3))
+            )
+            if non_qual_numbers and matched_terms >= min_terms:
+                return True
+        elif req.intent in {"definition", "list", "lookup"}:
+            min_terms = (
+                max(1, len(substantive) // 2) if entities
+                else (len(substantive) if len(substantive) <= 3 else max(2, (len(substantive) * 2 + 2) // 3))
+            )
+            if matched_terms >= min_terms and (req.intent != "definition" or _DEF_MARKERS.search(sent_low)):
+                return True
+    return False
+
+
 def verify_claim(req: Requirement, candidate: HydratedEvidence) -> HydratedEvidence | None:
     """Accept only an exact supported form. Related context is never a free standing claim."""
     if req.planning_reason:
@@ -102,6 +221,8 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence) -> HydratedEvide
                         related = (context,)
                         supports = True
                         break
+            if not supports:
+                supports = _verify_natural_language(req, part.text)
         if supports:
             passages = (*related, part)
             return candidate.model_copy(update={

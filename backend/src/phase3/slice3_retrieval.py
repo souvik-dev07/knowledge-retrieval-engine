@@ -374,8 +374,9 @@ class Slice3Retriever:
                         return []
                     used_bm25.add(req.id)
                     started = monotonic()
+                    search_text = f"{req.text} {req.shared_entity}" if req.shared_entity else req.text
                     hits = self.lexical.search(
-                        LexicalIndexConfig(), workspace, req.text, limit=12, generation_by_document=generations,
+                        LexicalIndexConfig(), workspace, search_text, limit=12, generation_by_document=generations,
                     )
                     bm25_ms += (monotonic() - started) * 1000.0
                     return [hit for hit in hits if valid_bm25_hit(hit)]

@@ -259,7 +259,7 @@ def test_slice5_validation_rejections_and_partial_deterministic_fallback(tmp_pat
             assert res.telemetry.synthesis_status == "rejected_validation"
             assert 'count on "counts" = 1' in res.rendered_answer
             assert "Rolling buffer cache bounds KV memory to 4096 tokens." in res.rendered_answer
-            assert "req-3 (unsupported_inference)" in res.rendered_answer
+            assert "req-3 (no_verified_passage)" in res.rendered_answer
             assert {claim.requirement_id for claim in res.claims} == {"req-1", "req-2"}
             assert all(claim.citation_ids for claim in res.claims if claim.kind == "excerpt")
 
@@ -552,7 +552,7 @@ def test_slice5_renders_values_pagination_and_missing_requirements(tmp_path):
         assert "stock-50" not in result.rendered_answer
         assert "Showing 50 rows on this page" in result.rendered_answer
         assert "More rows are available" in result.rendered_answer
-        assert "req-2 (unsupported_inference)" in result.rendered_answer
+        assert "req-2 (dataset_schema_discovery_only)" in result.rendered_answer
         assert spy.calls == []
     finally:
         commits.close()

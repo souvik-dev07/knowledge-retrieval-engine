@@ -312,3 +312,90 @@ def test_counterfactual_renamed_docs_randomized_codes_modified_csv_and_distracto
             query=f"Average LatencyMs in {csv_name} where Region equals edge-north",
         ), query_id=uuid4().hex)
         assert r_csv.status == "answered" and r_csv.structured_results[0].scalar_value == "250"
+
+
+def test_remediation2_counterfactual_facts_negation_conflicts_and_partial_coverage():
+    from hashlib import sha256
+    from uuid import uuid4
+
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        code = f"ERR-{int(uuid4().hex[:4], 16) % 9000 + 1000}"
+        decoy = f"{code}0"
+        svc = f"SVC-{uuid4().hex[:4].upper()}-2"
+        blocks_a = [
+            {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": "Runbook A", "status": "evidence"},
+            {"id": "p1", "type": "paragraph", "page": 1,
+             "content": f"{code}: Socket pool exhausted on node-alpha. Drain connections before restart.", "status": "evidence"},
+            {"id": "p2", "type": "paragraph", "page": 1,
+             "content": f"{decoy}: Harmless debug notice on node-beta. Ignore safely.", "status": "evidence"},
+            {"id": "p3", "type": "paragraph", "page": 1,
+             "content": f"{svc} timeout is 400ms under default configuration.", "status": "evidence"},
+            {"id": "p4", "type": "paragraph", "page": 1,
+             "content": f"{svc} never stores refresh tokens in disk cache.", "status": "evidence"},
+        ]
+        raw_a = {"schema_version": "2.0", "document_id": "doc_a", "filename": "doc_a.pdf",
+                 "source_version": sha256(wire(blocks_a)).hexdigest(), "published_version": "v1",
+                 "status": "PARTIAL", "blocks": blocks_a}
+        _publish_pdf(pipeline, root / "doc_a", "\n\n".join(b["content"] for b in blocks_a), raw_a, "ws_qual")
+
+        blocks_b = [
+            {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": "Runbook B", "status": "evidence"},
+            {"id": "p1", "type": "paragraph", "page": 1,
+             "content": f"{svc} timeout is 150ms in production override.", "status": "evidence"},
+        ]
+        raw_b = {"schema_version": "2.0", "document_id": "doc_b", "filename": "doc_b.pdf",
+                 "source_version": sha256(wire(blocks_b)).hexdigest(), "published_version": "v1",
+                 "status": "PARTIAL", "blocks": blocks_b}
+        _publish_pdf(pipeline, root / "doc_b", "\n\n".join(b["content"] for b in blocks_b), raw_b, "ws_qual")
+
+        service = Slice5Retriever(commits, knowledge, lexical, boundary)
+        caller = _auth("ws_qual")
+
+        # 1. Compound paraphrase with shared entity propagation resolves both cause and action
+        compound = service.execute(caller, Slice5QueryRequest(
+            query=f"What happened when the service returned {code}, and what should the operator do next?",
+        ), query_id=uuid4().hex)
+        assert compound.status == "answered"
+        assert code in compound.rendered_answer and decoy not in compound.rendered_answer
+
+        # 2. Qualified numeric question selects default (400ms), unqualified detects conflict (400ms vs 150ms)
+        qualified = service.execute(caller, Slice5QueryRequest(
+            query=f"What is the default timeout for {svc}?",
+        ), query_id=uuid4().hex)
+        assert qualified.status == "answered" and "400ms" in qualified.rendered_answer
+
+        unqualified = service.execute(caller, Slice5QueryRequest(
+            query=f"What is the timeout for {svc} without specifying the environment?",
+        ), query_id=uuid4().hex)
+        assert unqualified.status == "insufficient_evidence"
+        assert unqualified.coverage[0].status == "conflicting"
+
+        # 3. Negation conflict: affirmative statement against negated source must not verify
+        neg_conflict = service.execute(caller, Slice5QueryRequest(
+            query=f"{svc} stores refresh tokens in disk cache",
+        ), query_id=uuid4().hex)
+        assert neg_conflict.status == "insufficient_evidence"
+
+        # 4. Multi-requirement with missing second clause returns partial coverage
+        partial = service.execute(caller, Slice5QueryRequest(
+            query=f"What is the default timeout for {svc}; and what is the Mars atmospheric pressure?",
+        ), query_id=uuid4().hex)
+        assert partial.status == "partial"
+        assert [c.status for c in partial.coverage] == ["supported", "missing"]
+
+        # 5. Reparsing/replacing doc_a with changed fact changes the verified answer
+        blocks_a_v2 = [
+            *blocks_a[:3],
+            {"id": "p3", "type": "paragraph", "page": 1,
+             "content": f"{svc} timeout is 650ms under default configuration.", "status": "evidence"},
+            blocks_a[4],
+        ]
+        raw_a_v2 = {"schema_version": "2.0", "document_id": "doc_a", "filename": "doc_a.pdf",
+                    "source_version": sha256(wire(blocks_a_v2)).hexdigest(), "published_version": "v2",
+                    "status": "PARTIAL", "blocks": blocks_a_v2}
+        _publish_pdf(pipeline, root / "doc_a_v2", "\n\n".join(b["content"] for b in blocks_a_v2), raw_a_v2, "ws_qual")
+        updated = service.execute(caller, Slice5QueryRequest(
+            query=f"What is the default timeout for {svc}?",
+        ), query_id=uuid4().hex)
+        assert updated.status == "answered" and "650ms" in updated.rendered_answer and "400ms" not in updated.rendered_answer

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from itertools import zip_longest
 import logging
+import re
 import sqlite3
 from time import monotonic
 from uuid import uuid4
@@ -52,11 +53,23 @@ def _coverage(
                                evidence_ids=tuple(f"{ev.document_id}:{ev.evidence_id}" for ev in evidence))
 
 
+_NUM_UNIT_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*(ms|pCi/L|%|tokens|s)\b", re.I)
+
+
 def _operand_coverage(req, found, missing):
     asked = measurement(requested_phrase(req))
     if not found:
         return _coverage(req, *missing), ()
     if asked is None:
+        if req.intent == "numeric" and len(found) > 1:
+            by_val: dict[tuple[str, str], HydratedEvidence] = {}
+            for ev in found:
+                for val, unit in _NUM_UNIT_RE.findall(ev.text):
+                    by_val.setdefault((val, unit.casefold()), ev)
+            units = {u for _, u in by_val}
+            if len(by_val) > 1 and len(units) == 1:
+                selected = tuple(dict.fromkeys(by_val.values()))
+                return _coverage(req, "conflicting", "conflicting_numeric_values", selected), selected
         selected = tuple(found[:1])
         return _coverage(req, "supported", evidence=selected), selected
     by_value = {}

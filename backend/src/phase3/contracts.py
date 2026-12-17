@@ -12,6 +12,7 @@ from phase2.contracts import EvidenceType
 from .exact_evidence import CitationRef
 
 RequirementKind = Literal["lookup", "narrative", "compare", "structured", "unbound"]
+RequirementIntent = Literal["lookup", "definition", "cause", "action", "numeric", "comparison", "list", "unspecified"]
 CoverageStatus = Literal["supported", "missing", "unavailable", "unsupported", "ambiguous", "over_budget", "conflicting"]
 QueryStatus = Literal["answered", "partial", "insufficient_evidence", "unavailable"]
 RetrievalRoute = Literal["bm25", "dense", "hybrid_rrf", "adaptive"]
@@ -40,6 +41,11 @@ class Requirement(BaseModel, frozen=True):
     dependencies: tuple[str, ...] = ()
     required: bool = True
     planning_reason: str | None = None
+    intent: RequirementIntent = "unspecified"
+    entity_constraints: tuple[str, ...] = ()
+    requested_predicate: str | None = None
+    qualifiers: tuple[str, ...] = ()
+    shared_entity: str | None = None
 
 
 class QueryPlan(BaseModel, frozen=True):
