@@ -1,4 +1,6 @@
-"""Evidence checks for the deterministic statement forms supported in Slice 2."""
+"""Evidence checks and bounded typed fact binding for deterministic statement forms."""
+
+from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -10,7 +12,7 @@ from unicodedata import normalize
 
 from phase2.contracts import EvidenceType
 
-from .contracts import HydratedEvidence, Requirement
+from .contracts import EvidencePassage, HydratedEvidence, Requirement
 from .exact_evidence import CitationRef
 
 _REFERENCE = re.compile(r"^(table|figure|chart)\s+(\d+[a-z]?(?:\.\d+)*)\b", re.I)
@@ -20,6 +22,40 @@ _MEASUREMENT = re.compile(
     r"(?P<value>[-+]?\d+(?:\.\d+)?)\s*(?P<unit>[^\s]+(?:\s+points)?)\s+in\s+(?P<period>\d{4})[.]?",
     re.I,
 )
+_NL_PREFIX = re.compile(
+    r"^(?:why|how|what|when|where|who|does|did|do|is|are|was|were|which|can|could|describe|explain|under\s+what)\b",
+    re.I,
+)
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Za-z0-9“\"\[])")
+_CLAUSE_SPLIT = re.compile(r"\s*;\s*|,\s+(?:whereas|while|but)\s+|,\s+and\s+(?=[A-Za-z0-9_-]+[:\s])", re.I)
+_STRICT_CODE_RE = re.compile(r"\b([a-z]{2,}[_-][a-z0-9_-]+|[a-z]{2,}\d+[a-z0-9_-]*)\b", re.I)
+
+_CODE_ENTRY_RE = re.compile(r"^(?P<entity>[a-z]{2,}[_-][a-z0-9_-]+|[a-z]{2,}\d+[a-z0-9_-]*)\s*:\s*(?P<body>.+)$", re.I)
+_ACTION_VERB_RE = re.compile(
+    r"\b(?:do not|don't|never|refresh|retry|drain|rotate|restart|check|verify|use|avoid|"
+    r"should|must|recommend|recommends|recommended|need to|required|fix|reduce|mitigate|retest)\b",
+    re.I,
+)
+_ENTITY_NUMERIC_RE = re.compile(
+    r"^(?:the\s+)?(?:average\s+)?(?P<entity>[a-z0-9_.-]+(?:\s+[a-z0-9_.-]+){0,3}?)\s+"
+    r"(?P<metric>timeout|latency|duration|delay|interval|ttl|rate|level|concentration|budget|window|size)"
+    r"\s+(?:is|are|equals|=)\s+(?:estimated\s+to\s+be\s+(?:about\s+)?)?"
+    r"(?P<rhs>[^.;]+)$",
+    re.I,
+)
+_ENTITY_POLICY_RE = re.compile(
+    r"^(?P<entity>[a-z]{2,}[_-][a-z0-9_-]+|[a-z]{2,}\d+[a-z0-9_-]*)\s+"
+    r"(?:(?P<neg>never|does\s+not|do\s+not|cannot)\s+)?(?P<verb>[a-z]+)\s+(?P<obj>.+)$",
+    re.I,
+)
+_RELEASE_LICENSE_RE = re.compile(
+    r"^(?P<entity>.+?)\s+is\s+released\s+under\s+(?:the\s+)?(?P<value>.+?)\s+license\b",
+    re.I,
+)
+_NUMERIC_VAL_RE = re.compile(r"(?P<val>[-+]?\d+(?:\.\d+)?)\s*(?P<unit>ms|s|sec|seconds|min|minutes|pCi/L|%|percent|tokens)?", re.I)
+_NEG_EXISTENTIAL_RE = re.compile(r"\b(?:no|not|never|none|unset|disabled|unknown|without|lacks?)\b", re.I)
+_QUALIFIER_SYNONYMS = {"outdoor": ("outdoor", "outside"), "indoor": ("indoor", "inside")}
+_NEG_WORDS = frozenset({"not", "never", "no", "without", "cannot", "can't", "don't", "doesn't", "isn't"})
 
 
 def normalized(text: str) -> str:
@@ -62,6 +98,20 @@ class Measurement:
         return self.subject, self.metric, self.period
 
 
+@dataclass(frozen=True, slots=True)
+class BoundFact:
+    kind: str  # "event_cause" | "action" | "numeric" | "policy" | "license"
+    entity: str
+    predicate: str
+    value: str
+    unit: str | None
+    qualifiers: tuple[str, ...]
+    polarity: str  # "affirmative" | "negative"
+    start: int
+    end: int
+    context_span: tuple[int, int] | None = None
+
+
 def measurement(text: str) -> Measurement | None:
     match = _MEASUREMENT.fullmatch(normalized(text))
     if match is None:
@@ -71,218 +121,191 @@ def measurement(text: str) -> Measurement | None:
                        "%" if unit == "percent" else unit)
 
 
-_NL_PREFIX = re.compile(
-    r"^(?:why|how|what|when|where|who|does|did|do|is|are|was|were|which|can|could|describe|explain)\b",
-    re.I,
-)
-_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9“\"\[])")
-_CAUSAL_MARKERS = re.compile(
-    r"(?::|\bbecause\b|\bdue to\b|\bcaused by\b|\bvia\b|\busing\b|\bleverages\b|\bcoupled with\b|"
-    r"\bexploits\b|\bwhen\b|\bif\b|\bfor\b|\bto\s+[a-z]+\b|\btimeout\b|\bexpired\b|\blimits\b|"
-    r"\breduces\b|\bimproves\b|\boutperforms\b|\boverwritten\b)",
-    re.I,
-)
-_ACTION_MARKERS = re.compile(
-    r"\b(?:do not|don't|never|refresh|retry|drain|rotate|restart|check|verify|use|avoid|"
-    r"should|must|recommend|recommends|recommended|need to|required|fix|reduce|mitigate|retest)\b",
-    re.I,
-)
-_DEF_MARKERS = re.compile(
-    r"(?::|\bis\b|\bare\b|\bwas\b|\bwere\b|\bmeans\b|\brefers\b|\buses\b|\bleverages\b|"
-    r"\bbased on\b|\breleased\b|\bdesigned\b|\bintended\b|\bfor\b)",
-    re.I,
-)
-_NEG_WORDS = re.compile(r"\b(?:not|never|no|without|neither|nor|cannot|can't|don't|doesn't|isn't)\b", re.I)
-_NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?(?:\s*(?:ms|s|%|pCi/L|tokens|k|M|B))?\b", re.I)
-_QUALIFIER_SYNONYMS = {
-    "outdoor": ("outdoor", "outside"),
-    "indoor": ("indoor", "inside"),
-}
-
-
-_GENERIC_NL_TERMS = frozenset({"important", "happen", "happened", "about", "mean", "means", "purpose", "role"})
-_TIME_METRIC_RE = re.compile(r"\b(?:timeout|latency|duration|delay|interval|ttl)\b", re.I)
-_TIME_VALUE_RE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:ms|s|sec|secs|seconds|min|minutes|hr|hours)\b", re.I)
-_RATE_METRIC_RE = re.compile(r"\b(?:rate|percent|percentage|ratio)\b", re.I)
-_RATE_VALUE_RE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:%|percent)\b", re.I)
-
-
 def _entity_present(entity: str, text_low: str) -> bool:
-    return bool(re.search(rf"(?<![A-Za-z0-9_-]){re.escape(entity)}(?![A-Za-z0-9_-])", text_low))
+    return bool(re.search(rf"(?<![a-z0-9_-]){re.escape(entity)}(?![a-z0-9_-])", text_low))
 
 
 def _qualifier_present(qualifier: str, text_low: str) -> bool:
-    if qualifier in {"not", "never", "no", "without", "cannot", "can't", "don't", "doesn't", "isn't"}:
+    if qualifier in _NEG_WORDS:
         return True
     synonyms = _QUALIFIER_SYNONYMS.get(qualifier, (qualifier,))
     return any(_entity_present(syn, text_low) for syn in synonyms)
 
 
-def _token_present(token: str, text_low: str) -> bool:
+def _clause_spans(text: str) -> list[tuple[int, int, str, bool]]:
+    """Split text into (start, end, clause_text, is_new_sentence) preserving exact offsets."""
+    clauses: list[tuple[int, int, str, bool]] = []
+    s_pos = 0
+    for sm in _SENTENCE_SPLIT.finditer(text):
+        s_end = sm.start()
+        _split_subclauses(text, s_pos, s_end, clauses)
+        s_pos = sm.end()
+    _split_subclauses(text, s_pos, len(text), clauses)
+    return clauses or [(0, len(text), text, True)]
+
+
+def _split_subclauses(text: str, start: int, end: int, out: list[tuple[int, int, str, bool]]) -> None:
+    c_pos = start
+    first = True
+    for cm in _CLAUSE_SPLIT.finditer(text, start, end):
+        chunk = text[c_pos:cm.start()].strip()
+        if chunk:
+            rel = text.index(chunk, c_pos)
+            out.append((rel, rel + len(chunk), chunk, first))
+            first = False
+        c_pos = cm.end()
+    tail = text[c_pos:end].strip()
+    if tail:
+        rel = text.index(tail, c_pos)
+        out.append((rel, rel + len(tail), tail, first))
+
+
+def _extract_facts(part_text: str) -> list[BoundFact]:
+    """Parse canonical text into bounded, clause-level typed facts."""
+    facts: list[BoundFact] = []
+    active_entity: str | None = None
+    active_span: tuple[int, int] | None = None
+
+    for c_start, c_end, clause, is_new_sentence in _clause_spans(part_text):
+        clause_low = normalized(clause)
+        codes = [m.group(1).casefold() for m in _STRICT_CODE_RE.finditer(clause)]
+
+        if m_code := _CODE_ENTRY_RE.match(clause):
+            ent = m_code.group("entity").casefold()
+            body = m_code.group("body").strip()
+            active_entity = ent
+            active_span = (c_start, c_end)
+            kind = "action" if _ACTION_VERB_RE.search(body) and len(body.split()) <= 8 else "event_cause"
+            facts.append(BoundFact(kind, ent, "event_cause" if kind == "event_cause" else "action",
+                                   body, None, (), "affirmative", c_start, c_end))
+            continue
+
+        if codes:
+            active_entity = codes[0] if len(set(codes)) == 1 else None
+            active_span = (c_start, c_end) if active_entity else None
+        elif not is_new_sentence:
+            # A sub-clause in the same sentence without an explicit code does not inherit across ';' or ', whereas'
+            active_entity = None
+            active_span = None
+
+        if m_num := _ENTITY_NUMERIC_RE.match(clause.rstrip(".")):
+            ent_raw = m_num.group("entity").strip().casefold()
+            metric = m_num.group("metric").strip().casefold()
+            rhs = m_num.group("rhs").strip()
+            # Separate qualifier tokens inside entity prefix (e.g. "default", "indoor")
+            quals = tuple(q for q in ("default", "production", "indoor", "inside", "outdoor", "outside")
+                          if _entity_present(q, clause_low))
+            ent = re.sub(r"^(?:default|production|indoor|inside|outdoor|outside)\s+", "", ent_raw).strip()
+            if _NEG_EXISTENTIAL_RE.search(rhs):
+                facts.append(BoundFact("numeric", ent, metric, "", None, quals, "negative", c_start, c_end))
+            elif nv := _NUMERIC_VAL_RE.search(rhs):
+                unit = nv.group("unit").casefold() if nv.group("unit") else None
+                facts.append(BoundFact("numeric", ent, metric, nv.group("val"), unit, quals, "affirmative", c_start, c_end))
+            continue
+
+        if m_lic := _RELEASE_LICENSE_RE.match(clause.rstrip(".")):
+            ent = m_lic.group("entity").strip().casefold()
+            val = m_lic.group("value").strip()
+            facts.append(BoundFact("license", ent, "license", val, None, (), "affirmative", c_start, c_end))
+            continue
+
+        if m_pol := _ENTITY_POLICY_RE.match(clause.rstrip(".")):
+            ent = m_pol.group("entity").casefold()
+            pol = "negative" if m_pol.group("neg") else "affirmative"
+            pred = f"{m_pol.group('verb').casefold()} {m_pol.group('obj').casefold()}"
+            if _NEG_EXISTENTIAL_RE.search(m_pol.group("obj")) and m_pol.group("verb").casefold() in {"has", "have"}:
+                pol = "negative"
+                facts.append(BoundFact("numeric", ent, m_pol.group("obj").casefold(), "", None, (), pol, c_start, c_end))
+            else:
+                facts.append(BoundFact("policy", ent, pred, clause, None, (), pol, c_start, c_end))
+            continue
+
+        if is_new_sentence and active_entity and (not codes or set(codes) == {active_entity}) and _ACTION_VERB_RE.search(clause_low):
+            facts.append(BoundFact("action", active_entity, "action", clause, None, (),
+                                   "affirmative", c_start, c_end,
+                                   context_span=None if codes else active_span))
+
+    return facts
+
+
+def _requested_metric(req: Requirement) -> str | None:
+    m = re.search(r"\b(timeout|latency|duration|delay|interval|ttl|rate|level|concentration|budget|window|size)\b",
+                  req.text, re.I)
+    return m.group(1).casefold() if m else None
+
+
+def _stem_match(token: str, text_low: str) -> bool:
     if re.search(rf"(?<!\w){re.escape(token)}(?!\w)", text_low):
         return True
-    stem = token
     for suffix in ("ing", "ed", "es", "s"):
         if token.endswith(suffix) and len(token) - len(suffix) >= 4:
             stem = token[: -len(suffix)]
-            break
-    if len(stem) >= 4 and re.search(rf"(?<!\w){re.escape(stem)}[a-z]*(?!\w)", text_low):
-        return True
+            if re.search(rf"(?<!\w){re.escape(stem)}[a-z]*(?!\w)", text_low):
+                return True
     return False
 
 
-def _sentence_spans(text: str) -> list[tuple[int, int, str]]:
-    spans: list[tuple[int, int, str]] = []
-    pos = 0
-    for m in _SENTENCE_SPLIT.finditer(text):
-        end = m.start()
-        chunk = text[pos:end].strip()
-        if chunk:
-            rel = text.index(chunk, pos)
-            spans.append((rel, rel + len(chunk), chunk))
-        pos = m.end()
-    tail = text[pos:].strip()
-    if tail:
-        rel = text.index(tail, pos)
-        spans.append((rel, rel + len(tail), tail))
-    return spans or [(0, len(text), text)]
-
-
-def _extract_strict_ids(text: str) -> list[str]:
-    return [
-        m.group(0).strip(".,;:").casefold()
-        for m in re.finditer(r"\b(?:[A-Z]{2,}[_-][A-Z0-9_-]+|[A-Z]{2,}[0-9]+[A-Za-z0-9-]*)\b", text)
-    ]
-
-
-def _negates_requested_predicate(sent_low: str, terms: Sequence[str]) -> bool:
-    for term in terms:
-        if re.search(rf"\b(?:no|not|never|without|lacks?|absent)\s+(?:[a-z0-9_-]+\s+){{0,2}}{re.escape(term)}\b", sent_low):
-            return True
-    return False
-
-
-def _numeric_value_compatible(req: Requirement, sent_low: str, qualifiers: tuple[str, ...]) -> bool:
-    non_qual = [
-        m.group(0).strip() for m in _NUMBER_RE.finditer(sent_low)
-        if m.group(0).strip() not in qualifiers
-    ]
-    if not non_qual:
-        return False
-    if _TIME_METRIC_RE.search(req.text):
-        return bool(_TIME_VALUE_RE.search(sent_low))
-    if _RATE_METRIC_RE.search(req.text):
-        return bool(_RATE_VALUE_RE.search(sent_low))
-    return True
-
-
-def _select_supporting_span(req: Requirement, part_text: str) -> tuple[int, int] | None:
-    """Return the exact supporting character span within part_text, or None if unsupported."""
-    if not _NL_PREFIX.match(req.text.strip()) and req.shared_entity is None:
-        return None
-    spans = _sentence_spans(part_text)
-    part_low = normalized(part_text)
+def _match_fact(req: Requirement, fact: BoundFact) -> bool:
     entities = tuple(e.casefold() for e in req.entity_constraints)
-
-    if any(not _entity_present(ent, part_low) for ent in entities):
-        return None
+    if entities and not any(_entity_present(e, fact.entity) for e in entities):
+        return False
+    if not all(_qualifier_present(q, " ".join((fact.entity, fact.predicate, *fact.qualifiers))) for q in req.qualifiers):
+        return False
 
     req_is_question = bool(_NL_PREFIX.match(req.text.strip()))
     if not req_is_question:
-        req_neg = bool(_NEG_WORDS.search(req.text))
-        part_neg = bool(_NEG_WORDS.search(part_text))
-        if req_neg != part_neg:
-            return None
+        req_pol = "negative" if any(t in _NEG_WORDS for t in req.terms) else "affirmative"
+        if req_pol != fact.polarity:
+            return False
 
-    entity_tokens = {tok for ent in entities for tok in ent.split()}
-    substantive = [
-        t for t in req.terms
-        if t not in entity_tokens and t not in _GENERIC_NL_TERMS and t not in req.qualifiers and len(t) >= 3
-    ]
-
-    active_entity: str | None = None
-    active_span_start: int | None = None
-    for s_start, s_end, sent in spans:
-        sent_low = normalized(sent)
-        sent_ids = _extract_strict_ids(sent)
-        if sent_ids:
-            matching_req = [ent for ent in entities if any(sid == ent for sid in sent_ids)]
-            if matching_req:
-                active_entity = matching_req[0]
-                active_span_start = s_start
-            else:
-                # Sentence introduces a different strict identifier -> does not belong to requested entity
-                active_entity = None
-                active_span_start = None
-        if not all(_qualifier_present(q, sent_low) for q in req.qualifiers):
-            continue
-        if entities:
-            direct_match = all(_entity_present(ent, sent_low) for ent in entities)
-            inherited_match = (req.intent == "action" and not sent_ids and active_entity in entities)
-            if not (direct_match or inherited_match):
-                continue
-        if req.intent == "numeric" and _negates_requested_predicate(sent_low, (*substantive, *req.qualifiers)):
-            continue
-        matched_terms = sum(1 for t in substantive if _token_present(t, sent_low))
-        if req.intent == "action":
-            if _ACTION_MARKERS.search(sent_low) and (entities or matched_terms >= 1):
-                return (s_start, s_end)
-        elif req.intent == "cause":
-            is_code_entry = any(sent_low.startswith(f"{ent}:") for ent in entities)
-            min_terms = 0 if is_code_entry else (
-                max(1, len(substantive) // 2) if entities else (
-                    len(substantive) if len(substantive) <= 3 else max(2, (len(substantive) * 2 + 2) // 3)
-                )
-            )
-            if matched_terms >= min_terms and _CAUSAL_MARKERS.search(sent_low):
-                return (s_start, s_end)
-        elif req.intent == "numeric":
-            min_terms = (
-                max(1, len(substantive) // 2) if entities
-                else (len(substantive) if len(substantive) <= 3 else max(2, (len(substantive) * 2 + 2) // 3))
-            )
-            if _numeric_value_compatible(req, sent_low, req.qualifiers) and matched_terms >= min_terms:
-                return (s_start, s_end)
-        elif req.intent in {"definition", "list", "lookup"}:
-            min_terms = (
-                max(1, len(substantive) // 2) if entities
-                else (len(substantive) if len(substantive) <= 3 else max(2, (len(substantive) * 2 + 2) // 3))
-            )
-            if matched_terms >= min_terms and (req.intent != "definition" or _DEF_MARKERS.search(sent_low)):
-                return (s_start, s_end)
-    return None
+    if req.intent == "action":
+        return fact.kind == "action" and bool(entities)
+    if req.intent == "cause":
+        return fact.kind == "event_cause" and bool(entities)
+    if req.intent == "numeric":
+        if fact.kind != "numeric" or fact.polarity != "affirmative":
+            return False
+        metric = _requested_metric(req)
+        if metric and metric != fact.predicate:
+            return False
+        if not entities:
+            entity_terms = [t for t in req.terms if t not in req.qualifiers and t not in {metric, "average"} and len(t) >= 3]
+            if not entity_terms or not any(_entity_present(t, fact.entity) for t in entity_terms):
+                return False
+        return True
+    if req.intent in {"definition", "lookup", "list"}:
+        if fact.kind == "license" and "license" in req.terms:
+            return True
+        if fact.kind == "policy" and entities:
+            entity_tokens = {tok for e in entities for tok in e.split()}
+            substantive = [t for t in req.terms if t not in entity_tokens and t not in {"specification", "say", "about"} and len(t) >= 3]
+            return bool(substantive) and all(_stem_match(t, fact.predicate) for t in substantive)
+    return False
 
 
-def _subspan_passage(part, rel_start: int, rel_end: int, workspace_id: str | None):
-    if (rel_start == 0 and rel_end == len(part.text)) or workspace_id is None:
+def _subspan_passage(part: EvidencePassage, rel_start: int, rel_end: int, role: str, workspace_id: str | None) -> EvidencePassage:
+    if (rel_start == 0 and rel_end == len(part.text) and role == part.role) or workspace_id is None:
         return part
     c = part.citation
     if c.start is None or c.end is None:
         return part
     span_text = part.text[rel_start:rel_end]
-    new_start = c.start + rel_start
-    new_end = c.start + rel_end
     loc = {
-        "document_id": c.document_id,
-        "publication_id": c.publication_id,
-        "source_version": c.source_version,
-        "published_version": c.published_version,
-        "artifact_sha256": c.artifact_sha256,
-        "page": c.page,
-        "block_id": c.block_id,
-        "start": new_start,
-        "end": new_end,
-        "row_index": c.row_index,
-        "col_index": c.col_index,
+        "document_id": c.document_id, "publication_id": c.publication_id,
+        "source_version": c.source_version, "published_version": c.published_version,
+        "artifact_sha256": c.artifact_sha256, "page": c.page, "block_id": c.block_id,
+        "start": c.start + rel_start, "end": c.start + rel_end,
+        "row_index": c.row_index, "col_index": c.col_index,
         "cell_coordinates": c.cell_coordinates,
         "passage_sha256": sha256(span_text.encode()).hexdigest(),
     }
     cit_id = sha256(json.dumps([workspace_id, loc], sort_keys=True).encode()).hexdigest()
-    return part.model_copy(update={"text": span_text, "citation": CitationRef(citation_id=cit_id, **loc)})
+    return EvidencePassage(text=span_text, role=role, grid_verified=part.grid_verified,
+                           citation=CitationRef(citation_id=cit_id, **loc))
 
 
 def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: str | None = None) -> HydratedEvidence | None:
-    """Accept only an exact supported form. Related context is never a free standing claim."""
+    """Accept only an exact or bounded typed fact form. Related context is never a free standing claim."""
     if req.planning_reason:
         return None
     phrase = requested_phrase(req)
@@ -291,7 +314,7 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
     for part in candidate.passages:
         if part.role != "primary":
             continue
-        related = ()
+        related: tuple[EvidencePassage, ...] = ()
         selected_part = part
         if operand:
             value = measurement(part.text)
@@ -317,11 +340,15 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
                         related = (context,)
                         supports = True
                         break
-            if not supports:
-                span = _select_supporting_span(req, part.text)
-                if span is not None:
-                    supports = True
-                    selected_part = _subspan_passage(part, span[0], span[1], workspace_id)
+            if not supports and (_NL_PREFIX.match(req.text.strip()) or req.shared_entity is not None):
+                for fact in _extract_facts(part.text):
+                    if _match_fact(req, fact):
+                        supports = True
+                        selected_part = _subspan_passage(part, fact.start, fact.end, "primary", workspace_id)
+                        if fact.context_span is not None and workspace_id is not None:
+                            ctx = _subspan_passage(part, fact.context_span[0], fact.context_span[1], "parent_section", workspace_id)
+                            related = (ctx,)
+                        break
         if supports:
             passages = (*related, selected_part)
             return candidate.model_copy(update={

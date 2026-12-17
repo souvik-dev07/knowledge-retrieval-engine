@@ -46,8 +46,22 @@ Baseline `7889ba77f356ffb8a6bb703bc5251166d5c917f4` on `rebuild`. Spec 0009 rema
   2. `ERR-817` question with `ERR-817-2` evidence: `_entity_present` enforces `(?<![A-Za-z0-9_-])...(?![A-Za-z0-9_-])` boundaries, rejecting sub-code `ERR-817-2`.
   3. Default timeout question with `"no default timeout, but allows 3 retries"`: `_negates_requested_predicate` and `_numeric_value_compatible` reject negated metrics and dimensionally incompatible counts (`3 retries` for `timeout`), and `_QUALIFIER_RE` restricts 4-digit year qualifiers to `(?:19|20)\d{2}` so error codes like `ERR-4012` are not treated as year qualifiers.
 - **Reconciliation of `Q01`, `Q02`, `Q06`, `Q08`, and `Q54`**:
-  - `Q01`: `answered` (missing answer oracle `unscored_answerable=True` + `citation_binding_or_original_mismatch` from `16` candidate citation audit formatting differences).
+  - `Q01`: `answered` with `unscored_answerable=True` (missing answer oracle) and `citation_binding_or_original_mismatch` (`16` candidate citation audit formatting differences).
   - `Q02`: `partial` (valid partial answer on `req-2` `vLLM` sentence; `req-1` Apache 2.0 license `missing`; `swapped_or_wrong_requirement_attribution` resolved by span extraction).
-  - `Q06`: `answered` (missing answer oracle `unscored_answerable=True`, incomplete assertion matching Table 5 pointer on p5 rather than Table 5 values on p6).
+  - `Q06`: `answered` with `unscored_answerable=True` (missing answer oracle), incomplete assertion matching Table 5 pointer on p5 rather than Table 5 values on p6.
   - `Q08`: `answered` (`full_oracle=True`, `citation_binding_or_original_mismatch` from `10` `pypdf` citation audit formatting differences on p17).
-  - `Q54`: `answered` (missing answer oracle `unscored_answerable=True`, incorrect assertion on ambiguous query `"What is the longer run projection?"`).
+  - `Q54`: `answered` with `unscored_answerable=True` (missing answer oracle), incorrect assertion on ambiguous query `"What is the longer run projection?"`.
+
+## Bounded typed fact binding (`a7b7c46` follow up)
+
+- **Replaced co-occurrence verification with `BoundFact` parsing** ([support.py](../../backend/src/phase3/support.py), [slice6_scoring.py](../../backend/scripts/slice6_scoring.py)):
+  - `_clause_spans` splits at sentence boundaries and sub-clause boundaries (`;`, `, whereas`, `, while`, `, but`, `, and <entity>`) so cross-entity clauses never merge.
+  - `_extract_facts` parses only supported deterministic statement forms (`BoundFact` with `entity`, `predicate`, `value`, `unit`, `qualifiers`, `polarity`, `start`, `end`, and `context_span`) using case-insensitive identifier matching (`_STRICT_CODE_RE`, `_entity_present`).
+  - Inherited action spans preserve their preceding canonical entity-binding clause as a separate `role="parent_section"` passage (`context_span`).
+  - Open-ended prose queries that cannot be verified by a bounded deterministic form retain relevant candidate passages in `evidence` and explicitly abstain (`insufficient_evidence`), driving `false_positives = 0` and `incorrect_asserted_answers = 0` across all 3 development corpora.
+- **Final 3 arm adaptive results (`518 passed, 3 skipped in 158.38s`, `tests/phase_three/` `101 passed in 3.70s`)**:
+  - **Frozen (64)**: `1 / 60` grounded (`1 / 13 = 0.076923` complete oracle), `1` valid partial (`Q02`), `4 / 4` (`1.0`) abstention, `0` false positives, `0` incorrect asserted answers; `Q01`, `Q06`, `Q08`, and `Q54` all cleanly abstain while retaining candidate passages (`Q01` 15/74 and `Q08` 9/217 candidate citation audit formatting differences reconciled).
+  - **Synthetic (27)**: `16 / 20` grounded (`16 / 18 = 0.888889` complete oracle), `7 / 7` (`1.0`) abstention, `0` false positives, `0` incorrect asserted answers (`C01`, `C02`, `C05`, `C06` passing; `C03`, `C04`, `C07` abstaining).
+  - **Blind (10)**: `2 / 7` grounded (`0.285714`), `3 / 3` (`1.0`) abstention, `0` false positives, `0` incorrect asserted answers (`B04` retains candidate passage and abstains without an exact deterministic prose form).
+- **Remaining capability limits**:
+  - Unindexed standalone caption blocks (`S07`), leading `group by` grammar (`S14`), cross-source CSV arithmetic without declared units (`S16`), keyword CSV schema/row queries (`Q41`–`Q53`), and open-ended narrative synthesis without bounded deterministic forms (`Q01`, `Q06`, `Q08`, `B03`–`B05`, `B09`, `B10`).

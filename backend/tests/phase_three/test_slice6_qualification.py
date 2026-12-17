@@ -450,3 +450,58 @@ def test_remediation2_adversarial_cross_entity_action_subcode_and_unrelated_numb
             query=f"What is the default timeout for {svc}?", document_ids=("d3",),
         ), query_id=uuid4().hex)
         assert r_neg.status == "insufficient_evidence"
+
+
+def test_remediation2_typed_fact_binding_blocks_cross_clause_lowercase_and_metric_mismatch():
+    from hashlib import sha256
+    from uuid import uuid4
+
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        code_a = f"ERR-{int(uuid4().hex[:4], 16) % 4000 + 1000}"
+        code_b = f"err-{int(uuid4().hex[:4], 16) % 4000 + 5000}"
+        svc_a = f"SVC-{uuid4().hex[:4].upper()}-1"
+        svc_b = f"SVC-{uuid4().hex[:4].upper()}-2"
+
+        def pub(doc_id, text):
+            blocks = [{"id": "p1", "type": "paragraph", "page": 1, "content": text, "status": "evidence"}]
+            raw = {"schema_version": "2.0", "document_id": doc_id, "filename": f"{doc_id}.pdf",
+                   "source_version": sha256(wire(blocks)).hexdigest(), "published_version": "v1",
+                   "status": "PARTIAL", "blocks": blocks}
+            _publish_pdf(pipeline, root / doc_id, text, raw, "ws_qual")
+
+        pub("f1", f"{code_a}: Upstream timeout; {code_b}: Refresh token before retry.")
+        pub("f2", f"{svc_b} default timeout is unset; retry interval is 250ms.")
+        pub("f3", f"{svc_a} default timeout is 500ms, whereas {svc_b} default timeout is unset.")
+        pub("f4", f"{code_a}: Downstream auth token expired on gateway-west. Refresh token before retry.")
+
+        service = Slice5Retriever(commits, knowledge, lexical, boundary)
+        caller = _auth("ws_qual")
+
+        # 1. Cross-entity action in same sentence separated by ';' with lowercase foreign id must abstain
+        r1 = service.execute(caller, Slice5QueryRequest(
+            query=f"What should the operator do next for {code_a}?", document_ids=("f1",),
+        ), query_id=uuid4().hex)
+        assert r1.status == "insufficient_evidence"
+
+        # 2. Retry interval with identical time unit (250ms) must not satisfy default timeout
+        r2 = service.execute(caller, Slice5QueryRequest(
+            query=f"What is the default timeout for {svc_b}?", document_ids=("f2",),
+        ), query_id=uuid4().hex)
+        assert r2.status == "insufficient_evidence"
+
+        # 3. Numeric fact attributed to svc_a in same sentence must not satisfy svc_b
+        r3 = service.execute(caller, Slice5QueryRequest(
+            query=f"What is the default timeout for {svc_b}?", document_ids=("f3",),
+        ), query_id=uuid4().hex)
+        assert r3.status == "insufficient_evidence"
+
+        # 4. Inherited action span must preserve canonical entity-binding context passage
+        r4 = service.execute(caller, Slice5QueryRequest(
+            query=f"What happened when the gateway returned {code_a}, and what should the operator do next?",
+            document_ids=("f4",),
+        ), query_id=uuid4().hex)
+        assert r4.status == "answered"
+        req2_ev = [ev for ev in r4.claim_evidence if ev.requirement_id == "req-2"][0]
+        assert any(p.role == "parent_section" and code_a in p.text for p in req2_ev.passages)
+        assert any(p.role == "primary" and "Refresh token before retry." in p.text for p in req2_ev.passages)

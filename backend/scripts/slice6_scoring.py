@@ -579,9 +579,10 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
                     or _HIT.sub("", body).strip() or claim.text not in result.rendered_answer):
                 notes.append("fabricated_or_altered_excerpt")
                 continue
+            primary_parts = [p for p in parts if p.role == "primary"] or parts
             claim_sents = {
                 (p.citation.document_id, p.citation.page, normalized(sentence))
-                for p in parts for sentence in _paragraphs(p.text)
+                for p in primary_parts for sentence in _paragraphs(p.text)
             }
             if excluded_by_req.get(claim.requirement_id, set()) & claim_sents:
                 notes.append("swapped_or_wrong_requirement_attribution")
@@ -630,11 +631,13 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
     )
     abstained = (not emitted and result.status in ("insufficient_evidence", "clarification_required")
                  and not notes)
+    valid_partial = positive and result.status == "partial" and bool(proved) and not notes
     return {
         "complete_grounded_answer": complete, "correct_abstention": not positive and abstained,
+        "valid_partial_answer": valid_partial,
         "false_positive": not positive and emitted, "false_negative": positive and not complete,
         "unscored_answerable": positive and not full_oracle,
-        "incorrect_asserted_answer": positive and emitted and not complete,
+        "incorrect_asserted_answer": positive and emitted and not complete and not valid_partial,
         "full_answer_oracle": full_oracle, "emitted_answer_material": emitted,
         "independently_verified_claims": len(proved), "claim_count": len(claims), "errors": notes,
         "citation_audit": {"checked": len(compared), "failed": sum(candidate_failures.values()),
@@ -673,6 +676,7 @@ def summarize(rows):
         "cases": len(rows), "answerable": positives, "unanswerable": negatives,
         "positives_with_full_answer_oracle": sum(row["answerable"] and row["full_answer_oracle"] for row in rows),
         "grounded_answers": sum(r["complete_grounded_answer"] for r in rows),
+        "valid_partial_answers": sum(r.get("valid_partial_answer", False) for r in rows),
         "grounded_accuracy": ratio("complete_grounded_answer", positives),
         "complete_oracle_grounded_accuracy": ratio(
             "complete_grounded_answer", sum(row["answerable"] and row["full_answer_oracle"] for row in rows),

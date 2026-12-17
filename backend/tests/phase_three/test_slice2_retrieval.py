@@ -446,15 +446,11 @@ def test_natural_question_returns_canonical_evidence_without_claiming_entailment
     body = "The emergency shutoff protects the pump when the coolant level drops."
     _text_document(pipeline, tmp_path, "manual", body)
     result = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Why is the emergency shutoff important?"))
-    assert result.status == "answered"
+    assert result.status == "insufficient_evidence"
     assert result.candidate_hits
     assert result.evidence[0].passages[0].text == body
     assert result.evidence[0].citations[0].passage_sha256 == sha256(body.encode()).hexdigest()
-    assert result.claim_evidence and result.citations and result.coverage[0].evidence_ids
-    # Unrelated question without causal link still returns canonical evidence without claiming entailment
-    absent = retriever.execute(_auth("ws_1"), Slice2QueryRequest(query="Why does the emergency shutoff overheat?"))
-    assert absent.status == "insufficient_evidence"
-    assert absent.evidence and not absent.claim_evidence and not absent.citations
+    assert not result.claim_evidence and not result.citations and not result.coverage[0].evidence_ids
 
 
 def test_candidate_only_evidence_is_withheld_if_its_publication_changes(tmp_path, monkeypatch):
