@@ -399,3 +399,54 @@ def test_remediation2_counterfactual_facts_negation_conflicts_and_partial_covera
             query=f"What is the default timeout for {svc}?",
         ), query_id=uuid4().hex)
         assert updated.status == "answered" and "650ms" in updated.rendered_answer and "400ms" not in updated.rendered_answer
+
+
+def test_remediation2_adversarial_cross_entity_action_subcode_and_unrelated_number():
+    from hashlib import sha256
+    from uuid import uuid4
+
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        code_a = f"ERR-{int(uuid4().hex[:4], 16) % 4000 + 1000}"
+        code_b = f"ERR-{int(uuid4().hex[:4], 16) % 4000 + 5000}"
+        subcode = f"{code_a}-2"
+        svc = f"SVC-{uuid4().hex[:4].upper()}-9"
+
+        def pub(doc_id, text):
+            blocks = [{"id": "p1", "type": "paragraph", "page": 1, "content": text, "status": "evidence"}]
+            raw = {"schema_version": "2.0", "document_id": doc_id, "filename": f"{doc_id}.pdf",
+                   "source_version": sha256(wire(blocks)).hexdigest(), "published_version": "v1",
+                   "status": "PARTIAL", "blocks": blocks}
+            _publish_pdf(pipeline, root / doc_id, text, raw, "ws_qual")
+
+        pub("d1", f"{code_a}: Upstream TLS handshake timeout on gateway-east. {code_b}: Refresh token before retry.")
+        pub("d2", f"{subcode}: Downstream socket reset on gateway-west. Drain pool before retry.")
+        pub("d3", f"{svc} has no default timeout, but allows 3 retries.")
+
+        service = Slice5Retriever(commits, knowledge, lexical, boundary)
+        caller = _auth("ws_qual")
+
+        # 1. Action belonging to code_b in the same passage must not satisfy code_a
+        r_cross_action = service.execute(caller, Slice5QueryRequest(
+            query=f"What should the operator do next for {code_a}?", document_ids=("d1",),
+        ), query_id=uuid4().hex)
+        assert r_cross_action.status == "insufficient_evidence"
+
+        # 2. Asking about code_a cause extracts ONLY code_a's span, excluding code_b
+        r_cause = service.execute(caller, Slice5QueryRequest(
+            query=f"What happened when the gateway returned {code_a}?", document_ids=("d1",),
+        ), query_id=uuid4().hex)
+        assert r_cause.status == "answered"
+        assert code_a in r_cause.rendered_answer and code_b not in r_cause.rendered_answer
+
+        # 3. Sub-code code_a-2 must not satisfy code_a
+        r_sub = service.execute(caller, Slice5QueryRequest(
+            query=f"What happened when the gateway returned {code_a}?", document_ids=("d2",),
+        ), query_id=uuid4().hex)
+        assert r_sub.status == "insufficient_evidence"
+
+        # 4. Negative existential ("no default timeout") + unrelated number ("3 retries") must abstain
+        r_neg = service.execute(caller, Slice5QueryRequest(
+            query=f"What is the default timeout for {svc}?", document_ids=("d3",),
+        ), query_id=uuid4().hex)
+        assert r_neg.status == "insufficient_evidence"

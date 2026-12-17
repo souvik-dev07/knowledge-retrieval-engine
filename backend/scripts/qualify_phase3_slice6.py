@@ -658,18 +658,32 @@ def _fixture_judgments(cases, specs):
         ("C07", "What is the timeout for SVC-ALPHA-2 without specifying the environment?", "tech_spec", "p2", "contradictory_or_ambiguous"),
     ):
         expected = [] if doc is None else [{"document_id": doc, "page": 1, "evidence_type": "narrative",
-                                           "sentence": authored[doc][block]["content"], "grade": 2,
-                                           **({"requirement_id": "req-1"} if cid in {"C01", "C02"} else {})}]
+                                           "sentence": authored[doc][block]["content"], "grade": 2}]
         if cid == "C07":
             expected.append({"document_id": "ops_runbook", "page": 1, "evidence_type": "narrative",
                              "sentence": authored["ops_runbook"]["p1"]["content"], "grade": 2})
         excluded = {}
+        req_sentences = []
         if cid == "C01":
             excluded = {"req-1": [{"document_id": "app_logs", "page": 1, "sentence": authored["app_logs"]["p2"]["content"]}]}
+            req_sentences = [
+                {"requirement_id": "req-1", "document_id": "app_logs", "page": 1,
+                 "sentence": "ERR-4012: Upstream TLS handshake timeout on gateway-east."},
+                {"requirement_id": "req-2", "document_id": "app_logs", "page": 1,
+                 "sentence": "Do NOT retry ERR-4012 automatically."},
+            ]
         elif cid == "C02":
             excluded = {"req-1": [{"document_id": "app_logs", "page": 1, "sentence": authored["app_logs"]["p1"]["content"]}]}
+            req_sentences = [
+                {"requirement_id": "req-1", "document_id": "app_logs", "page": 1,
+                 "sentence": "ERR-4021: Downstream auth token expired on gateway-west."},
+                {"requirement_id": "req-2", "document_id": "app_logs", "page": 1,
+                 "sentence": "Refresh token before retry."},
+            ]
         output.append({"case_id": cid, "query": query, "category": category, "doc_type": "pdf",
-                       "answerable": bool(doc) and cid != "C07", "evidence_judgments": expected,
+                       "answerable": bool(doc) and cid != "C07",
+                       "evidence_judgments": expected,
+                       "expected_sentences": req_sentences,
                        "excluded_sentences": excluded,
                        "document_judgments": {e["document_id"]: 2 for e in expected},
                        "expected_claims": ["req-1", "req-2"] if cid in {"C01", "C02"} else ["req-1"] if doc and cid != "C07" else []})

@@ -24,8 +24,8 @@ _STRICT_ID_RE = re.compile(
 _PROPER_PHRASE_RE = re.compile(r"\b([A-Z][a-z0-9]+(?:\s+[A-Z][a-z0-9]+)+)\b")
 _NEGATION_RE = re.compile(r"\b(?:not|never|no|without|neither|nor|cannot|can't|don't|doesn't|isn't)\b", re.I)
 _QUALIFIER_RE = re.compile(
-    r"\b(?:default|production|staging|local|indoor|inside|outdoor|outside|united states|"
-    r"pretrained|instruct|chat|single|married|jointly|separately|longer run|\d{4})\b",
+    r"(?<![A-Za-z0-9_-])(?:default|production|staging|local|indoor|inside|outdoor|outside|united states|"
+    r"pretrained|instruct|chat|single|married|jointly|separately|longer run|(?:19|20)\d{2})(?![A-Za-z0-9_-])",
     re.I,
 )
 _ANAPHORA_RE = re.compile(r"\b(?:it|its|they|their|them|the\s+(?:operator|service|system|model|document|report))\b", re.I)

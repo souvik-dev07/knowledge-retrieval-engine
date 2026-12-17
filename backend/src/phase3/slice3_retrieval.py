@@ -507,7 +507,8 @@ class Slice3Retriever:
                     budget_blocked.update(req.id for req in wider)
 
                 claims = {
-                    req.id: [claim for ev in verified[req.id] if (claim := verify_claim(req, ev)) is not None]
+                    req.id: [claim for ev in verified[req.id]
+                             if (claim := verify_claim(req, ev, workspace)) is not None]
                     for req in active
                 }
                 coverage_by_id = {}

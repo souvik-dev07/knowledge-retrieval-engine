@@ -36,5 +36,18 @@ Baseline `7889ba77f356ffb8a6bb703bc5251166d5c917f4` on `rebuild`. Spec 0009 rema
 - [Remediation 2 results JSON](2026-12-17-phase3-remediation2-results.json)
 - [Remediation 2 measurement matrices CSV](2026-12-17-phase3-remediation2-matrices.csv)
 - [Remediation 2 live cost estimate](2026-12-17-phase3-remediation2-live-cost-estimate.json)
-- Focused Phase 3 suite: `99 passed in 3.73s` (`AWS_EC2_METADATA_DISABLED=true LAYA_ENABLED=false uv run pytest tests/phase_three/ -q`).
-- Full offline backend suite: `516 passed, 3 skipped in 158.10s` (`AWS_EC2_METADATA_DISABLED=true LAYA_ENABLED=false uv run pytest -q`).
+- Focused Phase 3 suite: `100 passed in 3.49s` (`AWS_EC2_METADATA_DISABLED=true LAYA_ENABLED=false uv run pytest tests/phase_three/ -q`).
+- Full offline backend suite: `517 passed, 3 skipped in 159.63s` (`AWS_EC2_METADATA_DISABLED=true LAYA_ENABLED=false uv run pytest -q`).
+
+## Remediation 2 blocker closure (`e286beb` follow up)
+
+- **Closed false acceptance cases**:
+  1. `ERR-817` question with `ERR-823` action in the same passage: `_select_supporting_span` tracks strict identifier ownership across sentences, rejects `ERR-823` action for `ERR-817`, and `_subspan_passage` extracts and cites only the supporting `ERR-817` span (`CitationRef` re-minted with exact `start`, `end`, `passage_sha256`, `citation_id`).
+  2. `ERR-817` question with `ERR-817-2` evidence: `_entity_present` enforces `(?<![A-Za-z0-9_-])...(?![A-Za-z0-9_-])` boundaries, rejecting sub-code `ERR-817-2`.
+  3. Default timeout question with `"no default timeout, but allows 3 retries"`: `_negates_requested_predicate` and `_numeric_value_compatible` reject negated metrics and dimensionally incompatible counts (`3 retries` for `timeout`), and `_QUALIFIER_RE` restricts 4-digit year qualifiers to `(?:19|20)\d{2}` so error codes like `ERR-4012` are not treated as year qualifiers.
+- **Reconciliation of `Q01`, `Q02`, `Q06`, `Q08`, and `Q54`**:
+  - `Q01`: `answered` (missing answer oracle `unscored_answerable=True` + `citation_binding_or_original_mismatch` from `16` candidate citation audit formatting differences).
+  - `Q02`: `partial` (valid partial answer on `req-2` `vLLM` sentence; `req-1` Apache 2.0 license `missing`; `swapped_or_wrong_requirement_attribution` resolved by span extraction).
+  - `Q06`: `answered` (missing answer oracle `unscored_answerable=True`, incomplete assertion matching Table 5 pointer on p5 rather than Table 5 values on p6).
+  - `Q08`: `answered` (`full_oracle=True`, `citation_binding_or_original_mismatch` from `10` `pypdf` citation audit formatting differences on p17).
+  - `Q54`: `answered` (missing answer oracle `unscored_answerable=True`, incorrect assertion on ambiguous query `"What is the longer run projection?"`).
