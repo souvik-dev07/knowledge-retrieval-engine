@@ -11,7 +11,7 @@ from phase3.synthesis_contracts import Slice5QueryRequest
 from scripts.qualify_phase3_slice6 import (
     _auth, _publish_dataset, _publish_pdf, _schemas, _workspace, qualify_fixture,
 )
-from scripts.slice6_scoring import audit_passage, ir_metrics, rank_result, read_csv_rows, score_answer
+from scripts.slice6_scoring import audit_groups, audit_passage, audit_selection, ir_metrics, rank_result, read_csv_rows, score_answer
 
 
 def test_slice6_qualifies_fixtures_and_in_flight_races_separately():
@@ -107,3 +107,72 @@ def test_slice6_scorer_rejects_swapped_citations_and_fabricated_claims():
                                                         "sentence": "The pump remains idle"}]}
         assert not score_answer(wrong_expected, outcome, {"manual": pointer}, {"manual": artifact},
                                 {"manual": {1: (sentence,)}}, {}, {})["complete_grounded_answer"]
+
+
+def test_narrative_aggregation_phrase_falls_back_to_pdf_and_foreign_dataset_abstains():
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        sentence = "The average outdoor radon level in the United States is 0.4 pCi/L."
+        raw = {"schema_version": "2.0", "document_id": "epa_radon", "filename": "epa_radon.pdf",
+               "source_version": "s1", "published_version": "p1", "status": "PARTIAL",
+               "blocks": [{"id": "p1", "type": "paragraph", "status": "evidence", "page": 1, "content": sentence}]}
+        _publish_pdf(pipeline, root / "epa", sentence, raw, "ws_qual")
+        foreign_csv = root / "status_codes.csv"
+        foreign_csv.write_text("Value,Description\n401,Unauthorized\n", encoding="utf-8")
+        _publish_dataset(pipeline, root, foreign_csv, "status_codes", "ws_foreign")
+
+        service = Slice5Retriever(commits, knowledge, lexical, boundary, dataset_provider=provider)
+        caller = _auth("ws_qual")
+
+        narrative = service.execute(caller, Slice5QueryRequest(
+            query="What is the average outdoor radon level in the United States?",
+        ))
+        assert narrative.status != "unavailable"
+        assert narrative.reason != "authority_unavailable"
+        assert narrative.telemetry.retrieval_telemetry.effective_routes.get("req-1") == "bm25"
+
+        foreign = service.execute(caller, Slice5QueryRequest(
+            query="Select Description from status_codes where Value is 401",
+        ))
+        assert foreign.status == "insufficient_evidence"
+        assert foreign.reason is None
+        assert not foreign.structured_results
+        assert not foreign.candidate_hits
+
+
+def test_group_by_and_non_empty_select_independent_oracles_and_zero_synthetic_cite_failures():
+    report = qualify_fixture()
+    adaptive = report["routes"]["adaptive"]
+    assert adaptive["overall"]["abstention_accuracy"] == 1.0
+    assert adaptive["overall"]["incorrect_asserted_answers"] == 0
+    assert adaptive["overall"]["grounded_answers"] >= 12
+    assert all(row["citation_audit"]["failed"] == 0 for row in adaptive["per_case"])
+    assert "stage_latency_ms" in adaptive["overall"]
+    assert "llm_simulated_calls" in adaptive["overall"]
+
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        csv_path = root / "sales.csv"
+        csv_path.write_text("Team,Amount\nalpha,10\nbeta,30\nalpha,20\n", encoding="utf-8")
+        pointer = _publish_dataset(pipeline, root, csv_path, "sales", "ws_qual")
+        service = Slice5Retriever(commits, knowledge, lexical, boundary, dataset_provider=provider)
+        sel = service.execute(_auth("ws_qual"), Slice5QueryRequest(
+            query="Select Team, Amount in sales sorted by Amount desc",
+        ))
+        assert sel.status == "answered"
+        assert audit_selection(
+            sel.structured_results[0],
+            {"document_id": "sales", "select_columns": ("Team", "Amount"),
+             "sort_by": (("Amount", "desc"),), "limit": 50, "rows": [3, 4, 2]},
+            pointer, read_csv_rows(csv_path), _schemas(provider, {"sales": pointer})["sales"],
+        )
+        grp = service.execute(_auth("ws_qual"), Slice5QueryRequest(
+            query="Sum Amount in sales group by Team",
+        ))
+        assert grp.status == "answered"
+        assert audit_groups(
+            grp.structured_results[0],
+            {"document_id": "sales", "group_by_columns": ("Team",), "target_column": "Amount",
+             "groups": [(("alpha",), "30", 2), (("beta",), "30", 1)], "unit": None},
+            pointer, read_csv_rows(csv_path), _schemas(provider, {"sales": pointer})["sales"],
+        )

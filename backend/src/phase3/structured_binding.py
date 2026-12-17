@@ -21,7 +21,7 @@ _AGGREGATES = {"count": "count", "sum": "sum", "total": "sum", "average": "avg",
 _START = re.compile(r"^(?:what is the |what's the |calculate (?:the )?|give me the )?", re.I)
 _OPERATION = re.compile(r"^(count|sum|total|average|avg|minimum|min|maximum|max|select|list|show)\b\s*(?:of\s+)?", re.I)
 _SOURCE = re.compile(r"\s+(?:from|in)\s+", re.I)
-_TAIL = re.compile(r"\s+(where|group by|order by)\s+", re.I)
+_TAIL = re.compile(r"\s+(where|group by|order by|sorted by|sort by)\s+", re.I)
 _PREDICATE = re.compile(
     r"^(.+?)\s+(is not null|is null|is not|is|equals|contains|"
     r"at least|at most|greater than|less than|>=|<=|!=|=|>|<)(?:\s+(.*))?$", re.I,
@@ -52,17 +52,20 @@ def _source_name(value: str) -> str:
     return _name(re.sub(r"\s+(?:csv\s+dataset|csv|dataset|pdf|workbook)$", "", stripped, flags=re.I))
 
 
-def _columns(source: str, sources: tuple[Source, ...], commits: PublicationCommitStore, hard_scoped: bool):
-    table = re.search(r"\s+table\s+(.+)$", source, re.I)
+def _columns(source: str, sources: tuple[Source, ...], commits: PublicationCommitStore, hard_scoped: bool,
+             *, explicit_structured: bool = False):
+    table = re.search(r"\s+table(?:\s+(.+))?$", source, re.I)
     sheet = re.search(r"\s+sheet\s+(.+)$", source, re.I)
     part = table or sheet
     doc_name = _source_name(source[:part.start()] if part else source)
-    pointer, doc = _unique(
-        ((p, d) for p, d in sources if doc_name in {
+    matches = tuple(
+        (p, d) for p, d in sources if doc_name in {
             _name(p.document_id), _name(PurePath(d.filename).stem), _name(d.filename),
-        } or (not doc_name and hard_scoped and len(sources) == 1)),
-        "structured_source_unavailable", "ambiguous_structured_source",
+        } or (not doc_name and hard_scoped and len(sources) == 1)
     )
+    if not matches and not explicit_structured and not part:
+        return None, ()
+    pointer, doc = _unique(matches, "structured_source_unavailable", "ambiguous_structured_source")
     if pointer.kind == "dataset" and not table:
         if not doc.dataset or doc.dataset.artifact_id != pointer.dataset_artifact_id:
             raise _BindingError("structured_source_unavailable")
@@ -84,7 +87,7 @@ def _columns(source: str, sources: tuple[Source, ...], commits: PublicationCommi
     if retained is None or retained.digest != pointer.canonical_digest:
         raise _BindingError("canonical_artifact_unavailable")
     artifact = CanonicalArtifact.model_validate_json(retained.chunked)
-    locator = _name(table[1])
+    locator = _name(table[1] or "")
     page = re.fullmatch(r"(?:on )?page (\d+)", locator)
 
     def matches(ref):
@@ -144,7 +147,14 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
     if not rest and keyword == "count" and _source_name(target) not in {"rows", "records", "*"}:
         target, rest = "rows", [target]
     segments = _TAIL.split(rest[0] if rest else "")
-    identity, columns = _columns(segments[0], sources, commits, hard_scoped)
+    explicit_structured = (
+        keyword in {"select", "count"}
+        or bool(re.search(r"\s+from\s+", body, re.I))
+        or bool(_TAIL.search(rest[0] if rest else ""))
+    )
+    identity, columns = _columns(segments[0], sources, commits, hard_scoped, explicit_structured=explicit_structured)
+    if identity is None:
+        return None
 
     def column(name: str):
         return _unique(
@@ -170,11 +180,12 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
             raise _BindingError("unsupported_group_operation")
         op = "group_by"
         options["group_by_columns"] = tuple(column(name)[1] for name in tails["group by"].split(","))
-    if "order by" in tails:
+    order_clause = tails.get("order by") or tails.get("sorted by") or tails.get("sort by")
+    if order_clause:
         if op != "select":
             raise _BindingError("unsupported_structured_sort")
         keys = []
-        for key in tails["order by"].split(","):
+        for key in order_clause.split(","):
             match = re.fullmatch(r"(.*?)(?:\s+(asc|desc|ascending|descending))?", key.strip(), re.I)
             keys.append(SortKey(column=column(match[1])[1], order="desc" if (match[2] or "").lower().startswith("desc") else "asc"))
         options["sort_keys"] = tuple(keys)

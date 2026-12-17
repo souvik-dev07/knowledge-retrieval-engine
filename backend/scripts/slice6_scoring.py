@@ -193,13 +193,49 @@ def audit_passage(part, pointer, artifact, pages):
 
 def _structured_display(sr):
     """Parse deterministic output independently, using labels and exact tokens."""
-    if sr.operation == "select" or sr.operation == "group_by":
-        return None
+    label = f"{sr.operation} on {json.dumps(sr.document_id, ensure_ascii=False)}"
+    counts = f"Scanned {sr.scanned_rows} rows. Matched {sr.matched_rows} rows."
     unit = sr.unit
     if unit == "%" and sr.source_kind == "dataset" and getattr(sr.execution_plan, "op", "delta") == "delta":
         unit = "(fraction of 1, source format percent)"
-    return (f"{sr.operation} on {json.dumps(sr.document_id, ensure_ascii=False)} = {sr.scalar_value}"
-            f"{' ' + unit if unit else ''}. Scanned {sr.scanned_rows} rows. Matched {sr.matched_rows} rows.")
+    if sr.operation == "select":
+        rows = "\n".join(json.dumps(row, ensure_ascii=False) for row in sr.rows)
+        page = f"{label}. {counts} Showing {len(sr.rows)} rows on this page."
+        if sr.has_more:
+            page += " More rows are available via the returned cursor."
+        if not rows:
+            return page
+        fence = "`" * max(3, max((len(r) for r in re.findall(r"`+", rows)), default=0) + 1)
+        return f"{page}\n{fence}text\n{rows}\n{fence}"
+    if sr.operation == "group_by":
+        groups = sr.groups[:50]
+        values = "\n".join(
+            json.dumps({"group": group.group_key, "value": group.value, "unit": unit}, ensure_ascii=False)
+            for group in groups
+        )
+        summary = f"{label}. {counts} Showing {len(groups)} of {len(sr.groups)} groups."
+        if not values:
+            return summary
+        fence = "`" * max(3, max((len(r) for r in re.findall(r"`+", values)), default=0) + 1)
+        return f"{summary}\n{fence}text\n{values}\n{fence}"
+    return f"{label} = {sr.scalar_value}{' ' + unit if unit else ''}. {counts}"
+
+
+def _selection_digest(selected, used):
+    digest = sha256()
+    for index, row in selected:
+        cells = []
+        for name in used:
+            raw_value = row[name]
+            if not raw_value:
+                cells.append(["text", True, None, None])
+            else:
+                numeric = _fraction(raw_value)
+                kind = "number" if numeric is not None else "text"
+                display = str(Decimal(raw_value)) if kind == "number" else raw_value
+                cells.append([kind, False, display, None])
+        digest.update(sha256(wire([None, index, None, [], cells])).digest())
+    return digest.hexdigest()
 
 
 def audit_scalar(result, expected, pointer, original, column_ids):
@@ -266,20 +302,152 @@ def audit_scalar(result, expected, pointer, original, column_ids):
     used = [name for name in header if name == column or (condition and name == condition[0])]
     if tuple(selectors[name] for name in used) != proof.column_ids:
         return False
-    digest = sha256()
-    for index, row in selected:
-        cells = []
-        for name in used:
-            raw_value = row[name]
-            if not raw_value:
-                cells.append(["text", True, None, None])
-            else:
-                numeric = _fraction(raw_value)
-                kind = "number" if numeric is not None else "text"
-                display = str(Decimal(raw_value)) if kind == "number" else raw_value
-                cells.append([kind, False, display, None])
-        digest.update(sha256(wire([None, index, None, [], cells])).digest())
-    return proof.selection_sha256 == digest.hexdigest()
+    return proof.selection_sha256 == _selection_digest(selected, used)
+
+
+def audit_selection(result, expected, pointer, original, column_ids):
+    if not expected or pointer is None or original is None:
+        return False
+    header, rows = original
+    plan = result.execution_plan
+    if (plan is None or result.document_id != expected["document_id"]
+            or plan.document_id != pointer.document_id or plan.operation != "select"
+            or not hasattr(plan, "predicates") or len(result.lineage) != 1
+            or len(header) != len(column_ids)):
+        return False
+    selectors = dict(zip(header, column_ids, strict=True))
+    condition = expected.get("where")
+    if condition and condition[0] not in selectors:
+        return False
+    expected_filters = [(selectors[condition[0]], "eq", condition[1])] if condition else []
+    if [(p.column, p.op, p.value) for p in plan.predicates] != expected_filters:
+        return False
+    select_cols = expected.get("select_columns")
+    if select_cols:
+        if any(col not in selectors for col in select_cols):
+            return False
+        if tuple(plan.select_columns) != tuple(selectors[col] for col in select_cols):
+            return False
+    elif plan.select_columns:
+        return False
+    sort_by = expected.get("sort_by")
+    if sort_by:
+        if any(col not in selectors for col, _ in sort_by):
+            return False
+        if [(k.column, k.order) for k in plan.sort_keys] != [(selectors[col], order) for col, order in sort_by]:
+            return False
+    elif plan.sort_keys:
+        return False
+
+    scanned_selected = [(i, row) for i, row in rows.items() if not condition or row[condition[0]] == condition[1]]
+    selected = scanned_selected
+    if sort_by:
+        def sort_key(item):
+            idx, row = item
+            parts = []
+            for col, order in sort_by:
+                num = _fraction(row[col])
+                val = (0, num) if num is not None else (1, str(row[col]).casefold())
+                parts.append(val)
+            return parts[0] if len(parts) == 1 else tuple(parts), idx
+        reverse = len(sort_by) == 1 and sort_by[0][1] == "desc"
+        selected = sorted(scanned_selected, key=lambda item: (sort_key(item)[0], -item[0] if reverse else item[0]), reverse=reverse)
+    limit = expected.get("limit")
+    if limit is not None:
+        if plan.limit != limit:
+            return False
+        page = selected[:limit]
+    else:
+        page = selected[:plan.limit]
+
+    projected_names = list(select_cols) if select_cols else list(header)
+    expected_rows = [{col: row[col] for col in projected_names} for _, row in page]
+    if expected.get("rows") is not None and [i for i, _ in page] != expected["rows"]:
+        return False
+    used_names = [
+        name for name in header
+        if (not select_cols or name in select_cols)
+        or (condition and name == condition[0])
+        or (sort_by and any(name == c for c, _ in sort_by))
+    ]
+    proof = result.lineage[0]
+    return (
+        result.complete and result.status == "supported"
+        and list(result.rows) == expected_rows
+        and [c.row_number for c in result.row_citations] == [i for i, _ in page]
+        and result.scanned_rows == proof.scanned_rows == len(rows)
+        and result.matched_rows == proof.matched_rows == len(selected)
+        and result.has_more == (len(selected) > len(page))
+        and bool(result.next_cursor) == result.has_more
+        and proof.plan_digest == sha256(wire(plan.model_dump(mode="json", exclude={"cursor"}))).hexdigest()
+        and proof.column_ids == tuple(selectors[name] for name in used_names)
+        and proof.selection_sha256 == (_selection_digest(scanned_selected, used_names) if scanned_selected else sha256(b"").hexdigest())
+        and (proof.publication_id, proof.artifact_id, proof.source_version, proof.published_version) == (
+            pointer.publication_id, pointer.dataset_artifact_id, pointer.source_version, pointer.published_version,
+        )
+    )
+
+
+def audit_groups(result, expected, pointer, original, column_ids):
+    if not expected or pointer is None or original is None:
+        return False
+    header, rows = original
+    plan = result.execution_plan
+    if (plan is None or result.document_id != expected["document_id"]
+            or plan.document_id != pointer.document_id or plan.operation != "group_by"
+            or not hasattr(plan, "predicates") or len(result.lineage) != 1
+            or len(header) != len(column_ids)):
+        return False
+    selectors = dict(zip(header, column_ids, strict=True))
+    group_cols = expected.get("group_by_columns", ())
+    target_col = expected.get("target_column")
+    condition = expected.get("where")
+    if (not group_cols or any(c not in selectors for c in group_cols)
+            or (target_col and target_col not in selectors)
+            or (condition and condition[0] not in selectors)):
+        return False
+    if tuple(plan.group_by_columns) != tuple(selectors[c] for c in group_cols):
+        return False
+    if plan.target_column != (selectors[target_col] if target_col else None):
+        return False
+    expected_filters = [(selectors[condition[0]], "eq", condition[1])] if condition else []
+    if [(p.column, p.op, p.value) for p in plan.predicates] != expected_filters:
+        return False
+    scanned_selected = [(i, row) for i, row in rows.items() if not condition or row[condition[0]] == condition[1]]
+    buckets = {}
+    for _, row in scanned_selected:
+        gkey = tuple(row[c] or None for c in group_cols)
+        acc = buckets.setdefault(gkey, [0, Fraction(0)])
+        acc[0] += 1
+        if target_col and row[target_col] not in {"", "NA"}:
+            val = _fraction(row[target_col])
+            if val is None:
+                return False
+            acc[1] += val
+    expected_groups = [
+        (gkey, str(acc[1] if target_col else acc[0]), acc[0])
+        for gkey, acc in sorted(buckets.items(), key=lambda item: item[0])
+    ]
+    if expected.get("groups") is not None and expected_groups != expected["groups"]:
+        return False
+    used_names = [
+        name for name in header
+        if name in group_cols or name == target_col or (condition and name == condition[0])
+    ]
+    proof = result.lineage[0]
+    return (
+        result.complete and result.status == "supported"
+        and result.unit == expected.get("unit")
+        and [(g.group_key, g.value, g.count) for g in result.groups] == expected_groups
+        and result.scanned_rows == proof.scanned_rows == len(rows)
+        and result.matched_rows == proof.matched_rows == len(scanned_selected)
+        and proof.plan_digest == sha256(wire(plan.model_dump(mode="json", exclude={"cursor"}))).hexdigest()
+        and proof.column_ids == tuple(selectors[name] for name in used_names)
+        and proof.selection_sha256 == (_selection_digest(scanned_selected, used_names) if scanned_selected else sha256(b"").hexdigest())
+        and (proof.publication_id, proof.artifact_id, proof.source_version, proof.published_version) == (
+            pointer.publication_id, pointer.dataset_artifact_id, pointer.source_version, pointer.published_version,
+        )
+    )
 
 
 def audit_empty_selection(result, expected, pointer, original, column_ids):
@@ -351,12 +519,16 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
                 notes.append("unbound_selection")
                 continue
             sr = matches[0]
-            label = json.dumps(sr.document_id, ensure_ascii=False)
-            display = f"select on {label}. Scanned {sr.scanned_rows} rows. Matched 0 rows. Showing 0 rows on this page."
+            display = _structured_display(sr)
+            if sr.operation == "group_by":
+                verified = audit_groups(sr, case.get("expected_groups"), pointers.get(sr.document_id),
+                                        csv_rows.get(sr.document_id), schemas.get(sr.document_id, ()))
+            else:
+                verified = audit_selection(sr, case.get("expected_selection"), pointers.get(sr.document_id),
+                                           csv_rows.get(sr.document_id), schemas.get(sr.document_id, ()))
             if (claim.structured_digests != (sr.result_digest,) or claim.citation_ids or claim.evidence_keys
-                    or claim.text != display or result.rendered_answer.count(display) != 1
-                    or not audit_empty_selection(sr, case.get("expected_selection"), pointers.get(sr.document_id),
-                                                 csv_rows.get(sr.document_id), schemas.get(sr.document_id, ()))):
+                    or not display or claim.text != display or result.rendered_answer.count(display) != 1
+                    or not verified):
                 notes.append("selection_value_or_lineage_mismatch")
                 continue
         elif claim.kind == "excerpt":
@@ -373,7 +545,7 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
             title, _, body = claim.text.partition("\n")
             matches = list(_HIT.finditer(body))
             if (title != "Verified source excerpts" or [m[2] for m in matches] != expected_blocks
-                    or _HIT.sub("", body).strip() or result.rendered_answer.count(claim.text) != 1):
+                    or _HIT.sub("", body).strip() or claim.text not in result.rendered_answer):
                 notes.append("fabricated_or_altered_excerpt")
                 continue
             found_sentences.update(
@@ -403,7 +575,8 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
         (j["document_id"], j["page"], sentence)
         for j in case["evidence_judgments"] if "sentence" in j for sentence in _paragraphs(j["sentence"])
     }
-    full_oracle = bool(case.get("expected_scalar") or case.get("expected_selection") or expected_sentences)
+    full_oracle = bool(case.get("expected_scalar") or case.get("expected_selection")
+                       or case.get("expected_groups") or expected_sentences)
     relation = case.get("expected_relation")
     relation_proved = relation is None or any(
         (claim.requirement_id in proved and _paragraphs(claim.text)[0].casefold() == relation.casefold() + ".")
@@ -436,11 +609,25 @@ def summarize(rows):
         return {"judged_cases": len(values), "metrics": {
             name: round(mean(v[name] for v in values), 6) for name in values[0]
         } if values else None}
+    def percentile_of(values, p):
+        ordered = sorted(values)
+        return round(ordered[min(len(ordered)-1, round((len(ordered)-1)*p))], 3) if ordered else None
     def percentile(p):
-        values = sorted(row["elapsed_ms"] for row in rows)
-        return round(values[min(len(values)-1, round((len(values)-1)*p))], 3) if values else None
+        return percentile_of([row["elapsed_ms"] for row in rows], p)
     def ratio(key, n):
         return round(sum(row[key] for row in rows) / n, 6) if n else None
+    stages = ("discovery", "embedding", "bm25", "dense", "hydration", "structured", "synthesis", "validation", "delivery")
+    stage_latency = {
+        stage: {
+            "p50": percentile_of([r["stage_latency_ms"][stage] for r in rows if "stage_latency_ms" in r], .50),
+            "p95": percentile_of([r["stage_latency_ms"][stage] for r in rows if "stage_latency_ms" in r], .95),
+        }
+        for stage in stages
+    }
+    route_counts = {}
+    for row in rows:
+        for route_name in (row.get("effective_routes") or {}).values():
+            route_counts[route_name] = route_counts.get(route_name, 0) + 1
     return {
         "cases": len(rows), "answerable": positives, "unanswerable": negatives,
         "positives_with_full_answer_oracle": sum(row["answerable"] and row["full_answer_oracle"] for row in rows),
@@ -456,7 +643,19 @@ def summarize(rows):
         "incorrect_asserted_answers": sum(r["incorrect_asserted_answer"] for r in rows),
         "document_ir": average_ir("document_ir"), "evidence_ir": average_ir("evidence_ir"),
         "monotonic_latency_ms": {"p50": percentile(.50), "p95": percentile(.95)},
+        "stage_latency_ms": stage_latency,
+        "effective_route_counts": route_counts,
         "synthesis_accepted": sum(r["synthesis_accepted"] for r in rows),
         "synthesis_rejected": sum(r["synthesis_rejected"] for r in rows),
+        "llm_calls": sum(r.get("synthesis_attempts", 0) for r in rows),
+        "llm_simulated_calls": sum(r.get("simulated_llm_calls", 0) for r in rows),
+        "llm_input_tokens": sum(r.get("llm_input_tokens", 0) for r in rows),
+        "llm_output_tokens": sum(r.get("llm_output_tokens", 0) for r in rows),
+        "titan_calls": sum(r.get("titan_calls", 0) for r in rows),
+        "titan_input_tokens": sum(r.get("titan_input_tokens", 0) for r in rows),
+        "titan_cache_hits": sum(r.get("titan_cache_hits", 0) for r in rows),
+        "confirmed_cost_usd": str(sum(Decimal(r.get("confirmed_cost_usd", "0")) for r in rows)),
+        "uncertain_cost_usd": str(sum(Decimal(r.get("uncertain_cost_usd", "0")) for r in rows)),
+        "simulated_cost_usd": str(sum(Decimal(r.get("simulated_cost_usd", "0")) for r in rows)),
         "foreign_hits": sum(r["foreign_hits"] for r in rows),
     }

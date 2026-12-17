@@ -253,8 +253,18 @@ class Slice4Retriever:
                             reason = reason or "structured_plan_mismatch"
                     if bound is None:
                         if reason:
-                            status = ("ambiguous" if reason.startswith("ambiguous") else
-                                      "unavailable" if reason.endswith("unavailable") else "unsupported")
+                            tombstoned_match = reason == "structured_source_unavailable" and any(
+                                self.boundary.has_tombstone(workspace, "source", p.document_id)
+                                and (p.document_id.casefold() in req.text.casefold()
+                                     or p.document_id in plan.hard_document_ids)
+                                for p in pointers
+                            )
+                            if tombstoned_match or reason == "canonical_artifact_unavailable":
+                                status = "unavailable"
+                            elif reason.startswith("ambiguous"):
+                                status = "ambiguous"
+                            else:
+                                status = "unsupported"
                             rejected[req.id] = _coverage(req, status, reason)
                         continue
                     if isinstance(bound, ArithmeticPlan):

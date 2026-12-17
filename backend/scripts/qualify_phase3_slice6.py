@@ -477,7 +477,27 @@ def _score_runs(cases, make_service, caller, routes, *, commits, pointers, canon
                              for c in result.coverage],
                 "effective_routes": result.telemetry.retrieval_telemetry.effective_routes,
                 "embedding_status": result.telemetry.retrieval_telemetry.embedding_status,
+                "stage_latency_ms": {
+                    "discovery": result.telemetry.retrieval_telemetry.discovery_ms,
+                    "embedding": result.telemetry.retrieval_telemetry.embedding_ms,
+                    "bm25": result.telemetry.retrieval_telemetry.bm25_ms,
+                    "dense": result.telemetry.retrieval_telemetry.dense_ms,
+                    "hydration": result.telemetry.retrieval_telemetry.hydration_ms,
+                    "structured": result.telemetry.structured_ms,
+                    "synthesis": result.telemetry.synthesis_ms,
+                    "validation": result.telemetry.validation_ms,
+                    "delivery": result.telemetry.delivery_ms,
+                },
                 "synthesis_attempts": result.telemetry.synthesis_attempts,
+                "simulated_llm_calls": result.telemetry.synthesis_attempts if isinstance(fixture, PresentationFixture) else 0,
+                "llm_input_tokens": result.telemetry.synthesis_input_tokens,
+                "llm_output_tokens": result.telemetry.synthesis_output_tokens,
+                "titan_calls": result.telemetry.retrieval_telemetry.embedding_attempts,
+                "titan_input_tokens": result.telemetry.retrieval_telemetry.input_tokens,
+                "titan_cache_hits": result.telemetry.cache_hits,
+                "confirmed_cost_usd": "0" if isinstance(fixture, PresentationFixture) else result.telemetry.total_confirmed_cost_usd,
+                "uncertain_cost_usd": result.telemetry.total_uncertain_cost_usd,
+                "simulated_cost_usd": result.telemetry.synthesis_cost_usd if isinstance(fixture, PresentationFixture) else "0",
                 "synthesis_status": result.telemetry.synthesis_status,
                 "synthesis_accepted": int(result.telemetry.synthesis_status == "ok"),
                 "synthesis_rejected": int(result.telemetry.synthesis_status in {"malformed_output", "rejected_validation"}),
@@ -583,7 +603,17 @@ def _fixture_judgments(cases, specs):
         if cid in {"S12", "S17"}:
             case["expected_scalar"] = _scalar("incidents", "count", "4", rows=[2, 3, 4, 5])
         elif cid == "S13":
-            case["expected_scalar"] = _scalar("incidents", "avg", "150", "DurationMs", ("ErrorCode", "4012"), [2, 3], "ms")
+            case["expected_scalar"] = _scalar("incidents", "avg", "150", "DurationMs", ("ErrorCode", "4012"), [2, 3], None)
+        elif cid == "S14":
+            case["expected_groups"] = {
+                "document_id": "incidents", "group_by_columns": ("Service",), "target_column": "DurationMs",
+                "groups": [(("gateway-east",), "300", 2), (("gateway-west",), "100", 2)], "unit": None,
+            }
+        elif cid == "S15":
+            case["expected_selection"] = {
+                "document_id": "incidents", "select_columns": ("IncidentId", "DurationMs"),
+                "sort_by": (("DurationMs", "desc"),), "limit": 50, "rows": [3, 2, 5, 4],
+            }
         elif cid == "S20":
             case["expected_selection"] = {"document_id": "incidents", "where": ["Service", "unknown-svc"], "rows": []}
         case["expected_claims"] = ["req-1", "req-2"] if cid == "S17" else ["req-1"] if raw["answerable"] else []
@@ -606,7 +636,7 @@ def _fixture_judgments(cases, specs):
         output.append({"case_id": cid, "query": query, "category": category, "doc_type": "pdf",
                        "answerable": bool(doc) and cid != "C07", "evidence_judgments": expected,
                        "document_judgments": {e["document_id"]: 2 for e in expected},
-                       "expected_claims": ["req-1"] if doc and cid != "C07" else []})
+                       "expected_claims": ["req-1", "req-2"] if cid in {"C01", "C02"} else ["req-1"] if doc and cid != "C07" else []})
     return output
 
 
@@ -730,8 +760,16 @@ def qualify_fixture():
             pointer, artifact = _publish_pdf(pipeline, root / doc, spec["md"], raw, spec["workspace_id"])
             if spec["workspace_id"] == "ws_qual":
                 pointers[doc], canonical[doc] = pointer, artifact
+                def _block_text(b):
+                    parts = [b.get("content", "")]
+                    if b.get("headers"):
+                        parts.append(" ".join(str(h) for h in b["headers"]))
+                    for r in b.get("rows") or []:
+                        cells = r["cells"] if isinstance(r, dict) else r
+                        parts.append(" ".join(str(c.get("text", c.get("content", ""))) if isinstance(c, dict) else str(c) for c in cells))
+                    return " ".join(" ".join(parts).split())
                 independent_pages[doc] = {
-                    page: (" ".join(" ".join(b.get("content", "").split()) for b in spec["blocks"] if b["page"] == page),)
+                    page: (" ".join(_block_text(b) for b in spec["blocks"] if b["page"] == page),)
                     for page in {b["page"] for b in spec["blocks"]}
                 }
         for doc, text in csvs.items():
