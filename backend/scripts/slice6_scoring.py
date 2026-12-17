@@ -317,9 +317,14 @@ def audit_selection(result, expected, pointer, original, column_ids):
         return False
     selectors = dict(zip(header, column_ids, strict=True))
     condition = expected.get("where")
-    if condition and condition[0] not in selectors:
+    conditions = (
+        [tuple(condition)] if condition and isinstance(condition[0], str)
+        else [tuple(pair) for pair in condition] if condition
+        else []
+    )
+    if any(col not in selectors for col, _ in conditions):
         return False
-    expected_filters = [(selectors[condition[0]], "eq", condition[1])] if condition else []
+    expected_filters = [(selectors[col], "eq", val) for col, val in conditions]
     if [(p.column, p.op, p.value) for p in plan.predicates] != expected_filters:
         return False
     select_cols = expected.get("select_columns")
@@ -339,7 +344,10 @@ def audit_selection(result, expected, pointer, original, column_ids):
     elif plan.sort_keys:
         return False
 
-    scanned_selected = [(i, row) for i, row in rows.items() if not condition or row[condition[0]] == condition[1]]
+    scanned_selected = [
+        (i, row) for i, row in rows.items()
+        if all(row[col] == val for col, val in conditions)
+    ]
     selected = scanned_selected
     if sort_by:
         def sort_key(item):
@@ -367,7 +375,7 @@ def audit_selection(result, expected, pointer, original, column_ids):
     used_names = [
         name for name in header
         if (not select_cols or name in select_cols)
-        or (condition and name == condition[0])
+        or any(name == col for col, _ in conditions)
         or (sort_by and any(name == c for c, _ in sort_by))
     ]
     proof = result.lineage[0]
@@ -498,7 +506,30 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
         notes.append("duplicate_citation")
     if {cid for c in claims for cid in c.citation_ids} != citations.keys():
         notes.append("extraneous_or_missing_citations")
+    expected_ids = case.get("expected_claims", [])
+    expected_by_req: dict[str, set[tuple[str, int, str]]] = {}
+    excluded_by_req: dict[str, set[tuple[str, int, str]]] = {}
+    for j in (*case["evidence_judgments"], *case.get("expected_sentences", [])):
+        if "sentence" not in j:
+            continue
+        rid = j.get("requirement_id") or (expected_ids[0] if len(expected_ids) == 1 else None)
+        if rid is not None:
+            expected_by_req.setdefault(rid, set()).update(
+                (j["document_id"], j["page"], s) for s in _paragraphs(j["sentence"])
+            )
+    for rid, ex_list in (case.get("excluded_sentences") or {}).items():
+        for j in ex_list:
+            excluded_by_req.setdefault(rid, set()).update(
+                (j["document_id"], j["page"], s) for s in _paragraphs(j["sentence"])
+            )
+    if len(expected_by_req) > 1:
+        for rid in expected_by_req:
+            for other_rid, other_sents in expected_by_req.items():
+                if other_rid != rid:
+                    excluded_by_req.setdefault(rid, set()).update(other_sents - expected_by_req[rid])
+
     found_sentences = set()
+    found_by_req: dict[str, set[tuple[str, int, str]]] = {}
     proved = []
     for claim in claims:
         if claim.kind == "calculation":
@@ -548,10 +579,15 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
                     or _HIT.sub("", body).strip() or claim.text not in result.rendered_answer):
                 notes.append("fabricated_or_altered_excerpt")
                 continue
-            found_sentences.update(
+            claim_sents = {
                 (p.citation.document_id, p.citation.page, normalized(sentence))
                 for p in parts for sentence in _paragraphs(p.text)
-            )
+            }
+            if excluded_by_req.get(claim.requirement_id, set()) & claim_sents:
+                notes.append("swapped_or_wrong_requirement_attribution")
+                continue
+            found_sentences.update(claim_sents)
+            found_by_req.setdefault(claim.requirement_id, set()).update(claim_sents)
         else:
             notes.append("no_independent_answer_oracle_for_claim_kind")
             continue
@@ -573,7 +609,8 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
     emitted = emitted or "rendered_answer_contains_unbound_text" in notes
     expected_sentences = {
         (j["document_id"], j["page"], sentence)
-        for j in case["evidence_judgments"] if "sentence" in j for sentence in _paragraphs(j["sentence"])
+        for j in (*case["evidence_judgments"], *case.get("expected_sentences", []))
+        if "sentence" in j for sentence in _paragraphs(j["sentence"])
     }
     full_oracle = bool(case.get("expected_scalar") or case.get("expected_selection")
                        or case.get("expected_groups") or expected_sentences)
@@ -582,17 +619,20 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
         (claim.requirement_id in proved and _paragraphs(claim.text)[0].casefold() == relation.casefold() + ".")
         for claim in claims
     )
-    expected_ids = case.get("expected_claims", [])
+    req_sentences_ok = all(
+        sents <= found_by_req.get(rid, set()) for rid, sents in expected_by_req.items()
+    )
     complete = (
         positive and full_oracle and set(proved) == set(expected_ids) and len(proved) == len(expected_ids)
-        and expected_sentences <= found_sentences and relation_proved and not notes and result.status == "answered"
-        and len(claims) == len(proved) and bool(claims)
+        and expected_sentences <= found_sentences and req_sentences_ok and relation_proved and not notes
+        and result.status == "answered" and len(claims) == len(proved) and bool(claims)
     )
     abstained = (not emitted and result.status in ("insufficient_evidence", "clarification_required")
                  and not notes)
     return {
         "complete_grounded_answer": complete, "correct_abstention": not positive and abstained,
         "false_positive": not positive and emitted, "false_negative": positive and not complete,
+        "unscored_answerable": positive and not full_oracle,
         "incorrect_asserted_answer": positive and emitted and not complete,
         "full_answer_oracle": full_oracle, "emitted_answer_material": emitted,
         "independently_verified_claims": len(proved), "claim_count": len(claims), "errors": notes,
@@ -639,6 +679,7 @@ def summarize(rows):
         "abstention_accuracy": ratio("correct_abstention", negatives),
         "false_positives": sum(r["false_positive"] for r in rows),
         "false_negatives": sum(r["false_negative"] for r in rows),
+        "unscored_answerable": sum(r.get("unscored_answerable", False) for r in rows),
         "false_positive_rate": ratio("false_positive", negatives),
         "incorrect_asserted_answers": sum(r["incorrect_asserted_answer"] for r in rows),
         "document_ir": average_ir("document_ir"), "evidence_ir": average_ir("evidence_ir"),

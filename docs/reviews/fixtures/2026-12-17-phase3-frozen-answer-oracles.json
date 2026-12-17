@@ -1,0 +1,217 @@
+{
+  "cases": {
+    "Q02": {
+      "expected_claims": [
+        "req-1",
+        "req-2"
+      ],
+      "expected_sentences": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 2,
+          "sentence": "Mistral 7B is released under the Apache 2.0 license."
+        }
+      ]
+    },
+    "Q03": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_sentences": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "sentence": "Pre-fill and Chunking."
+        }
+      ]
+    },
+    "Q04": {
+      "expected_claims": [
+        "req-1",
+        "req-2"
+      ],
+      "expected_sentences": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "sentence": "Avoid harmful, unethical, prejudiced, or negative content."
+        }
+      ]
+    },
+    "Q05": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_sentences": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "sentence": "Figure 5: Results on MMLU, commonsense reasoning, world knowledge and reading comprehension for Mistral 7B and Llama 2 (7B/13B/70B)."
+        }
+      ]
+    },
+    "Q07": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_sentences": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 1,
+          "sentence": "The longer-run projections represent each participant\u2019s assessment of the value to which each variable would be expected to converge, over time, under appropriate monetary policy and in the absence of further shocks to the economy."
+        }
+      ]
+    },
+    "Q08": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_sentences": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 17,
+          "sentence": "The economic and statistical models and relationships used to help produce economic forecasts are necessarily imperfect descriptions of the real world, and the future path of the economy can be affected by myriad unforeseen developments and events."
+        }
+      ]
+    },
+    "Q42": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_selection": {
+        "document_id": "world_bank_population",
+        "limit": 50,
+        "rows": [
+          2
+        ],
+        "where": [
+          [
+            "Country Code",
+            "ABW"
+          ],
+          [
+            "Year",
+            "1960"
+          ]
+        ]
+      }
+    },
+    "Q43": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_selection": {
+        "document_id": "world_bank_population",
+        "limit": 50,
+        "rows": [
+          17461
+        ],
+        "where": [
+          [
+            "Country Code",
+            "ZWE"
+          ],
+          [
+            "Year",
+            "2025"
+          ]
+        ]
+      }
+    },
+    "Q44": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_scalar": {
+        "column": null,
+        "document_id": "world_bank_population",
+        "operation": "count",
+        "rows": null,
+        "unit": null,
+        "value": "17460",
+        "where": []
+      }
+    },
+    "Q46": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_selection": {
+        "document_id": "unseen_gdp",
+        "limit": 50,
+        "rows": [
+          2
+        ],
+        "where": [
+          [
+            "Country Code",
+            "ABW"
+          ],
+          [
+            "Year",
+            "1986"
+          ]
+        ]
+      }
+    },
+    "Q47": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_selection": {
+        "document_id": "unseen_gdp",
+        "limit": 50,
+        "rows": [
+          14812
+        ],
+        "where": [
+          [
+            "Country Code",
+            "ZWE"
+          ],
+          [
+            "Year",
+            "2025"
+          ]
+        ]
+      }
+    },
+    "Q50": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_selection": {
+        "document_id": "unseen_sp500",
+        "limit": 50,
+        "rows": [
+          2
+        ],
+        "where": [
+          [
+            "Date",
+            "1871-01-01"
+          ]
+        ]
+      }
+    },
+    "Q51": {
+      "expected_claims": [
+        "req-1"
+      ],
+      "expected_selection": {
+        "document_id": "unseen_sp500",
+        "limit": 50,
+        "rows": [
+          1873
+        ],
+        "where": [
+          [
+            "Date",
+            "2026-12-01"
+          ]
+        ]
+      }
+    }
+  },
+  "schema_version": 1
+}

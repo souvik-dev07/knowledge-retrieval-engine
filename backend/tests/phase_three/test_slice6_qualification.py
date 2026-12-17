@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from phase3.slice5_retrieval import Slice5Retriever
 from phase3.synthesis_contracts import Slice5QueryRequest
 from scripts.qualify_phase3_slice6 import (
-    _auth, _publish_dataset, _publish_pdf, _schemas, _workspace, qualify_fixture,
+    _auth, _corpus_specs, _publish_dataset, _publish_pdf, _schemas, _workspace, qualify_fixture, wire,
 )
 from scripts.slice6_scoring import audit_groups, audit_passage, audit_selection, ir_metrics, rank_result, read_csv_rows, score_answer
 
@@ -176,3 +176,56 @@ def test_group_by_and_non_empty_select_independent_oracles_and_zero_synthetic_ci
              "groups": [(("alpha",), "30", 2), (("beta",), "30", 1)], "unit": None},
             pointer, read_csv_rows(csv_path), _schemas(provider, {"sales": pointer})["sales"],
         )
+
+
+def test_requirement_specific_scoring_rejects_swapped_err_4012_err_4021_even_in_same_chunk():
+    from hashlib import sha256
+    spec = next(s for s in _corpus_specs() if s["doc_id"] == "app_logs")
+    p1_text = spec["blocks"][1]["content"]
+    p2_text = spec["blocks"][2]["content"]
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        raw = {"schema_version": "2.0", "document_id": "app_logs", "filename": spec["filename"],
+               "source_version": sha256(wire(spec["blocks"])).hexdigest(),
+               "published_version": "fixture-v1", "status": "PARTIAL", "blocks": spec["blocks"]}
+        pointer, artifact = _publish_pdf(pipeline, root / "app_logs", spec["md"], raw, "ws_qual")
+        pages = {"app_logs": {1: (" ".join(b["content"] for b in spec["blocks"] if b["page"] == 1),)}}
+        service = Slice5Retriever(commits, knowledge, lexical, boundary)
+        caller = _auth("ws_qual")
+
+        r1 = service.execute(caller, Slice5QueryRequest(query="Upstream TLS handshake timeout on gateway-east"))
+        r2 = service.execute(caller, Slice5QueryRequest(query="Downstream auth token expired on gateway-west"))
+        # Both passages live in the same chunk; isolated S01/S02 pass requirement-specific scoring
+        assert r1.claim_evidence[0].evidence_id == r2.claim_evidence[0].evidence_id
+        c1_case = {"answerable": True, "expected_claims": ["req-1"],
+                   "evidence_judgments": [{"requirement_id": "req-1", "document_id": "app_logs", "page": 1, "sentence": p1_text}],
+                   "excluded_sentences": {"req-1": [{"document_id": "app_logs", "page": 1, "sentence": p2_text}]}}
+        assert score_answer(c1_case, r1, {"app_logs": pointer}, {"app_logs": artifact}, pages, {}, {})["complete_grounded_answer"]
+
+        # Swapped attribution (r2's ERR-4021 claim scored against ERR-4012 oracle) must fail
+        swapped = score_answer(c1_case, r2, {"app_logs": pointer}, {"app_logs": artifact}, pages, {}, {})
+        assert not swapped["complete_grounded_answer"]
+        assert "swapped_or_wrong_requirement_attribution" in swapped["errors"]
+
+        # Two-requirement swapped attribution (req-1 gets ERR-4021, req-2 gets ERR-4012) must fail
+        dual_case = {
+            "answerable": True, "expected_claims": ["req-1", "req-2"],
+            "evidence_judgments": [
+                {"requirement_id": "req-1", "document_id": "app_logs", "page": 1, "sentence": p1_text},
+                {"requirement_id": "req-2", "document_id": "app_logs", "page": 1, "sentence": p2_text},
+            ],
+        }
+        swapped_dual = r1.model_copy(update={
+            "claims": (
+                r2.claims[0].model_copy(update={"requirement_id": "req-1"}),
+                r1.claims[0].model_copy(update={"requirement_id": "req-2"}),
+            ),
+            "claim_evidence": (
+                r2.claim_evidence[0].model_copy(update={"requirement_id": "req-1"}),
+                r1.claim_evidence[0].model_copy(update={"requirement_id": "req-2"}),
+            ),
+            "rendered_answer": r2.claims[0].text + "\n" + r1.claims[0].text,
+        })
+        dual_score = score_answer(dual_case, swapped_dual, {"app_logs": pointer}, {"app_logs": artifact}, pages, {}, {})
+        assert not dual_score["complete_grounded_answer"]
+        assert "swapped_or_wrong_requirement_attribution" in dual_score["errors"]

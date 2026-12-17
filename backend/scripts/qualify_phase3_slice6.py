@@ -40,6 +40,10 @@ from token_count import proven_token_upper_bound
 
 BLIND_SHA256 = "65a5ad685b0ad480c9bb87438cf9464722b5cc23fa735e1822e2478060d550d0"
 LEGACY_FIXTURE_SHA256 = "e25dc36d407a2b9eb7f93c2ab817cd8228895b683d803d851fe7bfc2a38e08ae"
+FROZEN_ANSWER_ORACLES_SHA256 = "fdb04e8a66e62cf03651c693fe59eb3a2e460ec6fe44d99f35fc0f9a77f09b5d"
+DEFAULT_FROZEN_ORACLES_PATH = (
+    Path(__file__).resolve().parents[2] / "docs/reviews/fixtures/2026-12-17-phase3-frozen-answer-oracles.json"
+)
 
 
 def _auth(workspace_id: str, principal_id: str = "qual-owner") -> TrustedAuthContext:
@@ -534,16 +538,25 @@ def _scalar(document, op, value, column=None, where=(), rows=None, unit=None):
             "column": column, "where": list(where), "rows": rows}
 
 
-def _frozen_judgments(cases):
+def _frozen_judgments(cases, oracles_path: Path | None = DEFAULT_FROZEN_ORACLES_PATH):
+    oracles = {}
+    if oracles_path is not None and oracles_path.exists():
+        raw = oracles_path.read_bytes()
+        if sha256(raw).hexdigest() != FROZEN_ANSWER_ORACLES_SHA256:
+            raise ValueError("Frozen answer oracles hash mismatch")
+        oracles = json.loads(raw)["cases"]
     result = []
     for case in cases:
         targets = case["expected_targets"]
-        # Existing frozen anchors are retrieval judgments, never a complete answer oracle.
+        extra = oracles.get(case["case_id"], {})
         count = _scalar("world_bank_population", "count", "17460") if case["case_id"] == "Q44" else None
         result.append({
             "case_id": case["case_id"], "category": case["category"], "query": case["query"],
-            "answerable": not case["unanswerable"], "expected_scalar": count,
-            "expected_claims": ["req-1"] if count else [],
+            "answerable": not case["unanswerable"],
+            "expected_scalar": extra.get("expected_scalar", count),
+            "expected_selection": extra.get("expected_selection"),
+            "expected_sentences": extra.get("expected_sentences", []),
+            "expected_claims": extra.get("expected_claims", ["req-1"] if count else []),
             "evidence_judgments": [t for t in targets if t["page"] is not None and t["anchors"]],
             "document_judgments": {t["document_id"]: max(j["grade"] for j in targets
                                                         if j["document_id"] == t["document_id"]) for t in targets},
@@ -633,8 +646,14 @@ def _fixture_judgments(cases, specs):
         if cid == "C07":
             expected.append({"document_id": "ops_runbook", "page": 1, "evidence_type": "narrative",
                              "sentence": authored["ops_runbook"]["p1"]["content"], "grade": 2})
+        excluded = {}
+        if cid == "C01":
+            excluded = {"req-1": [{"document_id": "app_logs", "page": 1, "sentence": authored["app_logs"]["p2"]["content"]}]}
+        elif cid == "C02":
+            excluded = {"req-1": [{"document_id": "app_logs", "page": 1, "sentence": authored["app_logs"]["p1"]["content"]}]}
         output.append({"case_id": cid, "query": query, "category": category, "doc_type": "pdf",
                        "answerable": bool(doc) and cid != "C07", "evidence_judgments": expected,
+                       "excluded_sentences": excluded,
                        "document_judgments": {e["document_id"]: 2 for e in expected},
                        "expected_claims": ["req-1", "req-2"] if cid in {"C01", "C02"} else ["req-1"] if doc and cid != "C07" else []})
     return output
