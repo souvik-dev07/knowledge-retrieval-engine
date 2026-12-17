@@ -130,6 +130,34 @@ def _columns(source: str, sources: tuple[Source, ...], commits: PublicationCommi
 def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: PublicationCommitStore,
                  hard_scoped: bool) -> StructuredPlan | None:
     text = _START.sub("", text.strip().rstrip("?")).strip()
+    if leading_src := re.match(r"^(?:in|from)\s+([^,]+?),\s*(.+)$", text, re.I):
+        src_part, rest_part = leading_src[1].strip(), _START.sub("", leading_src[2].strip()).strip()
+        if re.match(r"^(?:group\s+by\b|" + _OPERATION.pattern[1:], rest_part, re.I):
+            text = f"{rest_part} from {src_part}"
+    if schema_q := re.fullmatch(
+        r"(?:which|what)\s+(?:columns|fields|headers)(?:\s+(?:are|exist))?\s+(?:in|of|on)\s+(.+)"
+        r"|list\s+(?:the\s+)?(?:columns|fields|headers)\s+(?:in|of|on)\s+(.+)",
+        text,
+        re.I,
+    ):
+        src_text = (schema_q[1] or schema_q[2]).strip()
+        identity, columns = _columns(src_text, sources, commits, hard_scoped, explicit_structured=True)
+        if identity is None:
+            return None
+        return StructuredPlan(
+            plan_id=plan_id,
+            operation="select",
+            select_columns=tuple(c[1] for c in columns),
+            limit=1,
+            **identity,
+        )
+    if gb := re.match(r"^group\s+by\s+(.+?)\s+(count|sum|total)\b(?:\s+(?:of\s+)?(.*))?$", text, re.I):
+        agg_kw = gb[2]
+        gb_cols = gb[1].strip()
+        rest_gb = (gb[3] or "").strip()
+        if not rest_gb or re.match(r"^(?:from|in)\s+", rest_gb, re.I):
+            rest_gb = f"rows {rest_gb}".strip()
+        text = f"{agg_kw} {rest_gb} group by {gb_cols}"
     count_question = re.fullmatch(r"how many (?:data )?(rows|records) (?:are there |are )?(in|from) (.+)", text, re.I)
     if count_question:
         text = f"count {count_question[1]} {count_question[2]} {count_question[3]}"
@@ -221,7 +249,9 @@ def bind_structured_requirement(
     try:
         for pattern, op in (
             (r"(?:the )?(?:difference between|delta between) (.+?) (?:minus|and) (.+)", "delta"),
+            (r"(.+?)\s+minus\s+(.+)", "delta"),
             (r"(?:the )?ratio of (.+?) (?:divided by|to) (.+)", "ratio"),
+            (r"(.+?)\s+divided by\s+(.+)", "ratio"),
             (r"(?:the )?(?:percentage|percent) change from (.+?) to (.+)", "pct_change"),
         ):
             if match := re.fullmatch(pattern, text, re.I):

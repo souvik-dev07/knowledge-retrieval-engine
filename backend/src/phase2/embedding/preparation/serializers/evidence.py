@@ -98,4 +98,6 @@ def typed_content(block, filename, caption):
     if kind in CODE:
         code = block.get("pseudocode") if kind == "algorithm" else content
         return "code", [content] if kind == "algorithm" and content else [], code.splitlines(keepends=True) if code else [], None
+    if kind == "caption" and content:
+        return "caption", [], [content], None
     return kind, [], [], "standalone_caption" if kind == "caption" else "unsupported_evidence_type"

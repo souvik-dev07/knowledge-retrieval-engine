@@ -290,6 +290,7 @@ def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_pa
     commits, knowledge, lexical, dense, cache_path, pipeline, boundary = _build_env(tmp_path)
     try:
         for i in range(1, 10):
+            heading = "Bounded Memory" if i == 1 else f"Section {i}"
             _publish_pdf_with_dense(
                 pipeline,
                 tmp_path / "docs",
@@ -297,15 +298,15 @@ def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_pa
                 workspace_id="ws_1",
                 doc_id=f"doc_{i:02d}",
                 filename=f"doc_{i:02d}.pdf",
-                md=f"# Section {i}\n\nDocument {i} discusses unrelated topic {i}.",
+                md=f"# {heading}\n\nDocument {i} discusses unrelated topic {i}.",
                 blocks=[
-                    {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": f"Section {i}", "status": "evidence"},
+                    {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": heading, "status": "evidence"},
                     {"id": "b1", "type": "paragraph", "page": 1, "content": f"Document {i} discusses unrelated topic {i}.", "status": "evidence"},
                 ],
                 vectors_by_substring={},
                 default_vec=_unit_vec(100 + i),
             )
-        # Target doc outside initial soft-candidate top-8 (doc_10 sorts after doc_01..doc_08)
+        # Target doc excluded by initial confident KMap narrowing to doc_01
         _publish_pdf_with_dense(
             pipeline,
             tmp_path / "docs",

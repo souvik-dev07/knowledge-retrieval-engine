@@ -9,8 +9,81 @@ logger = logging.getLogger(__name__)
 
 class ProductionExecutionEngine:
     """Production execution engine adapter for the boundary delivery gate."""
-    def __init__(self, query_service: Any = None):
+
+    def __init__(self, query_service: Any = None, slice5_retriever: Any = None):
         self.query_service = query_service
+        self.slice5_retriever = slice5_retriever
+
+    def _execute_phase3(
+        self,
+        workspace_id: str,
+        query_text: str,
+        *,
+        surviving: list[str],
+        tombstoned: list[str],
+    ) -> QueryExecutionOutcome:
+        from phase3.synthesis_contracts import Slice5QueryRequest
+        from src.schemas.contracts.boundary import CitationItem, StorageUnavailableError
+        from src.schemas.contracts.envelope import TrustedAuthContext
+        from src.schemas.contracts.location import DocumentLocation, TableLocation
+
+        res = self.slice5_retriever.execute(
+            TrustedAuthContext(
+                authorized_workspace_id=workspace_id,
+                principal_id="api_boundary",
+                access_policy_version="v1",
+            ),
+            Slice5QueryRequest(query=query_text),
+        )
+        if res.status == "unavailable":
+            raise StorageUnavailableError("Phase 3 retrieval stores unavailable")
+
+        status = "SUCCESS" if res.status in {"answered", "supported", "partial"} else "INSUFFICIENT_COVERAGE"
+        ans = res.rendered_answer or "I couldn't find any relevant passages in the workspace documents matching your query."
+        citations: list[CitationItem] = []
+        seen_docs = list(surviving)
+        tomb_set = set(tombstoned)
+        for idx, ev in enumerate(res.claim_evidence or res.evidence):
+            if ev.document_id in tomb_set:
+                continue
+            if ev.document_id not in seen_docs:
+                seen_docs.append(ev.document_id)
+            page_num = getattr(ev, "page", None)
+            if page_num is None and getattr(ev, "spans", ()):
+                page_num = getattr(ev.spans[0].locator, "page", 1)
+            block_id = getattr(ev, "block_id", None)
+            if block_id is None and getattr(ev, "spans", ()):
+                block_id = getattr(ev.spans[0].locator, "block_id", None)
+            loc = (
+                TableLocation(table_id=ev.document_id, row_id=block_id or "1")
+                if getattr(ev, "evidence_type", None) == "table"
+                else DocumentLocation(page=max(1, int(page_num or 1)), element_id=block_id or ev.evidence_id)
+            )
+            citations.append(
+                CitationItem(
+                    evidence_id=ev.evidence_id or f"ev_{idx + 1}",
+                    source_id=ev.document_id,
+                    source_version=1,
+                    snippet=(ev.text or "")[:2048] or f"Data from {ev.document_id}",
+                    location=loc,
+                )
+            )
+        is_det = bool(res.structured_results) and not res.claims
+        tel = res.telemetry
+        return QueryExecutionOutcome(
+            execution_id=res.execution_id,
+            status=status,
+            answer=ans,
+            citations=tuple(citations),
+            surviving_source_ids=tuple(seen_docs),
+            tombstoned_source_ids=tuple(tombstoned),
+            token_usage={
+                "input_tokens": tel.total_confirmed_input_tokens,
+                "output_tokens": tel.total_confirmed_output_tokens,
+            },
+            execution_type="deterministic" if is_det else "grounded",
+            generation_calls=tel.total_provider_calls,
+        )
 
     def execute_query(
         self,
@@ -34,10 +107,6 @@ class ProductionExecutionEngine:
         descriptor: Any = None,
         table_store: Any = None,
     ) -> QueryExecutionOutcome:
-        query_svc = self.query_service
-        if query_svc is None:
-            from src.modules.query.query_service import query_service
-            query_svc = query_service
         from src.schemas.contracts.boundary import (
             CitationItem,
             QueryExecutionOutcome,
@@ -149,6 +218,19 @@ class ProductionExecutionEngine:
                 tombstoned_source_ids=tuple(tombstoned),
                 token_usage={"input_tokens": 0, "output_tokens": 0},
             )
+
+        if self.slice5_retriever is not None:
+            return self._execute_phase3(
+                workspace_id,
+                query_text,
+                surviving=surviving,
+                tombstoned=tombstoned,
+            )
+
+        query_svc = self.query_service
+        if query_svc is None:
+            from src.modules.query.query_service import query_service
+            query_svc = query_service
 
         # Cache is disabled here to bypass legacy query cache in query_service.
         # Query caching is unified under the boundary delivery gate using CacheKeyDescriptor

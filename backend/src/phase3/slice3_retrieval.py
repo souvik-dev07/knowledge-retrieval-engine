@@ -499,7 +499,19 @@ class Slice3Retriever:
                 }
                 run_pass(active, scoped)
 
-                wider = [req for req in active if set(scoped[req.id]) != set(all_keys)]
+                initial_claims = {
+                    req.id: [
+                        claim
+                        for ev in verified[req.id]
+                        if (claim := verify_claim(req, ev, workspace)) is not None
+                    ]
+                    for req in active
+                }
+                wider = [
+                    req
+                    for req in active
+                    if set(scoped[req.id]) != set(all_keys) and not initial_claims[req.id]
+                ]
                 if wider and not budget.exhausted:
                     fallback_used = True
                     run_pass(wider, {req.id: all_keys for req in wider})

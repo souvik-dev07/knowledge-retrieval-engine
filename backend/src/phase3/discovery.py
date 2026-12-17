@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.knowledge_map.contracts import DocumentMap
@@ -12,10 +13,29 @@ from src.db.workspace_boundary_repo import WorkspaceBoundaryRepositoryBase
 from .contracts import QueryPlan, Requirement
 from .planner import can_discover
 
+_MIN_SOFT_CONFIDENCE = 20
 
-def _score_document(doc: DocumentMap, req: Requirement) -> tuple[int, str]:
-    """Score a committed DocumentMap against a requirement with deterministic tie-breaking."""
+
+@dataclass(frozen=True)
+class DiscoveryTrace:
+    """Audit record for Knowledge Map candidate selection per requirement."""
+
+    requirement_id: str
+    scope_mode: str
+    selected_keys: tuple[str, ...]
+    candidate_scores: dict[str, int]
+    matched_metadata: dict[str, tuple[str, ...]]
+    excluded_keys: dict[str, str]
+    fallback_reason: str | None = None
+
+
+def _score_document_with_reasons(
+    doc: DocumentMap,
+    req: Requirement,
+) -> tuple[int, tuple[str, ...], str]:
+    """Score a committed DocumentMap against a requirement with match reasons."""
     score = 0
+    reasons: list[str] = []
     req_low = req.text.casefold()
     terms = set(req.terms)
     doc_name_low = doc.document_id.casefold()
@@ -23,45 +43,75 @@ def _score_document(doc: DocumentMap, req: Requirement) -> tuple[int, str]:
 
     # Exact document ID or filename stem mention ranks highest
     stem = file_low.rsplit(".", 1)[0]
-    if doc_name_low in req_low or stem in req_low:
+    if doc_name_low in req_low or (stem and stem in req_low):
         score += 100
-    for term in terms:
-        if term in doc_name_low or term in file_low:
-            score += 20
+        reasons.append("document_id_or_filename")
+    filename_term_hits = sum(1 for t in terms if t in doc_name_low or t in file_low)
+    if filename_term_hits:
+        score += 20 * filename_term_hits
+        reasons.append("filename_term")
 
-    # Section title matches
+    # Section title and heading hierarchy matches
     for sec in doc.sections:
         title_low = sec.title.casefold()
         if title_low and title_low in req_low:
             score += 40
+            reasons.append("section_title")
         else:
-            score += 5 * sum(1 for t in terms if t in title_low)
+            hits = sum(1 for t in terms if t in title_low)
+            if hits:
+                score += 5 * hits
+                reasons.append("section_title_term")
+        heading_path = getattr(sec, "heading_path", ()) or ()
+        if heading_path:
+            path_low = " ".join(str(p).casefold() for p in heading_path)
+            path_hits = sum(1 for t in terms if t in path_low)
+            if path_hits:
+                score += 4 * path_hits
+                reasons.append("heading_path_term")
 
-    # Dataset sheet & column metadata matches
+    # Dataset sheet, column, and declared unit metadata matches
     for sheet in doc.sheets:
         if sheet.name.casefold() in req_low:
             score += 25
+            reasons.append("sheet_name")
         for col in sheet.columns:
             col_low = col.name.casefold()
-            if col_low in req_low:
+            if col_low and col_low in req_low:
                 score += 25
+                reasons.append("column_name")
             else:
-                score += 4 * sum(1 for t in terms if t in col_low)
+                hits = sum(1 for t in terms if t in col_low)
+                if hits:
+                    score += 4 * hits
+                    reasons.append("column_term")
+            col_unit = str(getattr(col, "unit", "") or "").casefold()
+            if col_unit and (col_unit in req_low or col_unit in terms):
+                score += 10
+                reasons.append("unit_match")
 
-    # Evidence type hints
-    if any(w in req_low for w in ("table", "row", "median", "tax")) and any(
+    # Generalizable evidence type hints
+    if any(w in req_low for w in ("table", "row", "column", "cell")) and any(
         ev.type == "table" for ev in doc.evidence
     ):
         score += 5
-    if any(w in req_low for w in ("figure", "chart", "plot")) and any(
-        ev.type == "figure" for ev in doc.evidence
+        reasons.append("evidence_type:table")
+    if any(w in req_low for w in ("figure", "chart", "plot", "diagram", "graph", "caption")) and any(
+        ev.type in {"figure", "caption"} for ev in doc.evidence
     ):
         score += 5
+        reasons.append("evidence_type:figure")
 
-    return score, doc.document_id
+    return score, tuple(dict.fromkeys(reasons)), doc.document_id
 
 
-def discover_candidates(
+def _score_document(doc: DocumentMap, req: Requirement) -> tuple[int, str]:
+    """Score a committed DocumentMap against a requirement with deterministic tie-breaking."""
+    score, _reasons, doc_id = _score_document_with_reasons(doc, req)
+    return score, doc_id
+
+
+def discover_candidates_with_trace(
     workspace_id: str,
     pointers: Sequence[CommitPointer],
     knowledge: KnowledgeMapStore,
@@ -69,11 +119,13 @@ def discover_candidates(
     plan: QueryPlan,
     *,
     max_soft_candidates: int = 8,
-) -> tuple[dict[str, tuple[CommitPointer, DocumentMap]], dict[str, list[str]], bool]:
-    """Discover hard-scoped eligible docs and per-requirement soft candidate search keys.
-
-    Returns (eligible_by_search_key, soft_keys_by_req_id, missing_authority).
-    """
+) -> tuple[
+    dict[str, tuple[CommitPointer, DocumentMap]],
+    dict[str, list[str]],
+    bool,
+    dict[str, DiscoveryTrace],
+]:
+    """Discover eligible docs, soft candidates, missing authority flag, and trace."""
     hard_set = set(plan.hard_document_ids)
     eligible: dict[str, tuple[CommitPointer, DocumentMap]] = {}
 
@@ -92,28 +144,80 @@ def discover_candidates(
             digest=pointer.knowledge_map_digest,
         )
         if doc is None:
-            return {}, {}, True
+            return {}, {}, True, {}
         eligible[pointer.search_key] = (pointer, doc)
 
     if not eligible:
-        return {}, {}, False
+        return {}, {}, False, {}
 
     soft_by_req: dict[str, list[str]] = {}
+    traces: dict[str, DiscoveryTrace] = {}
     all_keys = sorted(eligible.keys(), key=lambda k: eligible[k][0].document_id)
 
     for req in plan.requirements:
         if not can_discover(req):
             continue
         scored = [
-            (_score_document(doc, req), search_key)
+            (_score_document_with_reasons(doc, req), search_key)
             for search_key, (_ptr, doc) in eligible.items()
         ]
-        positive = [item for item in scored if item[0][0] > 0]
-        if positive:
-            positive.sort(key=lambda item: (-item[0][0], item[0][1]))
-            soft_by_req[req.id] = [sk for _, sk in positive[:max_soft_candidates]]
+        candidate_scores = {sk: meta[0] for meta, sk in scored}
+        matched_metadata = {sk: meta[1] for meta, sk in scored if meta[1]}
+        confident = [item for item in scored if item[0][0] >= _MIN_SOFT_CONFIDENCE]
+        if confident:
+            confident.sort(key=lambda item: (-item[0][0], item[0][2]))
+            selected = [sk for _, sk in confident[:max_soft_candidates]]
+            selected_set = set(selected)
+            excluded = {
+                sk: "below_confidence_or_cap"
+                for sk in all_keys
+                if sk not in selected_set
+            }
+            soft_by_req[req.id] = selected
+            traces[req.id] = DiscoveryTrace(
+                requirement_id=req.id,
+                scope_mode="narrowed_kmap",
+                selected_keys=tuple(selected),
+                candidate_scores=candidate_scores,
+                matched_metadata=matched_metadata,
+                excluded_keys=excluded,
+                fallback_reason=None,
+            )
         else:
-            # Weak or missing metadata: retain full hard scope for search
-            soft_by_req[req.id] = all_keys[:max_soft_candidates]
+            # Weak or missing metadata: retain full authorized hard scope without truncation
+            soft_by_req[req.id] = list(all_keys)
+            traces[req.id] = DiscoveryTrace(
+                requirement_id=req.id,
+                scope_mode="full_authorized_scope",
+                selected_keys=tuple(all_keys),
+                candidate_scores=candidate_scores,
+                matched_metadata=matched_metadata,
+                excluded_keys={},
+                fallback_reason="insufficient_metadata_confidence",
+            )
 
-    return eligible, soft_by_req, False
+    return eligible, soft_by_req, False, traces
+
+
+def discover_candidates(
+    workspace_id: str,
+    pointers: Sequence[CommitPointer],
+    knowledge: KnowledgeMapStore,
+    boundary: WorkspaceBoundaryRepositoryBase,
+    plan: QueryPlan,
+    *,
+    max_soft_candidates: int = 8,
+) -> tuple[dict[str, tuple[CommitPointer, DocumentMap]], dict[str, list[str]], bool]:
+    """Discover hard-scoped eligible docs and per-requirement soft candidate search keys.
+
+    Returns (eligible_by_search_key, soft_keys_by_req_id, missing_authority).
+    """
+    eligible, soft_by_req, missing_authority, _traces = discover_candidates_with_trace(
+        workspace_id,
+        pointers,
+        knowledge,
+        boundary,
+        plan,
+        max_soft_candidates=max_soft_candidates,
+    )
+    return eligible, soft_by_req, missing_authority

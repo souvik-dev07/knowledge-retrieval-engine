@@ -13,6 +13,7 @@ from .contracts import Requirement, RetrievalRoute, RouteDecision
 SearchHit = LexicalSearchHit | DenseIndexSearchHit
 
 _EXACT_REF_RE = re.compile(r"\b(?:table|figure|chart|section|appendix)\s+\d+", re.IGNORECASE)
+_STRICT_CODE_RE = re.compile(r"\b(?:[A-Za-z]+[-_]\d+[A-Za-z0-9-]*|[A-Z]{2,}\d+[A-Z0-9-]*)\b")
 _ACRONYM_OR_MIXED_RE = re.compile(r"\b[A-Z]{2,}[0-9A-Z-]*\b")
 
 
@@ -21,7 +22,9 @@ def _has_exact_anchor(req: Requirement) -> bool:
         return True
     if '"' in req.text or "“" in req.text or "”" in req.text:
         return True
-    if any(ch.isdigit() for ch in req.text):
+    if _STRICT_CODE_RE.search(req.text):
+        return True
+    if any(_STRICT_CODE_RE.search(ent) for ent in req.entity_constraints):
         return True
     return bool(_EXACT_REF_RE.search(req.text))
 
@@ -101,7 +104,7 @@ def select_requirement_route(
             reason="lexical_fallback",
             fallback_reason="dense_unavailable",
         )
-    if _has_mixed_identifiers(req) or len(req.terms) >= 5:
+    if _has_mixed_identifiers(req):
         return RouteDecision(
             requirement_id=req.id,
             requested_mode=mode,

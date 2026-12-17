@@ -591,7 +591,7 @@ class CombinedBaselinePipeline:
                 degraded = dense_result is None or dense_result.status == "UNAVAILABLE"
                 filename = blocks.get("filename")
                 canonical = (CanonicalPublication.capture(doc_dir, (document_id, source_version, published_version))
-                             if isinstance(filename, str) and Path(filename).suffix.lower() == ".pdf" else None)
+                             if isinstance(filename, str) and Path(filename).suffix.lower() in {".pdf", ".txt", ".log", ".md"} else None)
                 pointer = CommitPointer(
                     workspace_id=workspace_id,
                     document_id=document_id,
