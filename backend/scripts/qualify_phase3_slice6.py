@@ -13,12 +13,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
 from time import perf_counter
+from uuid import uuid4
 
 from phase1.audit.pricing import lookup_rate
 from phase1.extraction.offline_pdf import extract_positioned_pdf
 from phase2.chunking.service import ContextAwareChunker
 from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
 from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
+from phase2.embedding.titan import TITAN_V2_MODEL_ID
 from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.pipeline import CombinedBaselinePipeline, PublicationCommitStore
@@ -40,7 +42,7 @@ from token_count import proven_token_upper_bound
 
 BLIND_SHA256 = "65a5ad685b0ad480c9bb87438cf9464722b5cc23fa735e1822e2478060d550d0"
 LEGACY_FIXTURE_SHA256 = "e25dc36d407a2b9eb7f93c2ab817cd8228895b683d803d851fe7bfc2a38e08ae"
-FROZEN_ANSWER_ORACLES_SHA256 = "fdb04e8a66e62cf03651c693fe59eb3a2e460ec6fe44d99f35fc0f9a77f09b5d"
+FROZEN_ANSWER_ORACLES_SHA256 = "8911d97af4038d49ddb7673367072044ecc0c02f1260536c7a768c1385bd7c0a"
 DEFAULT_FROZEN_ORACLES_PATH = (
     Path(__file__).resolve().parents[2] / "docs/reviews/fixtures/2026-12-17-phase3-frozen-answer-oracles.json"
 )
@@ -454,7 +456,7 @@ def _score_runs(cases, make_service, caller, routes, *, commits, pointers, canon
         for case_id, question in questions:
             request = Slice5QueryRequest(query=question, route=route)
             start = perf_counter()
-            result = service.execute(caller, request, query_id=case_id)
+            result = service.execute(caller, request, query_id=uuid4().hex)
             elapsed = (perf_counter() - start) * 1000
             if result.telemetry.retrieval_telemetry.provider_calls:
                 raise ValueError("Offline query dispatched an embedding request")
@@ -569,8 +571,18 @@ def _frozen_judgments(cases, oracles_path: Path | None = DEFAULT_FROZEN_ORACLES_
 
 
 def qualify_frozen(archive):
-    cases = _frozen_judgments(frozen_cases(archive))
-    vectors = json.loads((archive / "store/query_vectors.json").read_bytes())
+    raw_cases = frozen_cases(archive)
+    cases = _frozen_judgments(raw_cases)
+    raw_vectors = json.loads((archive / "store/query_vectors.json").read_bytes())
+    vectors_by_query = {}
+    for case in raw_cases:
+        cid = case["case_id"]
+        if cid not in raw_vectors:
+            raise ValueError(f"Missing archived query vector for {cid}")
+        q = case["query"]
+        if q in vectors_by_query and vectors_by_query[q] != raw_vectors[cid]:
+            raise ValueError(f"Conflicting archived query vectors for {q!r}")
+        vectors_by_query[q] = raw_vectors[cid]
     with dense_replay_workspace(archive) as env:
         commits, knowledge, lexical, boundary, dense, provider, pointers, blocks, filenames, records = env
         canonical = {doc: {"blocks": value, "filename": filenames[doc]} for doc, value in blocks.items()}
@@ -584,8 +596,11 @@ def qualify_frozen(archive):
                         for doc, pointer in pointers.items() if pointer.kind == "dataset"}
         def service():
             fixture = PresentationFixture()
+            embedder = SavedVectorQueryEmbedder(
+                vectors_by_query, model_id=TITAN_V2_MODEL_ID, expected_model_id=TITAN_V2_MODEL_ID,
+            )
             return Slice5Retriever(commits, knowledge, lexical, boundary, dense=dense, dataset_provider=provider,
-                                   embedder=SavedVectorQueryEmbedder(vectors), model=fixture,
+                                   embedder=embedder, model=fixture,
                                    query_budget=DEFAULT_SHARED_QUERY_BUDGET), fixture
         return _score_runs(cases, service, _auth(WORKSPACE, "offline-owner"), ROUTES, commits=commits,
                            pointers=pointers, canonical=canonical, pdf_pages=pdf, original_csv=original_csv,
@@ -612,6 +627,7 @@ def _fixture_judgments(cases, specs):
             case["evidence_judgments"].append({
                 "document_id": doc, "page": b["page"], "sentence": b["content"],
                 "evidence_type": kind, "grade": 2,
+                **({"requirement_id": "req-1"} if cid == "S17" else {}),
             })
         if cid in {"S12", "S17"}:
             case["expected_scalar"] = _scalar("incidents", "count", "4", rows=[2, 3, 4, 5])
@@ -642,7 +658,8 @@ def _fixture_judgments(cases, specs):
         ("C07", "What is the timeout for SVC-ALPHA-2 without specifying the environment?", "tech_spec", "p2", "contradictory_or_ambiguous"),
     ):
         expected = [] if doc is None else [{"document_id": doc, "page": 1, "evidence_type": "narrative",
-                                           "sentence": authored[doc][block]["content"], "grade": 2}]
+                                           "sentence": authored[doc][block]["content"], "grade": 2,
+                                           **({"requirement_id": "req-1"} if cid in {"C01", "C02"} else {})}]
         if cid == "C07":
             expected.append({"document_id": "ops_runbook", "page": 1, "evidence_type": "narrative",
                              "sentence": authored["ops_runbook"]["p1"]["content"], "grade": 2})

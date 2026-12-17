@@ -159,17 +159,32 @@ class TitanQueryEmbedder:
 
 
 class SavedVectorQueryEmbedder:
-    """Offline saved-vector embedder for qualification and deterministic tests (zero paid calls)."""
+    """Offline saved-vector embedder bound to verified normalized query text (zero paid calls)."""
 
     def __init__(
         self,
-        vectors_by_key: Mapping[str, Sequence[float]],
+        vectors_by_query: Mapping[str, Sequence[float]],
         *,
+        expected_model_id: str | None = None,
+        model_id: str | None = None,
         expected_dimensions: int = TITAN_V2_DIMENSIONS,
         normalize: bool = True,
         budget_exceeded: bool = False,
     ) -> None:
-        self._vectors = dict(vectors_by_key)
+        self._vectors: dict[str, tuple[float, ...]] = {}
+        self._conflicts: set[str] = set()
+        for raw_query, raw_vec in vectors_by_query.items():
+            norm = normalize_query_for_embedding(raw_query)
+            vec_tuple = tuple(float(x) for x in raw_vec)
+            if norm in self._vectors and self._vectors[norm] != vec_tuple:
+                self._conflicts.add(norm)
+            else:
+                self._vectors[norm] = vec_tuple
+        self._expected_model_id = expected_model_id
+        self._model_id = model_id
+        self._config_mismatch = bool(
+            expected_model_id is not None and model_id is not None and expected_model_id != model_id
+        )
         self._expected_dimensions = expected_dimensions
         self._normalize = normalize
         self._budget_exceeded = budget_exceeded
@@ -189,8 +204,20 @@ class SavedVectorQueryEmbedder:
                 latency_ms=(perf_counter() - started) * 1000.0,
                 reason="saved_embedder_budget_exceeded",
             )
+        if self._config_mismatch:
+            return QueryEmbeddingOutcome(
+                status="invalid",
+                latency_ms=(perf_counter() - started) * 1000.0,
+                reason="saved_vector_config_mismatch",
+            )
         normalized = normalize_query_for_embedding(query_text)
-        raw = self._vectors.get(query_id) or self._vectors.get(normalized) or self._vectors.get(query_text)
+        if normalized in self._conflicts:
+            return QueryEmbeddingOutcome(
+                status="invalid",
+                latency_ms=(perf_counter() - started) * 1000.0,
+                reason="saved_vector_conflict",
+            )
+        raw = self._vectors.get(normalized)
         if raw is None:
             return QueryEmbeddingOutcome(
                 status="unavailable",

@@ -360,12 +360,13 @@ def dense_replay_workspace(archive: Path):
 
 def benchmark(archive: Path) -> dict:
     cases = _frozen_cases(archive)
-    query_vectors = json.loads((archive / "store/query_vectors.json").read_text(encoding="utf-8"))
+    raw_vectors = json.loads((archive / "store/query_vectors.json").read_text(encoding="utf-8"))
+    vectors_by_query = {case["query"]: raw_vectors[case["case_id"]] for case in cases if case["case_id"] in raw_vectors}
     with dense_replay_workspace(archive) as environment:
         commits, knowledge, lexical, boundary, dense, _, pointers, canonical, filenames, records = environment
         if {target["document_id"] for case in cases for target in case["expected_targets"]} - pointers.keys():
             raise ValueError("Missing frozen commit pointers")
-        embedder = SavedVectorQueryEmbedder(query_vectors)
+        embedder = SavedVectorQueryEmbedder(vectors_by_query)
         retriever = Slice3Retriever(commits, knowledge, lexical, boundary, dense=dense, embedder=embedder)
         caller = TrustedAuthContext(
             authorized_workspace_id=WORKSPACE,

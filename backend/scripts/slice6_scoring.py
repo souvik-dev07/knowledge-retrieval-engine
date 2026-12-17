@@ -625,7 +625,8 @@ def score_answer(case, result, pointers, canonical, pdf_pages, csv_rows, schemas
     complete = (
         positive and full_oracle and set(proved) == set(expected_ids) and len(proved) == len(expected_ids)
         and expected_sentences <= found_sentences and req_sentences_ok and relation_proved and not notes
-        and result.status == "answered" and len(claims) == len(proved) and bool(claims)
+        and result.status == "answered" and all(c.status == "supported" for c in result.coverage)
+        and len(claims) == len(proved) and bool(claims)
     )
     abstained = (not emitted and result.status in ("insufficient_evidence", "clarification_required")
                  and not notes)

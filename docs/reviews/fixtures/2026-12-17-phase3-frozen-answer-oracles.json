@@ -9,7 +9,14 @@
         {
           "document_id": "unseen_mistral_7b",
           "page": 2,
+          "requirement_id": "req-1",
           "sentence": "Mistral 7B is released under the Apache 2.0 license."
+        },
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 2,
+          "requirement_id": "req-2",
+          "sentence": "This release is accompanied by a reference implementation1 facilitating easy deployment either locally or on cloud platforms such as AWS, GCP, or Azure using the vLLM [17] inference server and SkyPilot 2."
         }
       ]
     },
@@ -34,7 +41,14 @@
         {
           "document_id": "unseen_mistral_7b",
           "page": 5,
-          "sentence": "Avoid harmful, unethical, prejudiced, or negative content."
+          "requirement_id": "req-1",
+          "sentence": "We use a set of 175 unsafe prompts for evaluating safety."
+        },
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "requirement_id": "req-2",
+          "sentence": "With the recommended system prompt, the model properly declines to answer 100% of the harmful questions."
         }
       ]
     },

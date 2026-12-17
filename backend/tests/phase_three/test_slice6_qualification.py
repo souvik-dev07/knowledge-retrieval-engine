@@ -229,3 +229,86 @@ def test_requirement_specific_scoring_rejects_swapped_err_4012_err_4021_even_in_
         dual_score = score_answer(dual_case, swapped_dual, {"app_logs": pointer}, {"app_logs": artifact}, pages, {}, {})
         assert not dual_score["complete_grounded_answer"]
         assert "swapped_or_wrong_requirement_attribution" in dual_score["errors"]
+
+        # Partial multi-requirement answer (only req-1 provided, req-2 missing) must not earn complete credit
+        partial_dual = r1.model_copy(update={"status": "partial"})
+        partial_score = score_answer(dual_case, partial_dual, {"app_logs": pointer}, {"app_logs": artifact}, pages, {}, {})
+        assert not partial_score["complete_grounded_answer"]
+
+
+def test_saved_vector_embedder_ignores_query_id_and_rejects_conflicts_and_config_mismatch():
+    from phase2.embedding.titan import TITAN_V2_MODEL_ID
+    from phase3.embedding_seam import SavedVectorQueryEmbedder
+
+    vec = [1.0] + [0.0] * 1023
+    other = [0.0, 1.0] + [0.0] * 1022
+    embedder = SavedVectorQueryEmbedder(
+        {"Actual question": vec}, model_id=TITAN_V2_MODEL_ID, expected_model_id=TITAN_V2_MODEL_ID,
+    )
+    # Matching only by query_id ("Q01") must fail
+    by_id = embedder.embed_query("Different question", workspace_id="ws", query_id="Q01")
+    assert by_id.status == "unavailable" and by_id.vector is None and by_id.reason == "saved_vector_not_found"
+
+    # Matching by normalized text succeeds regardless of opaque query_id
+    by_text_a = embedder.embed_query("  Actual   question ", workspace_id="ws", query_id="opaque-a")
+    by_text_b = embedder.embed_query("Actual question", workspace_id="ws", query_id="opaque-b")
+    assert by_text_a.status == "cached" and by_text_a.vector == by_text_b.vector
+
+    # Conflicting vectors for same normalized text must be rejected
+    conflict = SavedVectorQueryEmbedder({"Same query": vec, "  Same   query ": other})
+    res_conflict = conflict.embed_query("Same query", workspace_id="ws", query_id="opaque")
+    assert res_conflict.status == "invalid" and res_conflict.vector is None and res_conflict.reason == "saved_vector_conflict"
+
+    # Model config mismatch must be rejected
+    mismatch = SavedVectorQueryEmbedder({"Same query": vec}, model_id="other-model", expected_model_id=TITAN_V2_MODEL_ID)
+    res_mismatch = mismatch.embed_query("Same query", workspace_id="ws", query_id="opaque")
+    assert res_mismatch.status == "invalid" and res_mismatch.vector is None and res_mismatch.reason == "saved_vector_config_mismatch"
+
+
+def test_counterfactual_renamed_docs_randomized_codes_modified_csv_and_distractors():
+    from hashlib import sha256
+    from uuid import uuid4
+
+    with _workspace() as env:
+        root, commits, knowledge, lexical, boundary, provider, pipeline = env
+        doc_name = f"edge_log_{uuid4().hex[:6]}"
+        c1, c2 = "ERR-9817", "ERR-9823"
+        p1 = f"{c1}: Packet queue overflow on edge-north. Drain queue before restart."
+        p2 = f"{c2}: Certificate chain expired on edge-south. Rotate leaf cert immediately."
+        distractor = "ERR-98170: Legacy debug warning on test-bench. Ignore in production."
+        blocks = [
+            {"id": "h1", "type": "heading", "level": 1, "page": 1, "content": "Edge Telemetry", "status": "evidence"},
+            {"id": "p1", "type": "paragraph", "page": 1, "content": p1, "status": "evidence"},
+            {"id": "p2", "type": "paragraph", "page": 1, "content": p2, "status": "evidence"},
+            {"id": "p3", "type": "paragraph", "page": 1, "content": distractor, "status": "evidence"},
+        ]
+        raw = {"schema_version": "2.0", "document_id": doc_name, "filename": f"{doc_name}.pdf",
+               "source_version": sha256(wire(blocks)).hexdigest(), "published_version": "cf-v1",
+               "status": "PARTIAL", "blocks": blocks}
+        _publish_pdf(pipeline, root / doc_name, f"# Edge Telemetry\n\n{p1}\n\n{p2}\n\n{distractor}", raw, "ws_qual")
+
+        csv_name = f"metrics_cf_{uuid4().hex[:6]}"
+        csv_path = root / f"{csv_name}.csv"
+        csv_path.write_text("Region,LatencyMs\nedge-north,210\nedge-north,290\nedge-south,50\n", encoding="utf-8")
+        _publish_dataset(pipeline, root, csv_path, csv_name, "ws_qual")
+
+        service = Slice5Retriever(commits, knowledge, lexical, boundary, dataset_provider=provider)
+        caller = _auth("ws_qual")
+
+        # Identical questions with different opaque query IDs must produce identical retrieval & claims
+        r1a = service.execute(caller, Slice5QueryRequest(query="Packet queue overflow on edge-north"), query_id=uuid4().hex)
+        r1b = service.execute(caller, Slice5QueryRequest(query="Packet queue overflow on edge-north"), query_id=uuid4().hex)
+        assert r1a.status == "answered" and c1 in r1a.rendered_answer and c2 not in r1a.rendered_answer
+        assert [c.text for c in r1a.claims] == [c.text for c in r1b.claims]
+        assert [(h.document_id, h.input_id) for h in r1a.candidate_hits] == [(h.document_id, h.input_id) for h in r1b.candidate_hits]
+
+        r2 = service.execute(caller, Slice5QueryRequest(query="Certificate chain expired on edge-south"), query_id=uuid4().hex)
+        assert r2.status == "answered" and c2 in r2.rendered_answer and c1 not in r2.rendered_answer
+
+        r_dist = service.execute(caller, Slice5QueryRequest(query="ERR-99999 recovery procedure"), query_id=uuid4().hex)
+        assert r_dist.status == "insufficient_evidence"
+
+        r_csv = service.execute(caller, Slice5QueryRequest(
+            query=f"Average LatencyMs in {csv_name} where Region equals edge-north",
+        ), query_id=uuid4().hex)
+        assert r_csv.status == "answered" and r_csv.structured_results[0].scalar_value == "250"
