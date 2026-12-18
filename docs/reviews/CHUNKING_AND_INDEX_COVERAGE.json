@@ -5,6 +5,14 @@
   "total_embedding_inputs": 1349,
   "total_admitted": 188,
   "total_excluded": 1161,
+  "exclusion_reasons": {
+    "unresolved_canonical_evidence": 9,
+    "source_table_component": 566,
+    "canonical_container": 542,
+    "source_running_header_footer": 5,
+    "standalone_caption": 21,
+    "unsupported_evidence_type": 18
+  },
   "documents": [
     {
       "document_dir": "irs_tax_tables",

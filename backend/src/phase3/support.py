@@ -341,14 +341,66 @@ _CROSS_REF_RE = re.compile(
     r"(?:appendix|manual|guide|handbook|section|chapter|table|figure|documentation|docs|playbook|runbook)\b",
     re.I,
 )
-_CAUSAL_LINK_RE = re.compile(
-    r"\b(?:because|due\s+to|caused\s+by|results?\s+from|triggers?|triggered\s+by|leads?\s+to|arises?\s+from|when|whenever|after)\b",
+_META_DISCUSSION_RE = re.compile(
+    r"\b(?:is|are|remains?)\s+(?:discussed|described|covered|documented|detailed|listed|mentioned|outlined|noted|addressed|"
+    r"(?:a|the)\s+(?:topic|subject|matter)\s+of|under\s+(?:discussion|review|investigation))\b",
+    re.I,
+)
+_BACKWARD_CAUSAL_RE = re.compile(
+    r"\b(?:because(?:\s+of)?|due\s+to|caused\s+by|results?\s+from|triggered\s+by|arises?\s+from|when)\b",
+    re.I,
+)
+_FORWARD_CAUSAL_RE = re.compile(
+    r"\b(?:causes?|triggers?|leads?\s+to)\b",
     re.I,
 )
 _MODAL_OCCUR_RE = re.compile(
     r"\b(?:may|might|can|could)\s+(?:occur|happen|appear|arise|fail|be\s+triggered)\b",
     re.I,
 )
+_CAUSAL_FILLER = frozenset({
+    "failure", "failures", "fail", "fails", "failed", "error", "errors", "issue", "issues",
+    "problem", "problems", "encounter", "encounters", "encountered", "experience", "experiences",
+    "occur", "occurs", "occurred", "happen", "happens", "happened", "event", "events",
+    "the", "and", "for", "with", "that", "this", "its", "their", "into", "from", "been",
+    "being", "have", "has", "had", "become", "becomes", "became",
+})
+_PREDICATE_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "fail": ("crash", "crashes", "crashed", "stop working", "stops working", "stopped working", "unavailable", "abort", "aborts", "aborted"),
+    "fails": ("crash", "crashes", "crashed", "stop working", "stops working", "stopped working", "unavailable", "abort", "aborts", "aborted"),
+    "purpose": ("designed to", "responsible for", "used to", "enforces", "controls", "manages", "prevents", "restricts"),
+}
+
+
+def _term_or_synonym_match(token: str, text_low: str) -> bool:
+    if _stem_match(token, text_low):
+        return True
+    for syn in _PREDICATE_SYNONYMS.get(token, ()):
+        if re.search(rf"(?<!\w){re.escape(syn)}(?!\w)", text_low):
+            return True
+    return False
+
+
+def _non_circular_causal_explanation(sent: str, req_terms: tuple[str, ...]) -> bool:
+    """Verify causal direction (cause vs consequence) and reject circular restatements."""
+    if re.match(r"^\s*(?:when|if|whenever|after|before|while|during)\b[^,]+,", sent, re.I):
+        if not re.search(r"\b(?:because(?:\s+of)?|due\s+to|caused\s+by|results?\s+from|triggered\s+by|arises?\s+from)\b", sent, re.I):
+            return False
+    m_back = _BACKWARD_CAUSAL_RE.search(sent)
+    m_fwd = _FORWARD_CAUSAL_RE.search(sent)
+    if m_back:
+        effect_part = sent[:m_back.start()]
+        cause_part = sent[m_back.end():]
+    elif m_fwd:
+        cause_part = sent[:m_fwd.start()]
+        effect_part = sent[m_fwd.end():]
+    else:
+        return False
+
+    effect_tokens = {t for t in re.findall(r"[a-z0-9]{3,}", normalized(effect_part))}
+    cause_tokens = {t for t in re.findall(r"[a-z0-9]{3,}", normalized(cause_part))}
+    novel_cause = cause_tokens - effect_tokens - set(req_terms) - _NL_STOP - _CAUSAL_FILLER
+    return len(novel_cause) >= 2
 
 
 def _sentence_level_support(
@@ -377,18 +429,17 @@ def _sentence_level_support(
         words = sent.split()
         if len(words) < 6:
             continue
-        if _CROSS_REF_RE.search(sent):
+        if _CROSS_REF_RE.search(sent) or _META_DISCUSSION_RE.search(sent):
             continue
         if req.intent == "cause":
             asks_causal = bool(re.search(r"\b(?:why|causes?|caused|reason\s+for)\b", req.text, re.I))
             if asks_causal:
                 has_log_event = bool(req_strict_codes and re.search(r"\b[A-Z]{2,}-\d+(?:-\d+)?\s*:\s*\S+", sent))
-                has_causal = bool(_CAUSAL_LINK_RE.search(sent)) or has_log_event
-                if not has_causal:
+                if not has_log_event and not _non_circular_causal_explanation(sent, req.terms):
                     continue
-                if _MODAL_OCCUR_RE.search(sent) and not re.search(r"\b(?:because|due\s+to|caused\s+by|triggers?|triggered\s+by|when)\b", sent, re.I):
+                if _MODAL_OCCUR_RE.search(sent) and not _BACKWARD_CAUSAL_RE.search(sent):
                     continue
-            elif _MODAL_OCCUR_RE.search(sent) and not _CAUSAL_LINK_RE.search(sent):
+            elif _MODAL_OCCUR_RE.search(sent) and not _BACKWARD_CAUSAL_RE.search(sent):
                 continue
         sent_low = normalized(sent)
         if compound_terms and not all(ct in sent_low for ct in compound_terms):
@@ -403,10 +454,10 @@ def _sentence_level_support(
             continue
         if not req_neg and (_NEG_EXISTENTIAL_RE.search(sent_low) or re.search(r"\b(?:cannot|can't|does not|doesn't|do not|don't|is not|are not|never)\b", sent_low)):
             continue
-        matched = sum(1 for t in content_terms if _stem_match(t, sent_low))
+        matched = sum(1 for t in content_terms if _term_or_synonym_match(t, sent_low))
         if req.intent == "cause" and matched < needed:
             non_causal_terms = [t for t in content_terms if t not in {"cause", "causes", "caused", "reason"}]
-            if non_causal_terms and all(_stem_match(t, sent_low) for t in non_causal_terms):
+            if non_causal_terms and all(_term_or_synonym_match(t, sent_low) for t in non_causal_terms):
                 matched = needed
         if matched >= needed:
             # Ensure the sentence provides new answer-bearing content beyond echoing the question

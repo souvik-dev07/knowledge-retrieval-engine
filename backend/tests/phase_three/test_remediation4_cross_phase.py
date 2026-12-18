@@ -60,7 +60,8 @@ def test_real_upload_extraction_to_publication_for_log_and_txt_with_collisions(t
     )
 
     s3 = _FakeUploadS3()
-    uploader = DocumentUploadService(s3_client=s3, bucket_name="test-bucket")
+    fake_aws = SimpleNamespace(dynamodb=lambda: SimpleNamespace(put_item=lambda **_kw: {}), s3=lambda: None)
+    uploader = DocumentUploadService(s3_client=s3, bucket_name="test-bucket", aws_client=fake_aws)
     log_presigned = uploader.create_presigned_upload_url("ws_1", "service.log", content_type="text/plain")
     txt_presigned = uploader.create_presigned_upload_url("ws_1", "runbook.txt", content_type="text/plain")
     s3.payloads[log_presigned["s3_key"]] = log_text.encode("utf-8")

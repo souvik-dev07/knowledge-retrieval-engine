@@ -111,7 +111,7 @@ def _validate_commit_bundle(
         or doc_map.dense.generation != pointer.dense_generation
     ):
         raise ValueError("Commit bundle dense generation mismatch")
-    if bm25_result is not None and (
+    if bm25_result is not None and bm25_result.status != "UNAVAILABLE" and (
         bm25_result.index_generation != pointer.bm25_generation
         or doc_map.bm25.generation != pointer.bm25_generation
     ):
@@ -565,7 +565,7 @@ class CombinedBaselinePipeline:
                         cleanup_stale=False,
                         generation_id=pre_bm25_gen,
                     )
-                    new_bm25_gen = bm25_result.index_generation or None
+                    new_bm25_gen = (bm25_result.index_generation or None) if bm25_result.status != "UNAVAILABLE" else None
                     state.staged_bm25_gen = new_bm25_gen
                     self._commits.save_execution_state(state)
                     timings["bm25_indexing"] = round((time.perf_counter() - t0) * 1000.0, 2)

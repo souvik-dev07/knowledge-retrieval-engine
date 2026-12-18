@@ -46,6 +46,9 @@ def _minimal_pdf_bytes(text: str) -> bytes:
 def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ):
+    from phase1.extraction.odl import ODLExtractionResult
+    from tests.phase_three.test_slice3_retrieval import _unit_vec
+
     store_root = tmp_path / "phase3_store"
     monkeypatch.setenv("PHASE3_STORE_DIR", str(store_root))
     repo = SQLiteWorkspaceBoundaryRepository(tmp_path / "boundary.sqlite")
@@ -60,7 +63,36 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
             access_policy_version="pol-2",
         )
     }
+
+    unit_vec = _unit_vec(12)
+
+    class _SpyBedrock:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def invoke_model(self, **_kwargs):
+            self.calls += 1
+            payload = json.dumps({"embedding": unit_vec, "inputTextTokenCount": 11}).encode("utf-8")
+            return {"body": SimpleNamespace(read=lambda: payload)}
+
+    class _StubODL:
+        def extract_pdf(self, _bucket: str, _key: str, doc_id: str, *, source_version: str | None = None):
+            text = "Sliding window attention bounds KV cache memory during long sequence decoding."
+            return ODLExtractionResult(
+                document_id=doc_id,
+                markdown=text + "\n",
+                elements=[{"id": "el-1", "type": "paragraph", "page number": 1, "content": text}],
+                image_s3_keys=[],
+                raw_json={},
+                page_metadata={"pages": [{"page": 1}]},
+                source_version=source_version,
+            )
+
     app = _make_test_app(store_root, repo, cache, auth_holder, monkeypatch)
+    from modules.documents.documents_service import DocumentsService
+    spy = _SpyBedrock()
+    monkeypatch.setattr(DocumentsService, "_odl_extractor", _StubODL(), raising=False)
+    monkeypatch.setattr(DocumentsService, "_titan_client", spy, raising=False)
     client = TestClient(app)
 
     pdf_bytes = _minimal_pdf_bytes(
@@ -72,12 +104,13 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
     )
     assert up.status_code == 201, up.text
     doc_id = up.json()["items"][0]["document_id"]
+    assert spy.calls >= 1
 
-    # Verify PDF reached Phase 2 commits.sqlite
+    # Verify PDF reached Phase 2 commits.sqlite with BOTH bm25_generation and dense_generation
     commits = PublicationCommitStore(store_root / "commits.sqlite")
     try:
         with commits.pinned_workspace_pointers("ws_alice") as ptrs:
-            assert any(p.document_id == doc_id and p.bm25_generation for p in ptrs)
+            assert any(p.document_id == doc_id and p.bm25_generation and p.dense_generation for p in ptrs)
     finally:
         commits.close()
 
@@ -288,3 +321,48 @@ def test_http_pdf_preserves_phase1_provenance_and_log_collisions(
     assert "Card gateway timeout" not in body["answer"]
     assert body["citations"][0]["location"]["type"] == "text"
     assert body["citations"][0]["location"]["line_start"] == 1
+
+
+def test_semantic_verification_causal_consequence_temporal_circular_and_meta_controls():
+    from hashlib import sha256
+    from phase3.contracts import CitationRef, EvidencePassage, EvidenceType, HydratedEvidence
+    from phase3.planner import decompose_query
+    from phase3.support import verify_claim
+
+    def _ev(text: str) -> HydratedEvidence:
+        cit = CitationRef(
+            citation_id="c1",
+            document_id="doc1",
+            publication_id="pub-1",
+            source_version="sv-1",
+            published_version="pv-1",
+            artifact_sha256="a" * 64,
+            page=1,
+            block_id="b1",
+            start=0,
+            end=len(text),
+            passage_sha256=sha256(text.encode()).hexdigest(),
+        )
+        return HydratedEvidence(
+            requirement_id="req-1",
+            evidence_id="ev-1",
+            input_id="in-1",
+            chunk_id="chk-1",
+            document_id="doc1",
+            evidence_type=EvidenceType.NARRATIVE,
+            pages=(1,),
+            citations=(cit,),
+            text=text,
+            passages=(EvidencePassage(text=text, role="primary", citation=cit),),
+        )
+
+    r_fail = decompose_query("Why does the backup service fail?").requirements[0]
+    assert verify_claim(r_fail, _ev("When the backup service fails, investigators collect diagnostic reports."), "ws_1") is None
+    assert verify_claim(r_fail, _ev("The backup service fails because the backup service encounters a failure."), "ws_1") is None
+    assert verify_claim(r_fail, _ev("The backup service fails after engineers begin reviewing unrelated performance reports."), "ws_1") is None
+    assert verify_claim(r_fail, _ev("The backup service stops working because its database becomes unreachable."), "ws_1") is not None
+    assert verify_claim(r_fail, _ev("The backup service crashes because its database becomes unreachable."), "ws_1") is not None
+
+    r_purp = decompose_query("What is the purpose of the access control module?").requirements[0]
+    assert verify_claim(r_purp, _ev("The purpose of the access control module is discussed in the technical appendix."), "ws_1") is None
+    assert verify_claim(r_purp, _ev("The purpose of the access control module remains a topic of ongoing engineering discussion."), "ws_1") is None

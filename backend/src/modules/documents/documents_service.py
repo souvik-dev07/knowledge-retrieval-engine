@@ -186,19 +186,85 @@ class DocumentsService:
             dataset_registry=datasets,
             dataset_provider=provider,
         )
+        def _maybe_embed_doc(doc_dir_path: Path, input_count: int) -> None:
+            titan_override = getattr(DocumentsService, "_titan_client", None)
+            live_flag = str(os.environ.get("PHASE3_ENABLE_LIVE_TITAN", "")).strip().lower() in {"1", "true", "yes"}
+            if not live_flag and titan_override is None:
+                return
+            from decimal import Decimal
+            from aws.payroll import Usage, UsageLedger
+            from phase2.embedding.batch import embed_document
+            from phase2.embedding.cache import EmbeddingCache
+            from phase2.embedding.titan import TitanEmbeddingClient, TitanEmbeddingConfig
+
+            doc_budget = Usage(
+                calls=max(1, input_count + 2),
+                input_tokens=max(4096, input_count * 4096),
+                output_tokens=0,
+                cost_usd=Decimal("0.10"),
+            )
+            cfg = TitanEmbeddingConfig(max_attempts=1)
+            client = (
+                TitanEmbeddingClient(config=cfg, bedrock_client=titan_override)
+                if titan_override is not None
+                else TitanEmbeddingClient(config=cfg)
+            )
+            embed_document(
+                doc_dir_path,
+                workspace_id=workspace_id,
+                cache=EmbeddingCache.load(cache_path),
+                cache_path=cache_path,
+                execute=True,
+                client=client,
+                ledger=UsageLedger(),
+                doc_budget=doc_budget,
+                readiness_dir=doc_dir_path.parent,
+            )
+
         suffix = Path(filename).suffix.lower()
         try:
             if suffix in {".txt", ".log", ".md"}:
-                res = publish_plain_text_document(
-                    pipeline,
-                    root / "artifacts" / workspace_id,
-                    workspace_id=workspace_id,
-                    document_id=doc_id,
-                    filename=filename,
-                    raw_bytes=content,
-                    source_version=incoming_version,
-                    published_version=f"pv-{incoming_version[:12]}",
-                )
+                from phase1.extraction.plain_text import extract_plain_text_or_log
+                from phase2.chunking.service import ContextAwareChunker
+                from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
+                import json as _json
+
+                if getattr(DocumentsService, "_titan_client", None) is not None or str(
+                    os.environ.get("PHASE3_ENABLE_LIVE_TITAN", "")
+                ).strip().lower() in {"1", "true", "yes"}:
+                    markdown, canonical = extract_plain_text_or_log(
+                        raw_bytes=content,
+                        document_id=doc_id,
+                        filename=filename,
+                        source_version=incoming_version,
+                        published_version=f"pv-{incoming_version[:12]}",
+                    )
+                    doc_dir = root / "artifacts" / workspace_id / doc_id
+                    doc_dir.mkdir(parents=True, exist_ok=True)
+                    (doc_dir / "repaired.md").write_text(markdown, encoding="utf-8")
+                    (doc_dir / "blocks.json").write_text(_json.dumps(canonical), encoding="utf-8")
+                    chunks = ContextAwareChunker().chunk(markdown, canonical)
+                    chunked_bytes = (_json.dumps(chunks) + "\n").encode("utf-8")
+                    (doc_dir / "chunked.json").write_bytes(chunked_bytes)
+                    manifest = build_embedding_inputs(
+                        chunks,
+                        artifact_sha256=hashlib.sha256(chunked_bytes).hexdigest(),
+                        integrity="chunked.json",
+                    )
+                    (doc_dir / "embedding_inputs.json").write_bytes(encode_manifest(manifest))
+                    _maybe_embed_doc(doc_dir, len(manifest.get("inputs") or []))
+                    res = pipeline.publish_document(doc_dir, workspace_id=workspace_id, allow_degraded_lexical=True)
+                else:
+                    res = publish_plain_text_document(
+                        pipeline,
+                        root / "artifacts" / workspace_id,
+                        workspace_id=workspace_id,
+                        document_id=doc_id,
+                        filename=filename,
+                        raw_bytes=content,
+                        source_version=incoming_version,
+                        published_version=f"pv-{incoming_version[:12]}",
+                    )
             elif suffix in {".csv", ".xlsx", ".xlsm", ".xls"}:
                 res = pipeline.publish_dataset(
                     workspace_id=workspace_id,
@@ -211,30 +277,58 @@ class DocumentsService:
                 import json as _json
                 from phase1.extraction.offline_pdf import extract_positioned_pdf
                 from phase1.publication.identity import publication_version
+                from phase1.repair.service import PDFRepair
                 from phase2.chunking.service import ContextAwareChunker
                 from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 
-                markdown, canonical = extract_positioned_pdf(temp_path)
-                blocks = list(canonical.get("blocks") or [])
-                if not blocks:
-                    raise RuntimeError(f"PDF has no extractable text layer: {filename}")
-                canonical["document_id"] = doc_id
-                canonical["filename"] = filename
-                canonical["source_version"] = incoming_version
-                canonical["source_sha256"] = incoming_version
-                pub_ver = publication_version(doc_id, incoming_version, markdown, blocks, canonical.get("figures") or {})
-                canonical["published_version"] = pub_ver
-                for blk in blocks:
-                    blk["document_id"] = doc_id
-                    blk["source_version"] = incoming_version
-                    blk["published_version"] = pub_ver
-                    if (
-                        blk.get("structural_unresolved_reason") == "offline_text_requires_layout_review"
-                        and blk.get("text_provenance") == "pdf_text_layer"
-                        and blk.get("type") in {"paragraph", "heading", "list_item"}
-                        and (blk.get("content") or "").strip()
-                    ):
-                        blk.pop("structural_unresolved_reason", None)
+                odl_extractor = getattr(DocumentsService, "_odl_extractor", None)
+                if odl_extractor is not None:
+                    extraction = odl_extractor.extract_pdf(
+                        "", str(temp_path), doc_id, source_version=incoming_version,
+                    )
+                    repair_res = PDFRepair().repair(
+                        extraction,
+                        source_pdf=temp_path,
+                        workspace_id=workspace_id,
+                        source_version=incoming_version,
+                        deterministic_only=True,
+                        stubbed=True,
+                    )
+                    markdown = repair_res.markdown
+                    blocks = [dict(b) for b in (repair_res.blocks or ())]
+                    pub_ver = publication_version(doc_id, incoming_version, markdown, blocks, {})
+                    for blk in blocks:
+                        blk["document_id"] = doc_id
+                        blk["source_version"] = incoming_version
+                        blk["published_version"] = pub_ver
+                    canonical = {
+                        "publication_schema": 2,
+                        "document_id": doc_id,
+                        "filename": filename,
+                        "source_version": incoming_version,
+                        "source_sha256": incoming_version,
+                        "published_version": pub_ver,
+                        "blocks": blocks,
+                        "figures": dict(getattr(repair_res, "figures", None) or {}),
+                        "unresolved": list(getattr(repair_res, "unresolved", None) or ()),
+                        "document_status": repair_res.document_status,
+                        "extraction_provenance": "odl_phase1_repair",
+                    }
+                else:
+                    markdown, canonical = extract_positioned_pdf(temp_path)
+                    blocks = list(canonical.get("blocks") or [])
+                    if not blocks:
+                        raise RuntimeError(f"PDF has no extractable text layer: {filename}")
+                    canonical["document_id"] = doc_id
+                    canonical["filename"] = filename
+                    canonical["source_version"] = incoming_version
+                    canonical["source_sha256"] = incoming_version
+                    pub_ver = publication_version(doc_id, incoming_version, markdown, blocks, canonical.get("figures") or {})
+                    canonical["published_version"] = pub_ver
+                    for blk in blocks:
+                        blk["document_id"] = doc_id
+                        blk["source_version"] = incoming_version
+                        blk["published_version"] = pub_ver
                 doc_dir = root / "artifacts" / workspace_id / doc_id
                 doc_dir.mkdir(parents=True, exist_ok=True)
                 (doc_dir / "repaired.md").write_text(markdown, encoding="utf-8")
@@ -248,22 +342,7 @@ class DocumentsService:
                     integrity="chunked.json",
                 )
                 (doc_dir / "embedding_inputs.json").write_bytes(encode_manifest(manifest))
-                if str(os.environ.get("PHASE3_ENABLE_LIVE_TITAN", "")).strip().lower() in {"1", "true", "yes"}:
-                    from phase1.audit.usage import UsageLedger
-                    from phase2.embedding.batch import embed_document
-                    from phase2.embedding.cache import EmbeddingCache
-                    from phase2.embedding.titan import TitanEmbeddingClient
-
-                    embed_document(
-                        doc_dir,
-                        workspace_id=workspace_id,
-                        cache=EmbeddingCache.load(cache_path),
-                        cache_path=cache_path,
-                        execute=True,
-                        client=TitanEmbeddingClient(),
-                        ledger=UsageLedger(),
-                        readiness_dir=doc_dir.parent,
-                    )
+                _maybe_embed_doc(doc_dir, len(manifest.get("inputs") or []))
                 res = pipeline.publish_document(doc_dir, workspace_id=workspace_id, allow_degraded_lexical=True)
             else:
                 return

@@ -1,0 +1,86 @@
+{
+  "total": 10,
+  "passed": 10,
+  "cases": [
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "When the backup service fails, investigators collect diagnostic reports.",
+      "expected_supported": false,
+      "actual_supported": false,
+      "passed": true,
+      "category": "consequence_not_cause"
+    },
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "The backup service fails because the backup service encounters a failure.",
+      "expected_supported": false,
+      "actual_supported": false,
+      "passed": true,
+      "category": "circular_tautology"
+    },
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "The backup service fails after engineers begin reviewing unrelated performance reports.",
+      "expected_supported": false,
+      "actual_supported": false,
+      "passed": true,
+      "category": "temporal_not_causal"
+    },
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "The backup service stops working because its database becomes unreachable.",
+      "expected_supported": true,
+      "actual_supported": true,
+      "passed": true,
+      "category": "valid_causal_paraphrase_stops_working"
+    },
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "The backup service crashes because its database becomes unreachable.",
+      "expected_supported": true,
+      "actual_supported": true,
+      "passed": true,
+      "category": "valid_causal_paraphrase_crashes"
+    },
+    {
+      "query": "What is the purpose of the access control module?",
+      "passage": "The purpose of the access control module is discussed in the technical appendix.",
+      "expected_supported": false,
+      "actual_supported": false,
+      "passed": true,
+      "category": "meta_reference_appendix"
+    },
+    {
+      "query": "What is the purpose of the access control module?",
+      "passage": "The purpose of the access control module remains a topic of ongoing engineering discussion.",
+      "expected_supported": false,
+      "actual_supported": false,
+      "passed": true,
+      "category": "meta_discussion_non_answer"
+    },
+    {
+      "query": "What causes ERR-901?",
+      "passage": "Error ERR-901 may occur during initialization of the worker pool.",
+      "expected_supported": false,
+      "actual_supported": false,
+      "passed": true,
+      "category": "modal_possibility_not_cause"
+    },
+    {
+      "query": "Why did Service Svc-Alpha fail?",
+      "passage": "For Service Svc-Alpha failure steps, see the operations manual for details.",
+      "expected_supported": false,
+      "actual_supported": false,
+      "passed": true,
+      "category": "cross_reference_manual"
+    },
+    {
+      "query": "Why did Service Svc-Alpha fail?",
+      "passage": "Service Svc-Alpha fails when the upstream authentication token expires.",
+      "expected_supported": true,
+      "actual_supported": true,
+      "passed": true,
+      "category": "valid_inflection_fail_vs_fails"
+    }
+  ]
+}
