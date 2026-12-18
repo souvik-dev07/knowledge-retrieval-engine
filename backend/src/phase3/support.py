@@ -365,20 +365,6 @@ _CAUSAL_FILLER = frozenset({
     "the", "and", "for", "with", "that", "this", "its", "their", "into", "from", "been",
     "being", "have", "has", "had", "become", "becomes", "became",
 })
-_PREDICATE_SYNONYMS: dict[str, tuple[str, ...]] = {
-    "fail": ("crash", "crashes", "crashed", "stop working", "stops working", "stopped working", "unavailable", "abort", "aborts", "aborted"),
-    "fails": ("crash", "crashes", "crashed", "stop working", "stops working", "stopped working", "unavailable", "abort", "aborts", "aborted"),
-    "purpose": ("designed to", "responsible for", "used to", "enforces", "controls", "manages", "prevents", "restricts"),
-}
-
-
-def _term_or_synonym_match(token: str, text_low: str) -> bool:
-    if _stem_match(token, text_low):
-        return True
-    for syn in _PREDICATE_SYNONYMS.get(token, ()):
-        if re.search(rf"(?<!\w){re.escape(syn)}(?!\w)", text_low):
-            return True
-    return False
 
 
 def _non_circular_causal_explanation(sent: str, req_terms: tuple[str, ...]) -> bool:
@@ -454,10 +440,10 @@ def _sentence_level_support(
             continue
         if not req_neg and (_NEG_EXISTENTIAL_RE.search(sent_low) or re.search(r"\b(?:cannot|can't|does not|doesn't|do not|don't|is not|are not|never)\b", sent_low)):
             continue
-        matched = sum(1 for t in content_terms if _term_or_synonym_match(t, sent_low))
+        matched = sum(1 for t in content_terms if _stem_match(t, sent_low))
         if req.intent == "cause" and matched < needed:
             non_causal_terms = [t for t in content_terms if t not in {"cause", "causes", "caused", "reason"}]
-            if non_causal_terms and all(_term_or_synonym_match(t, sent_low) for t in non_causal_terms):
+            if non_causal_terms and all(_stem_match(t, sent_low) for t in non_causal_terms):
                 matched = needed
         if matched >= needed:
             # Ensure the sentence provides new answer-bearing content beyond echoing the question

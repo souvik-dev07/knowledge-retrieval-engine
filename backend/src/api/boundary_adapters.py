@@ -46,13 +46,15 @@ def build_phase3_retriever(
     )
     if embedder is None:
         if titan_client is not None or live_titan:
+            from phase3.provider_budget import shared_provider_ledger
+
             titan = TitanEmbeddingClient(
                 bedrock_client=titan_client,
                 config=TitanEmbeddingConfig(max_attempts=1),
             )
             embedder = TitanQueryEmbedder(
                 titan,
-                ledger=UsageLedger(),
+                ledger=shared_provider_ledger(root),
                 query_budget=DEFAULT_SHARED_QUERY_BUDGET,
             )
         else:

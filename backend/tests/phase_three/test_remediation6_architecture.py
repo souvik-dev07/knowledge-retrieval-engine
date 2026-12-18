@@ -46,7 +46,7 @@ def _minimal_pdf_bytes(text: str) -> bytes:
 def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ):
-    from phase1.extraction.odl import ODLExtractionResult
+    from phase1.extraction.odl import PDFExtractor
     from tests.phase_three.test_slice3_retrieval import _unit_vec
 
     store_root = tmp_path / "phase3_store"
@@ -75,23 +75,52 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
             payload = json.dumps({"embedding": unit_vec, "inputTextTokenCount": 11}).encode("utf-8")
             return {"body": SimpleNamespace(read=lambda: payload)}
 
-    class _StubODL:
-        def extract_pdf(self, _bucket: str, _key: str, doc_id: str, *, source_version: str | None = None):
+    class _FakeS3Transport:
+        def __init__(self) -> None:
+            self.puts = []
+            self.presigns = []
+
+        def put_object(self, **kwargs):
+            self.puts.append((kwargs["Bucket"], kwargs["Key"]))
+            return {}
+
+        def generate_presigned_url(self, op, *, Params, ExpiresIn):
+            assert Params["Bucket"] and Params["Key"]
+            self.presigns.append((op, Params["Bucket"], Params["Key"]))
+            return f"https://s3.local/{Params['Bucket']}/{Params['Key']}"
+
+    class _FakeLambdaTransport:
+        def invoke(self, *, Payload, **_kwargs):
+            req = json.loads(Payload.decode("utf-8"))
+            doc_req = req["documents"][0]
+            assert doc_req["s3_bucket"] and doc_req["s3_key"] and doc_req["document_id"]
             text = "Sliding window attention bounds KV cache memory during long sequence decoding."
-            return ODLExtractionResult(
-                document_id=doc_id,
-                markdown=text + "\n",
-                elements=[{"id": "el-1", "type": "paragraph", "page number": 1, "content": text}],
-                image_s3_keys=[],
-                raw_json={},
-                page_metadata={"pages": [{"page": 1}]},
-                source_version=source_version,
-            )
+            out = {
+                "results": [{
+                    "document_id": doc_req["document_id"],
+                    "status": "success",
+                    "markdown": text + "\n",
+                    "elements": [{"id": "el-1", "type": "paragraph", "page number": 1, "content": text}],
+                    "image_s3_keys": [],
+                    "page_metadata": {"pages": [{"page": 1}]},
+                }]
+            }
+            raw = json.dumps(out).encode("utf-8")
+            return {"Payload": SimpleNamespace(read=lambda: raw, close=lambda: None)}
+
+    s3_transport = _FakeS3Transport()
+    fake_aws = SimpleNamespace(
+        s3=lambda: s3_transport,
+        lambda_client=lambda: _FakeLambdaTransport(),
+    )
+    real_extractor = PDFExtractor(aws_client=fake_aws, function_name="odl-parser-test")
 
     app = _make_test_app(store_root, repo, cache, auth_holder, monkeypatch)
     from modules.documents.documents_service import DocumentsService
     spy = _SpyBedrock()
-    monkeypatch.setattr(DocumentsService, "_odl_extractor", _StubODL(), raising=False)
+    monkeypatch.setattr(DocumentsService, "_odl_extractor", real_extractor, raising=False)
+    monkeypatch.setattr(DocumentsService, "_s3_client", s3_transport, raising=False)
+    monkeypatch.setattr(DocumentsService, "_s3_bucket", "test-odl-bucket", raising=False)
     monkeypatch.setattr(DocumentsService, "_titan_client", spy, raising=False)
     client = TestClient(app)
 
@@ -105,6 +134,9 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
     assert up.status_code == 201, up.text
     doc_id = up.json()["items"][0]["document_id"]
     assert spy.calls >= 1
+    assert len(s3_transport.puts) == 1 and s3_transport.puts[0][0] == "test-odl-bucket"
+    assert len(s3_transport.presigns) == 1
+    assert (store_root / "provider_budget.json").is_file()
 
     # Verify PDF reached Phase 2 commits.sqlite with BOTH bm25_generation and dense_generation
     commits = PublicationCommitStore(store_root / "commits.sqlite")
@@ -360,9 +392,107 @@ def test_semantic_verification_causal_consequence_temporal_circular_and_meta_con
     assert verify_claim(r_fail, _ev("When the backup service fails, investigators collect diagnostic reports."), "ws_1") is None
     assert verify_claim(r_fail, _ev("The backup service fails because the backup service encounters a failure."), "ws_1") is None
     assert verify_claim(r_fail, _ev("The backup service fails after engineers begin reviewing unrelated performance reports."), "ws_1") is None
-    assert verify_claim(r_fail, _ev("The backup service stops working because its database becomes unreachable."), "ws_1") is not None
-    assert verify_claim(r_fail, _ev("The backup service crashes because its database becomes unreachable."), "ws_1") is not None
+    # Deterministic verifier does NOT rely on hardcoded synonym tables
+    assert verify_claim(r_fail, _ev("The backup service stops working because its database becomes unreachable."), "ws_1") is None
 
     r_purp = decompose_query("What is the purpose of the access control module?").requirements[0]
     assert verify_claim(r_purp, _ev("The purpose of the access control module is discussed in the technical appendix."), "ws_1") is None
     assert verify_claim(r_purp, _ev("The purpose of the access control module remains a topic of ongoing engineering discussion."), "ws_1") is None
+
+    # BoundedSemanticVerifier handles paraphrases ONLY with valid verbatim canonical span and rejects fabricated/contradicted ones
+    from phase3.provider_budget import shared_provider_ledger
+    from phase3.semantic_verifier import BoundedSemanticVerifier
+
+    class _StubSemClient:
+        def __init__(self, verdict: str, span: str) -> None:
+            self.verdict = verdict
+            self.span = span
+
+        def verify(self, *, question: str, evidence_text: str):
+            return {"verdict": self.verdict, "supporting_span": self.span, "input_tokens": 20, "output_tokens": 12}
+
+    ledger = shared_provider_ledger(None)
+    ev_para = _ev("The backup service stops working because its database becomes unreachable.")
+    v_ok = BoundedSemanticVerifier(_StubSemClient("supported", "The backup service stops working because its database becomes unreachable."), ledger=ledger)
+    verified, verdict = v_ok.verify(r_fail, ev_para, "ws_1")
+    assert verdict == "supported" and verified is not None
+
+    # Fabricated span not in canonical evidence is rejected fail-closed even when model claims "supported"
+    v_fab = BoundedSemanticVerifier(_StubSemClient("supported", "Invented cause not in text."), ledger=ledger)
+    assert v_fab.verify(r_fail, ev_para, "ws_1") == (None, "insufficient")
+
+    # Contradicted verdict is rejected
+    v_con = BoundedSemanticVerifier(_StubSemClient("contradicted", "The backup service stops working because its database becomes unreachable."), ledger=ledger)
+    assert v_con.verify(r_fail, ev_para, "ws_1") == (None, "contradicted")
+
+
+def test_http_txt_and_log_live_titan_embedding_and_shared_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    from tests.phase_three.test_slice3_retrieval import _unit_vec
+
+    store_root = tmp_path / "phase3_store"
+    monkeypatch.setenv("PHASE3_STORE_DIR", str(store_root))
+    repo = SQLiteWorkspaceBoundaryRepository(tmp_path / "boundary.sqlite")
+    repo.create_workspace("TxtLog WS", "u1", workspace_id="ws_tl")
+    import src.db.workspace_boundary_repo as bnd_mod
+    monkeypatch.setattr(bnd_mod, "get_workspace_boundary_repo", lambda: repo)
+    auth_holder = {
+        "current": TrustedAuthContext(
+            authorized_workspace_id="ws_tl",
+            principal_id="u1",
+            access_policy_version="pol-1",
+        )
+    }
+
+    unit_vec = _unit_vec(15)
+
+    class _SpyBedrock:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def invoke_model(self, **_kwargs):
+            self.calls += 1
+            payload = json.dumps({"embedding": unit_vec, "inputTextTokenCount": 9}).encode("utf-8")
+            return {"body": SimpleNamespace(read=lambda: payload)}
+
+    app = _make_test_app(store_root, repo, _MemoryCache(), auth_holder, monkeypatch)
+    from modules.documents.documents_service import DocumentsService
+    spy = _SpyBedrock()
+    monkeypatch.setattr(DocumentsService, "_titan_client", spy, raising=False)
+    client = TestClient(app)
+
+    # 1. TXT upload triggers prepare_plain_text_document_dir + Titan embedding + Qdrant commit
+    up_txt = client.post(
+        "/api/v1/workspaces/ws_tl/documents",
+        files=[("files", ("notes.txt", b"Token bucket limiter drops burst requests above 500 rps.", "text/plain"))],
+    )
+    assert up_txt.status_code == 201, up_txt.text
+    txt_id = up_txt.json()["items"][0]["document_id"]
+
+    # 2. LOG upload preserves multiline trace + error code + dense_generation + shares provider_budget.json
+    log_payload = (
+        "2026-12-18T11:00:00Z ERROR auth-api ERR-8821: JWT key rotation failed\n"
+        "  at rotateKeys(keys.py:19)\n"
+        "2026-12-18T11:00:02Z ERROR auth-api ERR-88210: Near-match distractor\n"
+    ).encode("utf-8")
+    up_log = client.post(
+        "/api/v1/workspaces/ws_tl/documents",
+        files=[("files", ("app.log", log_payload, "text/plain"))],
+    )
+    assert up_log.status_code == 201, up_log.text
+    log_id = up_log.json()["items"][0]["document_id"]
+
+    assert spy.calls >= 2
+    commits = PublicationCommitStore(store_root / "commits.sqlite")
+    try:
+        with commits.pinned_workspace_pointers("ws_tl") as ptrs:
+            by_id = {p.document_id: p for p in ptrs}
+            assert by_id[txt_id].dense_generation is not None
+            assert by_id[log_id].dense_generation is not None
+    finally:
+        commits.close()
+
+    from phase3.provider_budget import shared_provider_ledger
+    snap = shared_provider_ledger(store_root).global_snapshot()
+    assert snap is not None and snap.confirmed.calls >= 2
