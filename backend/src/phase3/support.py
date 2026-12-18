@@ -237,8 +237,13 @@ def _requested_metric(req: Requirement) -> str | None:
 def _stem_match(token: str, text_low: str) -> bool:
     if re.search(rf"(?<!\w){re.escape(token)}(?!\w)", text_low):
         return True
+    if len(token) >= 3 and re.search(rf"(?<!\w){re.escape(token)}(?:s|es|ed|ing|d)?(?!\w)", text_low):
+        return True
+    if token.endswith("y") and len(token) >= 4:
+        if re.search(rf"(?<!\w){re.escape(token[:-1])}ie[sd](?!\w)", text_low):
+            return True
     for suffix in ("ing", "ed", "es", "s"):
-        if token.endswith(suffix) and len(token) - len(suffix) >= 4:
+        if token.endswith(suffix) and len(token) - len(suffix) >= 3:
             stem = token[: -len(suffix)]
             if re.search(rf"(?<!\w){re.escape(stem)}[a-z]*(?!\w)", text_low):
                 return True
@@ -330,6 +335,22 @@ def _sentence_spans(text: str) -> list[tuple[int, int, str]]:
     return spans
 
 
+_CROSS_REF_RE = re.compile(
+    r"\b(?:see|refer\s+to|consult|check|described\s+in|detailed\s+in|listed\s+in|found\s+in|documented\s+in|turn\s+to)\s+"
+    r"(?:the\s+|an\s+|a\s+)?(?:[a-z0-9_-]+\s+){0,2}"
+    r"(?:appendix|manual|guide|handbook|section|chapter|table|figure|documentation|docs|playbook|runbook)\b",
+    re.I,
+)
+_CAUSAL_LINK_RE = re.compile(
+    r"\b(?:because|due\s+to|caused\s+by|results?\s+from|triggers?|triggered\s+by|leads?\s+to|arises?\s+from|when|whenever|after)\b",
+    re.I,
+)
+_MODAL_OCCUR_RE = re.compile(
+    r"\b(?:may|might|can|could)\s+(?:occur|happen|appear|arise|fail|be\s+triggered)\b",
+    re.I,
+)
+
+
 def _sentence_level_support(
     req: Requirement,
     part: EvidencePassage,
@@ -356,6 +377,19 @@ def _sentence_level_support(
         words = sent.split()
         if len(words) < 6:
             continue
+        if _CROSS_REF_RE.search(sent):
+            continue
+        if req.intent == "cause":
+            asks_causal = bool(re.search(r"\b(?:why|causes?|caused|reason\s+for)\b", req.text, re.I))
+            if asks_causal:
+                has_log_event = bool(req_strict_codes and re.search(r"\b[A-Z]{2,}-\d+(?:-\d+)?\s*:\s*\S+", sent))
+                has_causal = bool(_CAUSAL_LINK_RE.search(sent)) or has_log_event
+                if not has_causal:
+                    continue
+                if _MODAL_OCCUR_RE.search(sent) and not re.search(r"\b(?:because|due\s+to|caused\s+by|triggers?|triggered\s+by|when)\b", sent, re.I):
+                    continue
+            elif _MODAL_OCCUR_RE.search(sent) and not _CAUSAL_LINK_RE.search(sent):
+                continue
         sent_low = normalized(sent)
         if compound_terms and not all(ct in sent_low for ct in compound_terms):
             continue
@@ -370,6 +404,10 @@ def _sentence_level_support(
         if not req_neg and (_NEG_EXISTENTIAL_RE.search(sent_low) or re.search(r"\b(?:cannot|can't|does not|doesn't|do not|don't|is not|are not|never)\b", sent_low)):
             continue
         matched = sum(1 for t in content_terms if _stem_match(t, sent_low))
+        if req.intent == "cause" and matched < needed:
+            non_causal_terms = [t for t in content_terms if t not in {"cause", "causes", "caused", "reason"}]
+            if non_causal_terms and all(_stem_match(t, sent_low) for t in non_causal_terms):
+                matched = needed
         if matched >= needed:
             # Ensure the sentence provides new answer-bearing content beyond echoing the question
             sent_tokens = {tok for tok in re.findall(r"[a-z0-9]{3,}", sent_low)}

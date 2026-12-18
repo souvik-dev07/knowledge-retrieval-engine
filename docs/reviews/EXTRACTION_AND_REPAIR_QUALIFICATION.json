@@ -1,0 +1,29 @@
+{
+  "archive_path": "/home/swyra/kre-pre-phase3-qual-ccea806",
+  "document_count": 3,
+  "total_canonical_blocks": 2953,
+  "total_unresolved_items": 20,
+  "documents": [
+    {
+      "document_id": "irs_tax_tables",
+      "filename": "irs_tax_tables.pdf",
+      "document_status": "PARTIAL",
+      "block_count": 1912,
+      "unresolved_count": 1
+    },
+    {
+      "document_id": "unseen_fomc_sep_20241218",
+      "filename": "unseen_fomc_sep_20241218.pdf",
+      "document_status": "PARTIAL",
+      "block_count": 901,
+      "unresolved_count": 15
+    },
+    {
+      "document_id": "unseen_mistral_7b",
+      "filename": "unseen_mistral_7b.pdf",
+      "document_status": "PARTIAL",
+      "block_count": 140,
+      "unresolved_count": 4
+    }
+  ]
+}

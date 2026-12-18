@@ -181,3 +181,110 @@ def test_production_titan_v2_query_embedder_wiring_and_cache(tmp_path: Path, mon
     assert res.status == "answered"
     assert res.claims
     assert any("circular ring" in c.text.lower() for c in res.claims)
+
+
+def test_claim_verification_rejects_modals_and_cross_refs_and_handles_inflection():
+    from hashlib import sha256
+    from phase3.contracts import CitationRef, EvidencePassage, EvidenceType, HydratedEvidence
+    from phase3.planner import decompose_query
+    from phase3.support import verify_claim
+
+    def _ev(doc_id: str, text: str) -> HydratedEvidence:
+        cit = CitationRef(
+            citation_id="c1",
+            document_id=doc_id,
+            publication_id="pub-1",
+            source_version="sv-1",
+            published_version="pv-1",
+            artifact_sha256="a" * 64,
+            page=1,
+            block_id="b1",
+            start=0,
+            end=len(text),
+            passage_sha256=sha256(text.encode()).hexdigest(),
+        )
+        return HydratedEvidence(
+            requirement_id="req-1",
+            evidence_id="ev-1",
+            input_id="in-1",
+            chunk_id="chk-1",
+            document_id=doc_id,
+            evidence_type=EvidenceType.NARRATIVE,
+            pages=(1,),
+            citations=(cit,),
+            text=text,
+            passages=(EvidencePassage(text=text, role="primary", citation=cit),),
+        )
+
+    # 1. Modal possibility ("may occur") rejected as causal explanation
+    r1 = decompose_query("What causes ERR-901?").requirements[0]
+    assert verify_claim(r1, _ev("doc1", "Error ERR-901 may occur during initialization of the worker pool."), "ws_1") is None
+
+    # 2. Cross-reference to operations manual rejected as explanation of failure
+    r2 = decompose_query("Why did Service Svc-Alpha fail?").requirements[0]
+    assert verify_claim(r2, _ev("doc1", "For Service Svc-Alpha failure steps, see the operations manual for details."), "ws_1") is None
+
+    # 3. Cross-reference to appendix rejected as definition
+    r3 = decompose_query("What is sliding window attention?").requirements[0]
+    assert verify_claim(r3, _ev("doc1", "For the formal definition of sliding window attention, refer to Appendix B."), "ws_1") is None
+
+    # 4. Valid causal sentence with inflection ("fail" vs "fails") accepted
+    ok = verify_claim(r2, _ev("doc1", "Service Svc-Alpha fails when the upstream authentication token expires."), "ws_1")
+    assert ok is not None
+    assert "upstream authentication token expires" in ok.passages[0].text
+
+
+def test_http_pdf_preserves_phase1_provenance_and_log_collisions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    store_root = tmp_path / "phase3_store"
+    monkeypatch.setenv("PHASE3_STORE_DIR", str(store_root))
+    repo = SQLiteWorkspaceBoundaryRepository(tmp_path / "boundary.sqlite")
+    repo.create_workspace("Ops WS", "ops", workspace_id="ws_ops")
+    import src.db.workspace_boundary_repo as bnd_mod
+    monkeypatch.setattr(bnd_mod, "get_workspace_boundary_repo", lambda: repo)
+    auth_holder = {
+        "current": TrustedAuthContext(
+            authorized_workspace_id="ws_ops",
+            principal_id="ops",
+            access_policy_version="pol-1",
+        )
+    }
+    app = _make_test_app(store_root, repo, _MemoryCache(), auth_holder, monkeypatch)
+    client = TestClient(app)
+
+    # 1. PDF upload uses Phase 1 extract_positioned_pdf (PARTIAL status, not falsely COMPLETE)
+    pdf_bytes = _minimal_pdf_bytes("Gateway GW-77 retries idle connections every 500 milliseconds.")
+    up_pdf = client.post(
+        "/api/v1/workspaces/ws_ops/documents",
+        files=[("files", ("gateway.pdf", pdf_bytes, "application/pdf"))],
+    )
+    assert up_pdf.status_code == 201, up_pdf.text
+    pdf_doc_id = up_pdf.json()["items"][0]["document_id"]
+    blocks_payload = json.loads((store_root / "artifacts" / "ws_ops" / pdf_doc_id / "blocks.json").read_text())
+    assert blocks_payload["extraction_provenance"] == "poppler_pdftotext_bbox_layout"
+    assert blocks_payload["document_status"] == "PARTIAL"
+
+    # 2. Raw .log upload preserves multiline stack traces and colliding error codes
+    log_text = (
+        "2026-12-18T10:00:01Z ERROR auth-svc ERR-4012: Token signature expired\n"
+        "  at verifyJwt(auth.py:42)\n"
+        "2026-12-18T10:00:05Z ERROR billing-svc ERR-40121: Card gateway timeout\n"
+    ).encode("utf-8")
+    up_log = client.post(
+        "/api/v1/workspaces/ws_ops/documents",
+        files=[("files", ("service.log", log_text, "text/plain"))],
+    )
+    assert up_log.status_code == 201, up_log.text
+
+    q_log = client.post(
+        "/api/v1/workspaces/ws_ops/query",
+        json={"query": "What caused ERR-4012?"},
+    )
+    assert q_log.status_code == 200, q_log.text
+    body = q_log.json()
+    assert body["status"] == "SUCCESS"
+    assert "Token signature expired" in body["answer"]
+    assert "Card gateway timeout" not in body["answer"]
+    assert body["citations"][0]["location"]["type"] == "text"
+    assert body["citations"][0]["location"]["line_start"] == 1

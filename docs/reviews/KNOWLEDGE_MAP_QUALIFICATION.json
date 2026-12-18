@@ -1,0 +1,15 @@
+{
+  "archive_path": "/home/swyra/kre-pre-phase3-qual-ccea806",
+  "frozen_adaptive_doc_recall_at_5": 0.758065,
+  "frozen_adaptive_doc_mrr": 0.758065,
+  "frozen_adaptive_ev_recall_at_5": 0.302083,
+  "frozen_adaptive_ev_mrr": 0.288194,
+  "previous_ablation_discovery_scope": {
+    "total_queries": 64,
+    "narrowed_queries": 56,
+    "full_scope_fallback_queries": 8,
+    "expected_doc_included": 60,
+    "expected_doc_excluded": 2,
+    "narrowed_avg_docs": 2.32
+  }
+}

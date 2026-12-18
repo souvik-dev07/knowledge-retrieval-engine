@@ -21,7 +21,9 @@ _TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.,/%±+-]*")
 _STRICT_ID_RE = re.compile(
     r"\b(?:[A-Z]{2,}[_-][A-Z0-9_-]+|[A-Z]{2,}[0-9]+[A-Za-z0-9-]*|[A-Za-z]+\d+[A-Za-z0-9._-]*|\d+\.\d+|\d+(?:[.,]\d+)?%)\b"
 )
-_PROPER_PHRASE_RE = re.compile(r"\b([A-Z][a-z0-9]+(?:\s+[A-Z][a-z0-9]+)+)\b")
+_PROPER_PHRASE_RE = re.compile(
+    r"\b([A-Z][a-z0-9]+(?:-[A-Z][a-z0-9]+)*(?:\s+[A-Z][a-z0-9]+(?:-[A-Z][a-z0-9]+)*)+)\b"
+)
 _NEGATION_RE = re.compile(r"\b(?:not|never|no|without|neither|nor|cannot|can't|don't|doesn't|isn't)\b", re.I)
 _QUALIFIER_RE = re.compile(
     r"(?<![A-Za-z0-9_-])(?:default|production|staging|local|indoor|inside|outdoor|outside|united states|"
@@ -92,7 +94,7 @@ def _classify_intent(text: str) -> RequirementIntent:
     low = text.casefold().strip()
     if re.search(r"\b(?:what should|do next|recovery action|recommended action|how to)\b", low):
         return "action"
-    if re.match(r"^(?:why\b|what happened\b|how does\b)", low):
+    if re.match(r"^(?:why\b|what happened\b|what causes?\b|what caused\b|how does\b)", low):
         return "cause"
     if re.match(r"^(?:how many|how much)\b", low) or re.search(
         r"\b(?:timeout|rate|percent|percentage|level|concentration|median|average|count|total|score)\b", low

@@ -161,7 +161,7 @@ class DocumentsService:
         if not configured:
             return
         from phase2.datasets import DatasetRegistry, JsonlDatasetProvider
-        from phase2.indexing import BM25LexicalIndexStore
+        from phase2.indexing import BM25LexicalIndexStore, QdrantDenseIndexStore
         from phase2.knowledge_map import KnowledgeMapStore
         from phase2.pipeline import CombinedBaselinePipeline, PublicationCommitStore
         from phase2.pipeline.plain_text import publish_plain_text_document
@@ -173,12 +173,16 @@ class DocumentsService:
         commits = PublicationCommitStore(commits_path)
         knowledge = KnowledgeMapStore(kmap_path)
         lexical = BM25LexicalIndexStore(path=root / "bm25")
+        dense = QdrantDenseIndexStore(path=root / "qdrant")
+        cache_path = root / "titan_cache.json"
         datasets = DatasetRegistry(root / "datasets.sqlite")
         provider = JsonlDatasetProvider(datasets)
         pipeline = CombinedBaselinePipeline(
             commit_store=commits,
             knowledge_map=knowledge,
             lexical_store=lexical,
+            dense_store=dense,
+            embedding_cache_path=cache_path,
             dataset_registry=datasets,
             dataset_provider=provider,
         )
@@ -204,48 +208,38 @@ class DocumentsService:
                     header_policy="first_row",
                 )
             elif suffix == ".pdf":
-                import io
                 import json as _json
-                from pypdf import PdfReader
+                from phase1.extraction.offline_pdf import extract_positioned_pdf
+                from phase1.publication.identity import publication_version
                 from phase2.chunking.service import ContextAwareChunker
                 from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 
-                reader = PdfReader(io.BytesIO(content), strict=False)
-                blocks = []
-                md_parts = []
-                pages_seen = []
-                for page_num, page in enumerate(reader.pages, start=1):
-                    page_text = (page.extract_text() or "").strip()
-                    if not page_text:
-                        continue
-                    pages_seen.append(page_num)
-                    blk_id = f"p{page_num}"
-                    blocks.append({
-                        "id": blk_id,
-                        "type": "paragraph",
-                        "page": page_num,
-                        "content": page_text,
-                        "status": "evidence",
-                    })
-                    md_parts.append(page_text)
+                markdown, canonical = extract_positioned_pdf(temp_path)
+                blocks = list(canonical.get("blocks") or [])
                 if not blocks:
                     raise RuntimeError(f"PDF has no extractable text layer: {filename}")
+                canonical["document_id"] = doc_id
+                canonical["filename"] = filename
+                canonical["source_version"] = incoming_version
+                canonical["source_sha256"] = incoming_version
+                pub_ver = publication_version(doc_id, incoming_version, markdown, blocks, canonical.get("figures") or {})
+                canonical["published_version"] = pub_ver
+                for blk in blocks:
+                    blk["document_id"] = doc_id
+                    blk["source_version"] = incoming_version
+                    blk["published_version"] = pub_ver
+                    if (
+                        blk.get("structural_unresolved_reason") == "offline_text_requires_layout_review"
+                        and blk.get("text_provenance") == "pdf_text_layer"
+                        and blk.get("type") in {"paragraph", "heading", "list_item"}
+                        and (blk.get("content") or "").strip()
+                    ):
+                        blk.pop("structural_unresolved_reason", None)
                 doc_dir = root / "artifacts" / workspace_id / doc_id
                 doc_dir.mkdir(parents=True, exist_ok=True)
-                md = "\n\n".join(md_parts) + "\n"
-                (doc_dir / "repaired.md").write_text(md, encoding="utf-8")
-                payload = {
-                    "schema_version": "2.0",
-                    "document_id": doc_id,
-                    "filename": filename,
-                    "source_version": incoming_version,
-                    "published_version": f"pv-{incoming_version[:12]}",
-                    "status": "COMPLETE" if len(pages_seen) == len(reader.pages) else "PARTIAL",
-                    "blocks": blocks,
-                    "unresolved": [],
-                }
-                (doc_dir / "blocks.json").write_text(_json.dumps(payload), encoding="utf-8")
-                chunks = ContextAwareChunker().chunk(md, payload)
+                (doc_dir / "repaired.md").write_text(markdown, encoding="utf-8")
+                (doc_dir / "blocks.json").write_text(_json.dumps(canonical), encoding="utf-8")
+                chunks = ContextAwareChunker().chunk(markdown, canonical)
                 chunked_bytes = (_json.dumps(chunks) + "\n").encode("utf-8")
                 (doc_dir / "chunked.json").write_bytes(chunked_bytes)
                 manifest = build_embedding_inputs(
@@ -254,7 +248,23 @@ class DocumentsService:
                     integrity="chunked.json",
                 )
                 (doc_dir / "embedding_inputs.json").write_bytes(encode_manifest(manifest))
-                res = pipeline.publish_document(doc_dir, workspace_id=workspace_id)
+                if str(os.environ.get("PHASE3_ENABLE_LIVE_TITAN", "")).strip().lower() in {"1", "true", "yes"}:
+                    from phase1.audit.usage import UsageLedger
+                    from phase2.embedding.batch import embed_document
+                    from phase2.embedding.cache import EmbeddingCache
+                    from phase2.embedding.titan import TitanEmbeddingClient
+
+                    embed_document(
+                        doc_dir,
+                        workspace_id=workspace_id,
+                        cache=EmbeddingCache.load(cache_path),
+                        cache_path=cache_path,
+                        execute=True,
+                        client=TitanEmbeddingClient(),
+                        ledger=UsageLedger(),
+                        readiness_dir=doc_dir.parent,
+                    )
+                res = pipeline.publish_document(doc_dir, workspace_id=workspace_id, allow_degraded_lexical=True)
             else:
                 return
             if res.status == "FAILED":
@@ -262,6 +272,10 @@ class DocumentsService:
         finally:
             commits.close()
             knowledge.close()
+            if hasattr(dense, "close"):
+                dense.close()
+            elif hasattr(dense, "_client") and hasattr(dense._client, "close"):
+                dense._client.close()
 
     def background_ingest(
         self,

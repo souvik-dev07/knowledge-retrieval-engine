@@ -1,0 +1,31 @@
+{
+  "archive_path": "/home/swyra/kre-pre-phase3-qual-ccea806",
+  "document_count": 3,
+  "total_chunks": 113,
+  "total_embedding_inputs": 1349,
+  "total_admitted": 188,
+  "total_excluded": 1161,
+  "documents": [
+    {
+      "document_dir": "irs_tax_tables",
+      "chunks": 53,
+      "embedding_inputs": 1140,
+      "admitted": 128,
+      "excluded": 1012
+    },
+    {
+      "document_dir": "unseen_fomc_sep_20241218",
+      "chunks": 42,
+      "embedding_inputs": 167,
+      "admitted": 42,
+      "excluded": 125
+    },
+    {
+      "document_dir": "unseen_mistral_7b",
+      "chunks": 18,
+      "embedding_inputs": 42,
+      "admitted": 18,
+      "excluded": 24
+    }
+  ]
+}
