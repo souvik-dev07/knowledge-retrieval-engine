@@ -16,6 +16,8 @@ def build_phase3_retriever(
     embedder: Any = None,
     enable_live_titan: bool | None = None,
     titan_client: Any = None,
+    enable_semantic_verifier: bool | None = None,
+    semantic_verifier_client: Any = None,
 ) -> Any:
     """Construct a real Slice5Retriever wired to persisted Phase 2/3 stores."""
     from aws.payroll import UsageLedger
@@ -64,6 +66,20 @@ def build_phase3_retriever(
                 raw_cache = json.loads(cache_json.read_text(encoding="utf-8"))
                 if isinstance(raw_cache, dict):
                     embedder = SavedVectorQueryEmbedder.from_verified_cache(raw_cache)
+    sem_enabled = (
+        enable_semantic_verifier
+        if enable_semantic_verifier is not None
+        else os.getenv("PHASE3_ENABLE_SEMANTIC_VERIFIER", "").lower() == "true"
+    )
+    sem_verifier = None
+    if semantic_verifier_client is not None and sem_enabled:
+        from phase3.provider_budget import shared_provider_ledger
+        from phase3.semantic_verifier import BoundedSemanticVerifier
+
+        sem_verifier = BoundedSemanticVerifier(
+            semantic_verifier_client,
+            ledger=shared_provider_ledger(root),
+        )
     boundary = boundary_repo or get_workspace_boundary_repo()
     return Slice5Retriever(
         commits,
@@ -74,6 +90,7 @@ def build_phase3_retriever(
         embedder=embedder,
         dataset_provider=provider,
         query_budget=DEFAULT_SHARED_QUERY_BUDGET,
+        semantic_verifier=sem_verifier,
     )
 
 

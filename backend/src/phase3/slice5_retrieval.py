@@ -55,6 +55,7 @@ class Slice5Retriever:
         ledger: UsageLedger | None = None,
         query_budget: Usage | None = None,
         query_deadline_s: float = DEFAULT_QUERY_DEADLINE_S,
+        semantic_verifier: Any | None = None,
     ) -> None:
         if not isfinite(query_deadline_s) or not 0 < query_deadline_s <= DEFAULT_QUERY_DEADLINE_S:
             raise ValueError("Query deadline must be positive and at most eight seconds")
@@ -63,6 +64,7 @@ class Slice5Retriever:
         self.commits = commits
         self.boundary = boundary
         self.model = model
+        self.semantic_verifier = semantic_verifier
         embedding_ledger = embedder.ledger if isinstance(embedder, TitanQueryEmbedder) else None
         self.ledger = ledger or embedding_ledger or UsageLedger()
         self.query_budget = query_budget
@@ -194,13 +196,39 @@ class Slice5Retriever:
             allow_paid_embedding=budget_error != "query_budget_conflict",
         )
         ret_tel = result.telemetry.retrieval_telemetry
-        claims = build_claim_atoms(result.plan, result.claim_evidence, result.structured_results, result.coverage)
+        claim_evidence = result.claim_evidence
+        raw_coverage = result.coverage
+        if self.semantic_verifier is not None and result.status != "unavailable" and monotonic() < deadline:
+            cov_by_id = {c.requirement_id: c for c in raw_coverage}
+            req_by_id = {r.id: r for r in result.plan.requirements}
+            extra_claims = list(claim_evidence)
+            updated_cov = dict(cov_by_id)
+            for req_id, cov in cov_by_id.items():
+                req = req_by_id.get(req_id)
+                if req is None or cov.status == "supported" or req.kind != "narrative" or req.planning_reason is not None:
+                    continue
+                for cand in result.evidence:
+                    if cand.requirement_id != req_id:
+                        continue
+                    v_ev, verdict = self.semantic_verifier.verify(req, cand, workspace)
+                    if verdict == "supported" and v_ev is not None:
+                        extra_claims.append(v_ev)
+                        updated_cov[req_id] = cov.model_copy(update={
+                            "status": "supported",
+                            "evidence_ids": (v_ev.evidence_id,),
+                            "reason": None,
+                        })
+                        break
+            claim_evidence = tuple(extra_claims)
+            raw_coverage = tuple(updated_cov[c.requirement_id] for c in raw_coverage)
+
+        claims = build_claim_atoms(result.plan, claim_evidence, result.structured_results, raw_coverage)
         backed = {claim.requirement_id for claim in claims}
         coverage = tuple(
             entry if entry.status != "supported" or entry.requirement_id in backed else entry.model_copy(update={
                 "status": "unavailable", "evidence_ids": (), "reason": "incomplete_claim_support",
             })
-            for entry in result.coverage
+            for entry in raw_coverage
         )
         eligible = {
             req.id for req in result.plan.requirements if req.kind == "narrative" and req.planning_reason is None

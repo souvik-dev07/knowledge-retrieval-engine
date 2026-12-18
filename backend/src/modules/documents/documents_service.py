@@ -41,6 +41,7 @@ class DocumentsService:
         titan_client: Any | None = None,
         s3_client: Any | None = None,
         s3_bucket: str | None = None,
+        aws_client: Any | None = None,
     ):
         self.repo = repo or DocumentsRepository()
         self.bedrock_client = bedrock_client
@@ -48,6 +49,7 @@ class DocumentsService:
         self.titan_client = titan_client
         self.s3_client = s3_client
         self.s3_bucket = s3_bucket
+        self.aws_client = aws_client
 
     @staticmethod
     def _enrich_page_index_snapshot_metadata(
@@ -158,8 +160,8 @@ class DocumentsService:
             logger.warning("Could not persist Knowledge Graph for %s: %s", doc_id, kg_err)
             return "failed", 0, 0
 
-    @staticmethod
     def _publish_to_phase3_store(
+        self,
         *,
         temp_path: Path,
         workspace_id: str,
@@ -167,6 +169,7 @@ class DocumentsService:
         filename: str,
         content: bytes,
         incoming_version: str,
+        confidential: bool = False,
     ) -> None:
         import os
         configured = os.getenv("PHASE3_STORE_DIR") or os.getenv("KRE_PHASE3_STORE_DIR")
@@ -198,8 +201,12 @@ class DocumentsService:
             dataset_registry=datasets,
             dataset_provider=provider,
         )
+        source_sha256 = hashlib.sha256(content).hexdigest()
+        from phase3.provider_budget import DEFAULT_GLOBAL_QUALIFICATION_BUDGET, shared_provider_ledger
+        shared_ledger = shared_provider_ledger(root)
+
         def _maybe_embed_doc(doc_dir_path: Path, input_count: int) -> None:
-            titan_override = getattr(DocumentsService, "_titan_client", None)
+            titan_override = self.titan_client
             live_flag = str(os.environ.get("PHASE3_ENABLE_LIVE_TITAN", "")).strip().lower() in {"1", "true", "yes"}
             if not live_flag and titan_override is None:
                 return
@@ -208,7 +215,6 @@ class DocumentsService:
             from phase2.embedding.batch import embed_document
             from phase2.embedding.cache import EmbeddingCache
             from phase2.embedding.titan import TitanEmbeddingClient, TitanEmbeddingConfig
-            from phase3.provider_budget import DEFAULT_GLOBAL_QUALIFICATION_BUDGET, shared_provider_ledger
 
             doc_budget = Usage(
                 calls=max(1, input_count + 2),
@@ -229,7 +235,7 @@ class DocumentsService:
                 cache_path=cache_path,
                 execute=True,
                 client=client,
-                ledger=shared_provider_ledger(root),
+                ledger=shared_ledger,
                 doc_budget=doc_budget,
                 global_budget=DEFAULT_GLOBAL_QUALIFICATION_BUDGET,
                 readiness_dir=doc_dir_path.parent,
@@ -269,31 +275,35 @@ class DocumentsService:
                 from phase2.chunking.service import ContextAwareChunker
                 from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 
-                odl_extractor = getattr(DocumentsService, "_odl_extractor", None)
-                if odl_extractor is None and str(os.environ.get("PHASE3_USE_ODL", "")).strip().lower() in {"1", "true", "yes"}:
-                    odl_extractor = PDFExtractor()
+                odl_extractor = self.odl_extractor
+                use_odl = str(os.environ.get("PHASE3_USE_ODL", "")).strip().lower() in {"1", "true", "yes"}
+                if odl_extractor is None and use_odl:
+                    from aws.infra import AWSClient
+                    aws = self.aws_client or AWSClient()
+                    odl_extractor = PDFExtractor(aws_client=aws)
                 if odl_extractor is not None:
-                    bucket = getattr(DocumentsService, "_s3_bucket", None) or settings.S3_BUCKET_NAME
+                    bucket = self.s3_bucket or settings.S3_BUCKET_NAME
                     s3_key = f"workspaces/{workspace_id}/documents/{doc_id}/{incoming_version}/{Path(filename).name}"
-                    s3_client = getattr(DocumentsService, "_s3_client", None)
+                    s3_client = self.s3_client or (self.aws_client.s3() if self.aws_client is not None else None)
                     if s3_client is not None:
                         s3_client.put_object(Bucket=bucket, Key=s3_key, Body=content)
                     extraction = odl_extractor.extract_pdf(
-                        bucket, s3_key, doc_id, source_version=incoming_version,
+                        bucket, s3_key, doc_id, confidential=confidential, source_version=incoming_version,
                     )
                     repair_res = PDFRepair().repair(
                         extraction,
                         source_pdf=temp_path,
                         workspace_id=workspace_id,
                         source_version=incoming_version,
+                        ledger=shared_ledger,
                         deterministic_only=True,
-                        stubbed=True,
+                        stubbed=False,
                     )
                     markdown = repair_res.markdown
                     canonical = repair_res.blocks_payload(filename=filename)
                     canonical["document_id"] = doc_id
                     canonical["source_version"] = incoming_version
-                    canonical["source_sha256"] = incoming_version
+                    canonical["source_sha256"] = source_sha256
                     blocks = [dict(b) for b in (canonical.get("blocks") or ())]
                     pub_ver = canonical.get("published_version") or publication_version(
                         doc_id, incoming_version, markdown, blocks, {}
@@ -312,7 +322,7 @@ class DocumentsService:
                     canonical["document_id"] = doc_id
                     canonical["filename"] = filename
                     canonical["source_version"] = incoming_version
-                    canonical["source_sha256"] = incoming_version
+                    canonical["source_sha256"] = source_sha256
                     pub_ver = publication_version(doc_id, incoming_version, markdown, blocks, canonical.get("figures") or {})
                     canonical["published_version"] = pub_ver
                     for blk in blocks:

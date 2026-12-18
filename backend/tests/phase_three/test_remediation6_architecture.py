@@ -116,12 +116,14 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
     real_extractor = PDFExtractor(aws_client=fake_aws, function_name="odl-parser-test")
 
     app = _make_test_app(store_root, repo, cache, auth_holder, monkeypatch)
-    from modules.documents.documents_service import DocumentsService
+    import sys
     spy = _SpyBedrock()
-    monkeypatch.setattr(DocumentsService, "_odl_extractor", real_extractor, raising=False)
-    monkeypatch.setattr(DocumentsService, "_s3_client", s3_transport, raising=False)
-    monkeypatch.setattr(DocumentsService, "_s3_bucket", "test-odl-bucket", raising=False)
-    monkeypatch.setattr(DocumentsService, "_titan_client", spy, raising=False)
+    svc = sys.modules["modules.documents.documents_router"].documents_service
+    monkeypatch.setattr(svc, "odl_extractor", real_extractor)
+    monkeypatch.setattr(svc, "s3_client", s3_transport)
+    monkeypatch.setattr(svc, "s3_bucket", "test-odl-bucket")
+    monkeypatch.setattr(svc, "titan_client", spy)
+    monkeypatch.setattr(svc, "aws_client", fake_aws)
     client = TestClient(app)
 
     pdf_bytes = _minimal_pdf_bytes(
@@ -404,25 +406,46 @@ def test_semantic_verification_causal_consequence_temporal_circular_and_meta_con
     from phase3.semantic_verifier import BoundedSemanticVerifier
 
     class _StubSemClient:
-        def __init__(self, verdict: str, span: str) -> None:
+        def __init__(self, verdict: str, span: str, *, causal: bool = True, entity: str = "") -> None:
             self.verdict = verdict
             self.span = span
+            self.causal = causal
+            self.entity = entity
 
         def verify(self, *, question: str, evidence_text: str):
-            return {"verdict": self.verdict, "supporting_span": self.span, "input_tokens": 20, "output_tokens": 12}
+            return {
+                "verdict": self.verdict,
+                "supporting_span": self.span,
+                "claimed_entity": self.entity,
+                "causal_relation_present": self.causal,
+                "polarity": "affirmative",
+                "input_tokens": 20,
+                "output_tokens": 12,
+            }
 
     ledger = shared_provider_ledger(None)
     ev_para = _ev("The backup service stops working because its database becomes unreachable.")
-    v_ok = BoundedSemanticVerifier(_StubSemClient("supported", "The backup service stops working because its database becomes unreachable."), ledger=ledger)
+    v_ok = BoundedSemanticVerifier(
+        _StubSemClient("supported", "The backup service stops working because its database becomes unreachable.", causal=True),
+        ledger=ledger,
+    )
     verified, verdict = v_ok.verify(r_fail, ev_para, "ws_1")
     assert verdict == "supported" and verified is not None
 
+    # Model misjudgment: LLM claims "supported" + verbatim quote on unrelated sentence is rejected fail-closed!
+    ev_unrel = _ev("The backup service runs scheduled daily snapshots at 02:00 UTC.")
+    v_mis = BoundedSemanticVerifier(
+        _StubSemClient("supported", "The backup service runs scheduled daily snapshots at 02:00 UTC.", causal=False),
+        ledger=ledger,
+    )
+    assert v_mis.verify(r_fail, ev_unrel, "ws_1") == (None, "insufficient")
+
     # Fabricated span not in canonical evidence is rejected fail-closed even when model claims "supported"
-    v_fab = BoundedSemanticVerifier(_StubSemClient("supported", "Invented cause not in text."), ledger=ledger)
+    v_fab = BoundedSemanticVerifier(_StubSemClient("supported", "Invented cause not in text.", causal=True), ledger=ledger)
     assert v_fab.verify(r_fail, ev_para, "ws_1") == (None, "insufficient")
 
     # Contradicted verdict is rejected
-    v_con = BoundedSemanticVerifier(_StubSemClient("contradicted", "The backup service stops working because its database becomes unreachable."), ledger=ledger)
+    v_con = BoundedSemanticVerifier(_StubSemClient("contradicted", "The backup service stops working because its database becomes unreachable.", causal=True), ledger=ledger)
     assert v_con.verify(r_fail, ev_para, "ws_1") == (None, "contradicted")
 
 
@@ -457,9 +480,9 @@ def test_http_txt_and_log_live_titan_embedding_and_shared_budget(
             return {"body": SimpleNamespace(read=lambda: payload)}
 
     app = _make_test_app(store_root, repo, _MemoryCache(), auth_holder, monkeypatch)
-    from modules.documents.documents_service import DocumentsService
+    import sys
     spy = _SpyBedrock()
-    monkeypatch.setattr(DocumentsService, "_titan_client", spy, raising=False)
+    monkeypatch.setattr(sys.modules["modules.documents.documents_router"].documents_service, "titan_client", spy)
     client = TestClient(app)
 
     # 1. TXT upload triggers prepare_plain_text_document_dir + Titan embedding + Qdrant commit
