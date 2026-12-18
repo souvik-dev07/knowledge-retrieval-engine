@@ -1,0 +1,78 @@
+{
+  "total": 9,
+  "passed": 9,
+  "cases": [
+    {
+      "query": "Why does the worker fail?",
+      "passage": "The worker starts automatically because of its cron schedule.",
+      "expected": false,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": false,
+      "category": "worker_schedule_not_fail"
+    },
+    {
+      "query": "What is the default timeout?",
+      "passage": "The retry interval is 500 milliseconds by default.",
+      "expected": false,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": false,
+      "category": "retry_interval_not_timeout"
+    },
+    {
+      "query": "How many retries are permitted?",
+      "passage": "The worker pool runs four concurrent tasks.",
+      "expected": false,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": false,
+      "category": "concurrent_tasks_not_retries"
+    },
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "When the backup service fails, investigators collect diagnostic reports.",
+      "expected": false,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": false,
+      "category": "consequence_not_cause"
+    },
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "The backup service fails because the backup service encounters a failure.",
+      "expected": false,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": false,
+      "category": "circular_tautology"
+    },
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "The backup service fails after engineers begin reviewing unrelated performance reports.",
+      "expected": false,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": false,
+      "category": "temporal_not_causal"
+    },
+    {
+      "query": "What is the purpose of the access control module?",
+      "passage": "The purpose of the access control module is discussed in the technical appendix.",
+      "expected": false,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": false,
+      "category": "meta_reference"
+    },
+    {
+      "query": "What is the purpose of the access control module?",
+      "passage": "The purpose of the access control module remains a topic of ongoing engineering discussion.",
+      "expected": false,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": false,
+      "category": "meta_discussion"
+    },
+    {
+      "query": "Why does the backup service fail?",
+      "passage": "The backup service stops working because its database becomes unreachable.",
+      "expected": true,
+      "deterministic_supported": false,
+      "semantic_verifier_supported": true,
+      "category": "valid_semantic_paraphrase"
+    }
+  ]
+}

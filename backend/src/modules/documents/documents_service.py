@@ -276,15 +276,19 @@ class DocumentsService:
                 from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 
                 odl_extractor = self.odl_extractor
+                s3_client = self.s3_client
                 use_odl = str(os.environ.get("PHASE3_USE_ODL", "")).strip().lower() in {"1", "true", "yes"}
                 if odl_extractor is None and use_odl:
                     from aws.infra import AWSClient
                     aws = self.aws_client or AWSClient()
                     odl_extractor = PDFExtractor(aws_client=aws)
+                    if s3_client is None:
+                        s3_client = aws.s3()
                 if odl_extractor is not None:
                     bucket = self.s3_bucket or settings.S3_BUCKET_NAME
                     s3_key = f"workspaces/{workspace_id}/documents/{doc_id}/{incoming_version}/{Path(filename).name}"
-                    s3_client = self.s3_client or (self.aws_client.s3() if self.aws_client is not None else None)
+                    if s3_client is None and self.aws_client is not None:
+                        s3_client = self.aws_client.s3()
                     if s3_client is not None:
                         s3_client.put_object(Bucket=bucket, Key=s3_key, Body=content)
                     extraction = odl_extractor.extract_pdf(

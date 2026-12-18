@@ -72,12 +72,20 @@ def build_phase3_retriever(
         else os.getenv("PHASE3_ENABLE_SEMANTIC_VERIFIER", "").lower() == "true"
     )
     sem_verifier = None
-    if semantic_verifier_client is not None and sem_enabled:
+    if sem_enabled:
         from phase3.provider_budget import shared_provider_ledger
-        from phase3.semantic_verifier import BoundedSemanticVerifier
+        from phase3.semantic_verifier import BedrockSemanticVerifierClient, BoundedSemanticVerifier
 
+        client_obj = semantic_verifier_client
+        if client_obj is None:
+            from aws.infra import AWSClient
+            from config import settings
+            client_obj = BedrockSemanticVerifierClient(
+                AWSClient().bedrock(),
+                model_id=getattr(settings, "PROD_LLM_MODEL", "apac.amazon.nova-lite-v1:0"),
+            )
         sem_verifier = BoundedSemanticVerifier(
-            semantic_verifier_client,
+            client_obj,
             ledger=shared_provider_ledger(root),
         )
     boundary = boundary_repo or get_workspace_boundary_repo()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from decimal import Decimal
 from hashlib import sha256
 from typing import Any, Literal, Protocol
@@ -22,12 +23,15 @@ from .support import (
     _entity_present,
     _non_circular_causal_explanation,
     _qualifier_present,
+    _requested_metric,
     _stem_match,
     normalized,
 )
 
 SemanticVerdict = Literal["supported", "contradicted", "insufficient", "ambiguous"]
 SemanticPolarity = Literal["affirmative", "negative"]
+_NUMERIC_WORDS_RE = re.compile(r"\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b", re.I)
+_QUANTITY_FILLER = frozenset({"how", "many", "much", "what", "the", "are", "is", "default", "permitted", "allowed", "maximum", "minimum"})
 
 
 class SemanticVerdictResponse(BaseModel):
@@ -42,6 +46,36 @@ class SemanticVerdictResponse(BaseModel):
 
 class SemanticVerifierClient(Protocol):
     def verify(self, *, question: str, evidence_text: str) -> dict[str, Any]: ...
+
+
+class BedrockSemanticVerifierClient:
+    """Feature-flagged Bedrock Converse adapter for bounded semantic verification."""
+
+    def __init__(self, bedrock_client: Any, model_id: str = "apac.amazon.nova-lite-v1:0") -> None:
+        self._bedrock = bedrock_client
+        self._model_id = model_id
+
+    def verify(self, *, question: str, evidence_text: str) -> dict[str, Any]:
+        prompt = (
+            "Verify strictly whether the canonical evidence entails the question. "
+            "Reply ONLY with JSON matching: "
+            "{\"verdict\": \"supported|contradicted|insufficient|ambiguous\", "
+            "\"supporting_span\": \"exact verbatim quote\", "
+            "\"claimed_entity\": \"...\", \"claimed_predicate\": \"...\", "
+            "\"polarity\": \"affirmative|negative\", \"causal_relation_present\": true|false}.\n\n"
+            f"Question: {question}\nCanonical Evidence: {evidence_text}"
+        )
+        resp = self._bedrock.converse(
+            modelId=self._model_id,
+            messages=[{"role": "user", "content": [{"text": prompt}]}],
+            inferenceConfig={"maxTokens": 256, "temperature": 0.0},
+        )
+        text = resp["output"]["message"]["content"][0]["text"]
+        data = json.loads(text)
+        usage = resp.get("usage") or {}
+        data.setdefault("input_tokens", usage.get("inputTokens"))
+        data.setdefault("output_tokens", usage.get("outputTokens"))
+        return data
 
 
 class BoundedSemanticVerifier:
@@ -62,15 +96,20 @@ class BoundedSemanticVerifier:
         self._budget = budget or Usage(calls=50, input_tokens=100_000, output_tokens=10_000, cost_usd=Decimal("0.05"))
         self._pricing = pricing or Pricing(Decimal("0.06"), Decimal("0.24"))
 
-    def verify(
+    def verify_with_telemetry(
         self,
         req: Requirement,
         candidate: HydratedEvidence,
         workspace_id: str | None,
-    ) -> tuple[HydratedEvidence | None, SemanticVerdict]:
+        *,
+        deadline: float | None = None,
+    ) -> tuple[HydratedEvidence | None, SemanticVerdict, Usage, Usage, float]:
+        t0 = time.monotonic()
+        if deadline is not None and t0 >= deadline:
+            return None, "insufficient", Usage(), Usage(), 0.0
         primary = next((p for p in candidate.passages if p.role == "primary"), None)
         if primary is None or not primary.text.strip():
-            return None, "insufficient"
+            return None, "insufficient", Usage(), Usage(), 0.0
 
         scope = Scope(workspace_id or "default", self._scope_id)
         try:
@@ -82,20 +121,25 @@ class BoundedSemanticVerifier:
         reservation = self._pricing.usage(est_in, 128)
         ticket = None
         actual = None
+        confirmed_usage = Usage()
+        uncertain_usage = Usage()
         try:
             ticket = self._ledger._reserve(scope, reservation)
             raw = self._client.verify(question=req.text, evidence_text=primary.text)
             in_tok = int(raw.get("input_tokens") or est_in)
             out_tok = int(raw.get("output_tokens") or 64)
             actual = self._pricing.usage(in_tok, out_tok)
+            confirmed_usage = actual
         except BudgetExceeded:
-            return None, "insufficient"
+            return None, "insufficient", Usage(), Usage(), (time.monotonic() - t0) * 1000.0
         except Exception:
-            return None, "insufficient"
+            uncertain_usage = reservation
+            return None, "insufficient", Usage(), uncertain_usage, (time.monotonic() - t0) * 1000.0
         finally:
             if ticket is not None:
                 self._ledger._settle(scope, ticket, actual)
 
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
         try:
             parsed = SemanticVerdictResponse(
                 verdict=raw["verdict"],
@@ -106,22 +150,21 @@ class BoundedSemanticVerifier:
                 causal_relation_present=bool(raw.get("causal_relation_present", False)),
             )
         except Exception:
-            return None, "insufficient"
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
         if parsed.verdict != "supported":
-            return None, parsed.verdict
+            return None, parsed.verdict, confirmed_usage, uncertain_usage, elapsed_ms
 
         span = parsed.supporting_span.strip()
         if not span:
-            return None, "insufficient"
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
-        # 1. Source authenticity: supporting_span MUST appear verbatim in canonical evidence
         idx = primary.text.find(span)
         if idx < 0:
             norm_primary = normalized(primary.text)
             norm_span = normalized(span)
             if not norm_span or norm_span not in norm_primary:
-                return None, "insufficient"
+                return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
             idx = 0
             span_end = len(primary.text)
             span_text = primary.text
@@ -131,47 +174,60 @@ class BoundedSemanticVerifier:
 
         span_low = normalized(span_text)
 
-        # 2. Separate source authenticity from semantic entailment: reject pointers, meta-discussion, and invalid causal/temporal forms
         if _CROSS_REF_RE.search(span_text) or _META_DISCUSSION_RE.search(span_text):
-            return None, "insufficient"
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
         asks_causal = req.intent == "cause" or bool(re.search(r"\b(?:why|causes?|caused|reason\s+for)\b", req.text, re.I))
         if asks_causal:
             if not parsed.causal_relation_present:
-                return None, "insufficient"
+                return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
             if not _non_circular_causal_explanation(span_text, req.terms):
-                return None, "insufficient"
+                return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
+            # Reject mismatched effect predicates (e.g. "starts" when query asks why something fails)
+            pred_low = parsed.claimed_predicate.casefold().strip()
+            if pred_low and any(w in pred_low.split() for w in ("start", "starts", "started", "boot", "boots", "schedule")):
+                if not any(_stem_match(t, span_low) for t in ("fail", "crash", "error", "stop")):
+                    return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
-        # 3. Entity, identifier, qualifier, numeric, polarity, and topic checks
         req_entities = tuple(e.casefold() for e in req.entity_constraints)
         if req_entities and not all(_entity_present(e, span_low) for e in req_entities):
-            return None, "insufficient"
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
         if parsed.claimed_entity and req_entities:
             ce_low = parsed.claimed_entity.casefold()
             if not any(_entity_present(e, ce_low) or _entity_present(ce_low, e) for e in req_entities):
-                return None, "insufficient"
+                return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
         req_codes = {m.group(1).casefold() for e in req.entity_constraints for m in _STRICT_CODE_RE.finditer(e)}
         if req_codes:
             span_codes = {m.group(1).casefold() for m in _STRICT_CODE_RE.finditer(span_text)}
             if span_codes and not span_codes <= req_codes:
-                return None, "insufficient"
+                return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
+
         heading_ctx = " ".join(p.text for p in candidate.passages if p.role == "parent_section").casefold()
         if not all(_qualifier_present(q, span_low) or (heading_ctx and _qualifier_present(q, heading_ctx)) for q in req.qualifiers):
-            return None, "insufficient"
-        if req.intent == "numeric" and not re.search(r"\d", span_text):
-            return None, "insufficient"
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
+
+        # Numeric/quantity queries MUST bind a number/count word AND the requested metric/target noun (e.g. timeout != interval, retries != tasks)
+        is_quantity = req.intent == "numeric" or bool(re.match(r"^(?:how many|how much)\b", req.text.strip(), re.I))
+        if is_quantity:
+            if not _NUMERIC_WORDS_RE.search(span_text):
+                return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
+            metric = _requested_metric(req)
+            if metric and not _stem_match(metric, span_low):
+                return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
+            req_nouns = [t for t in req.terms if len(t) >= 3 and t not in _NL_STOP and t not in _QUANTITY_FILLER]
+            if req_nouns and not all(_stem_match(n, span_low) for n in req_nouns):
+                return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
         req_neg = any(t in _NEG_WORDS for t in req.terms)
         expected_pol: SemanticPolarity = "negative" if req_neg else "affirmative"
         if parsed.polarity != expected_pol:
-            return None, "insufficient"
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
         if not req_neg and re.search(r"\b(?:no\s+evidence|cannot\s+determine|not\s+applicable|unverified|cannot|can't|does\s+not|doesn't|do\s+not|don't|is\s+not|are\s+not|never)\b", span_low):
-            return None, "insufficient"
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
-        # 4. Topic alignment: at least one substantive non-stopword from requirement must appear in span (or heading)
         substantive = [t for t in req.terms if len(t) >= 3 and t not in _NL_STOP]
         if substantive and not any(_stem_match(t, span_low) or (heading_ctx and _stem_match(t, heading_ctx)) for t in substantive):
-            return None, "insufficient"
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
         c = primary.citation
         if workspace_id is not None and c.start is not None and c.end is not None:
@@ -201,4 +257,13 @@ class BoundedSemanticVerifier:
                 "passages": (part,),
             }
         )
-        return verified_ev, "supported"
+        return verified_ev, "supported", confirmed_usage, uncertain_usage, elapsed_ms
+
+    def verify(
+        self,
+        req: Requirement,
+        candidate: HydratedEvidence,
+        workspace_id: str | None,
+    ) -> tuple[HydratedEvidence | None, SemanticVerdict]:
+        ev, verdict, _, _, _ = self.verify_with_telemetry(req, candidate, workspace_id)
+        return ev, verdict

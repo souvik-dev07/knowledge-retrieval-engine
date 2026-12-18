@@ -367,8 +367,13 @@ _CAUSAL_FILLER = frozenset({
 })
 
 
-def _non_circular_causal_explanation(sent: str, req_terms: tuple[str, ...]) -> bool:
-    """Verify causal direction (cause vs consequence) and reject circular restatements."""
+def _non_circular_causal_explanation(
+    sent: str,
+    req_terms: tuple[str, ...],
+    *,
+    effect_terms: tuple[str, ...] = (),
+) -> bool:
+    """Verify causal direction (cause vs consequence), effect-predicate match, and reject circular restatements."""
     if re.match(r"^\s*(?:when|if|whenever|after|before|while|during)\b[^,]+,", sent, re.I):
         if not re.search(r"\b(?:because(?:\s+of)?|due\s+to|caused\s+by|results?\s+from|triggered\s+by|arises?\s+from)\b", sent, re.I):
             return False
@@ -383,7 +388,10 @@ def _non_circular_causal_explanation(sent: str, req_terms: tuple[str, ...]) -> b
     else:
         return False
 
-    effect_tokens = {t for t in re.findall(r"[a-z0-9]{3,}", normalized(effect_part))}
+    effect_low = normalized(effect_part)
+    if effect_terms and not all(_stem_match(t, effect_low) for t in effect_terms):
+        return False
+    effect_tokens = {t for t in re.findall(r"[a-z0-9]{3,}", effect_low)}
     cause_tokens = {t for t in re.findall(r"[a-z0-9]{3,}", normalized(cause_part))}
     novel_cause = cause_tokens - effect_tokens - set(req_terms) - _NL_STOP - _CAUSAL_FILLER
     return len(novel_cause) >= 2
@@ -421,7 +429,11 @@ def _sentence_level_support(
             asks_causal = bool(re.search(r"\b(?:why|causes?|caused|reason\s+for)\b", req.text, re.I))
             if asks_causal:
                 has_log_event = bool(req_strict_codes and re.search(r"\b[A-Z]{2,}-\d+(?:-\d+)?\s*:\s*\S+", sent))
-                if not has_log_event and not _non_circular_causal_explanation(sent, req.terms):
+                effect_terms = tuple(
+                    t for t in content_terms
+                    if t not in {"cause", "causes", "caused", "reason"}
+                )
+                if not has_log_event and not _non_circular_causal_explanation(sent, req.terms, effect_terms=effect_terms):
                     continue
                 if _MODAL_OCCUR_RE.search(sent) and not _BACKWARD_CAUSAL_RE.search(sent):
                     continue

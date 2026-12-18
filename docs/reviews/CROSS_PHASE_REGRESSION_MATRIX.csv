@@ -1,0 +1,4 @@
+corpus,route,cases,answerable,grounded_answers,valid_partial_answers,incorrect_asserted_answers,false_positives,abstention_accuracy,doc_recall_at_5,ev_recall_at_5
+frozen_original_questions,adaptive,64,60,2,3,0,0,1.0,0.758065,0.302083
+blind_original_ingestion,adaptive,10,7,2,0,0,0,1.0,0.75,0.75
+synthetic_fixtures,adaptive,27,20,18,0,0,0,1.0,0.613636,0.928571

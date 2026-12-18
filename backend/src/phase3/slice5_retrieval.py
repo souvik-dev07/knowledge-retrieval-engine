@@ -198,10 +198,14 @@ class Slice5Retriever:
         ret_tel = result.telemetry.retrieval_telemetry
         claim_evidence = result.claim_evidence
         raw_coverage = result.coverage
+        sem_confirmed = Usage()
+        sem_uncertain = Usage()
+        sem_ms = 0.0
         if self.semantic_verifier is not None and result.status != "unavailable" and monotonic() < deadline:
             cov_by_id = {c.requirement_id: c for c in raw_coverage}
             req_by_id = {r.id: r for r in result.plan.requirements}
             extra_claims = list(claim_evidence)
+            extra_citations = list(result.citations)
             updated_cov = dict(cov_by_id)
             for req_id, cov in cov_by_id.items():
                 req = req_by_id.get(req_id)
@@ -210,17 +214,28 @@ class Slice5Retriever:
                 for cand in result.evidence:
                     if cand.requirement_id != req_id:
                         continue
-                    v_ev, verdict = self.semantic_verifier.verify(req, cand, workspace)
+                    v_ev, verdict, c_u, u_u, s_ms = self.semantic_verifier.verify_with_telemetry(
+                        req, cand, workspace, deadline=deadline,
+                    )
+                    sem_confirmed = sem_confirmed + c_u
+                    sem_uncertain = sem_uncertain + u_u
+                    sem_ms += s_ms
                     if verdict == "supported" and v_ev is not None:
                         extra_claims.append(v_ev)
+                        extra_citations.extend(v_ev.citations)
                         updated_cov[req_id] = cov.model_copy(update={
                             "status": "supported",
-                            "evidence_ids": (v_ev.evidence_id,),
+                            "evidence_ids": (f"{v_ev.document_id}:{v_ev.evidence_id}",),
                             "reason": None,
                         })
                         break
+                    break
             claim_evidence = tuple(extra_claims)
             raw_coverage = tuple(updated_cov[c.requirement_id] for c in raw_coverage)
+            result = result.model_copy(update={
+                "claim_evidence": claim_evidence,
+                "citations": tuple(extra_citations),
+            })
 
         claims = build_claim_atoms(result.plan, claim_evidence, result.structured_results, raw_coverage)
         backed = {claim.requirement_id for claim in claims}
@@ -292,8 +307,8 @@ class Slice5Retriever:
         if error is None and monotonic() >= deadline:
             error = "deadline_exceeded"
 
-        confirmed = synth.confirmed + ret_tel.embedding_confirmed
-        uncertain = synth.uncertain + ret_tel.embedding_uncertain
+        confirmed = synth.confirmed + ret_tel.embedding_confirmed + sem_confirmed
+        uncertain = synth.uncertain + ret_tel.embedding_uncertain + sem_uncertain
         telemetry = Slice5Telemetry(
             elapsed_ms=round((monotonic() - started) * 1000.0, 3), structured_ms=result.telemetry.structured_ms,
             retrieval_telemetry=ret_tel, synthesis_ms=round(synthesis_ms, 3), validation_ms=round(synth.validation_ms, 3),
@@ -302,6 +317,12 @@ class Slice5Retriever:
             synthesis_input_tokens=synth.confirmed.input_tokens, synthesis_output_tokens=synth.confirmed.output_tokens,
             synthesis_cost_usd=str(synth.confirmed.cost_usd), synthesis_cost_uncertain=bool(synth.uncertain.calls),
             synthesis_confirmed=synth.confirmed, synthesis_uncertain=synth.uncertain,
+            semantic_calls=sem_confirmed.calls + sem_uncertain.calls,
+            semantic_ms=round(sem_ms, 3),
+            semantic_input_tokens=sem_confirmed.input_tokens,
+            semantic_output_tokens=sem_confirmed.output_tokens,
+            semantic_confirmed_cost_usd=str(sem_confirmed.cost_usd),
+            semantic_uncertain_cost_usd=str(sem_uncertain.cost_usd),
             total_provider_calls=confirmed.calls + uncertain.calls,
             total_confirmed_cost_usd=str(confirmed.cost_usd), total_uncertain_cost_usd=str(uncertain.cost_usd),
             total_confirmed_input_tokens=confirmed.input_tokens, total_uncertain_input_tokens=uncertain.input_tokens,

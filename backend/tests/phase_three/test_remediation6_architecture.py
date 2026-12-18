@@ -119,8 +119,9 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
     import sys
     spy = _SpyBedrock()
     svc = sys.modules["modules.documents.documents_router"].documents_service
-    monkeypatch.setattr(svc, "odl_extractor", real_extractor)
-    monkeypatch.setattr(svc, "s3_client", s3_transport)
+    monkeypatch.setenv("PHASE3_USE_ODL", "true")
+    monkeypatch.setattr(svc, "odl_extractor", None)
+    monkeypatch.setattr(svc, "s3_client", None)
     monkeypatch.setattr(svc, "s3_bucket", "test-odl-bucket")
     monkeypatch.setattr(svc, "titan_client", spy)
     monkeypatch.setattr(svc, "aws_client", fake_aws)
@@ -447,6 +448,128 @@ def test_semantic_verification_causal_consequence_temporal_circular_and_meta_con
     # Contradicted verdict is rejected
     v_con = BoundedSemanticVerifier(_StubSemClient("contradicted", "The backup service stops working because its database becomes unreachable.", causal=True), ledger=ledger)
     assert v_con.verify(r_fail, ev_para, "ws_1") == (None, "contradicted")
+
+    # 3 P0 Negative Controls (worker schedule != fail, retry interval != default timeout, 4 concurrent tasks != 4 permitted retries)
+    r_worker = decompose_query("Why does the worker fail?").requirements[0]
+    ev_worker = _ev("The worker starts automatically because of its cron schedule.")
+    assert verify_claim(r_worker, ev_worker, "ws_1") is None
+    v_worker = BoundedSemanticVerifier(
+        _StubSemClient("supported", "The worker starts automatically because of its cron schedule.", causal=True),
+        ledger=ledger,
+    )
+    # Even with claimed_predicate="starts", mismatched effect is rejected
+    assert BoundedSemanticVerifier(
+        type("_C", (), {"verify": lambda _s, **_k: {"verdict": "supported", "supporting_span": "The worker starts automatically because of its cron schedule.", "claimed_predicate": "starts", "causal_relation_present": True, "polarity": "affirmative"}})(),
+        ledger=ledger,
+    ).verify(r_worker, ev_worker, "ws_1") == (None, "insufficient")
+
+    r_to = decompose_query("What is the default timeout?").requirements[0]
+    ev_to = _ev("The retry interval is 500 milliseconds by default.")
+    assert verify_claim(r_to, ev_to, "ws_1") is None
+    assert v_ok.verify(r_to, ev_to, "ws_1") == (None, "insufficient")
+
+    r_ret = decompose_query("How many retries are permitted?").requirements[0]
+    ev_ret = _ev("The worker pool runs four concurrent tasks.")
+    assert verify_claim(r_ret, ev_ret, "ws_1") is None
+    assert v_ok.verify(r_ret, ev_ret, "ws_1") == (None, "insufficient")
+
+
+def test_coordinator_semantic_verifier_end_to_end_answer_and_telemetry(tmp_path: Path):
+    from phase2.indexing import BM25LexicalIndexStore, QdrantDenseIndexStore
+    from phase2.knowledge_map import KnowledgeMapStore
+    from phase2.pipeline import CombinedBaselinePipeline
+    from phase3.synthesis_contracts import Slice5QueryRequest
+    from src.api.boundary_adapters import build_phase3_retriever
+    from tests.phase_three.test_slice3_retrieval import _publish_pdf_with_dense, _unit_vec
+
+    store_root = tmp_path / "phase3_store"
+    store_root.mkdir(parents=True, exist_ok=True)
+    commits = PublicationCommitStore(store_root / "commits.sqlite")
+    kmap = KnowledgeMapStore(store_root / "kmap.sqlite")
+    lexical = BM25LexicalIndexStore(path=store_root / "bm25")
+    dense = QdrantDenseIndexStore(path=store_root / "qdrant")
+    cache_path = tmp_path / "titan_cache.json"
+    boundary = SQLiteWorkspaceBoundaryRepository(tmp_path / "boundary.sqlite")
+    boundary.create_workspace("WS 1", "u1", workspace_id="ws_1")
+    auth = TrustedAuthContext(authorized_workspace_id="ws_1", principal_id="u1", access_policy_version="1")
+    try:
+        pipeline = CombinedBaselinePipeline(
+            commit_store=commits,
+            knowledge_map=kmap,
+            lexical_store=lexical,
+            dense_store=dense,
+            embedding_cache_path=cache_path,
+        )
+        _publish_pdf_with_dense(
+            pipeline,
+            tmp_path / "docs",
+            cache_path,
+            workspace_id="ws_1",
+            doc_id="backup_doc",
+            filename="backup_doc.pdf",
+            md="# Backup Service\n\nThe backup service stops working because its database becomes unreachable.",
+            blocks=[
+                {"id": "b1", "type": "heading", "level": 1, "page": 1, "content": "Backup Service", "status": "evidence"},
+                {
+                    "id": "b2",
+                    "type": "paragraph",
+                    "page": 1,
+                    "content": "The backup service stops working because its database becomes unreachable.",
+                    "status": "evidence",
+                },
+            ],
+            vectors_by_substring={},
+            default_vec=_unit_vec(0),
+        )
+    finally:
+        commits.close()
+        kmap.close()
+        if hasattr(dense, "close"):
+            dense.close()
+        elif hasattr(dense, "_client") and hasattr(dense._client, "close"):
+            dense._client.close()
+
+    class _SemStub:
+        def verify(self, *, question: str, evidence_text: str):
+            return {
+                "verdict": "supported",
+                "supporting_span": "The backup service stops working because its database becomes unreachable.",
+                "claimed_entity": "backup service",
+                "claimed_predicate": "stops working",
+                "polarity": "affirmative",
+                "causal_relation_present": True,
+                "input_tokens": 30,
+                "output_tokens": 15,
+            }
+
+    # Disabled by default -> deterministic abstention
+    ret_off = build_phase3_retriever(store_root, boundary_repo=boundary)
+    try:
+        res_off = ret_off.execute(auth, Slice5QueryRequest(query="Why does the backup service fail?"))
+        assert res_off.status == "insufficient_evidence"
+        assert res_off.telemetry.semantic_calls == 0
+    finally:
+        ret_off._slice4._slice3.dense.client.close()
+
+    # Enabled via feature flag -> grounded answer with canonical citation + semantic telemetry
+    ret_on = build_phase3_retriever(
+        store_root,
+        boundary_repo=boundary,
+        enable_semantic_verifier=True,
+        semantic_verifier_client=_SemStub(),
+    )
+    try:
+        res_on = ret_on.execute(auth, Slice5QueryRequest(query="Why does the backup service fail?"))
+        assert res_on.status == "answered"
+        assert len(res_on.claims) == 1
+        assert "database becomes unreachable" in res_on.rendered_answer
+        assert len(res_on.citations) == 1
+        assert res_on.telemetry.semantic_calls == 1
+        assert res_on.telemetry.semantic_input_tokens == 30
+        assert res_on.telemetry.semantic_output_tokens == 15
+        assert res_on.telemetry.total_provider_calls == 1
+    finally:
+        ret_on._slice4._slice3.dense.client.close()
 
 
 def test_http_txt_and_log_live_titan_embedding_and_shared_budget(

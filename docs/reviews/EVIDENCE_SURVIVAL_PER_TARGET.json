@@ -1,0 +1,1493 @@
+{
+  "corpus": "frozen_original_questions",
+  "answerable_targets": 60,
+  "targets": [
+    {
+      "case_id": "Q01",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 1,
+          "evidence_type": "narrative",
+          "anchors": [
+            "grouped-query attention",
+            "GQA",
+            "sliding window attention",
+            "SWA"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q02",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 2,
+          "evidence_type": "narrative",
+          "anchors": [
+            "Apache 2.0",
+            "vLLM",
+            "SkyPilot",
+            "Hugging Face"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": true,
+      "valid_partial_answer": false,
+      "status": "answered",
+      "reason": null
+    },
+    {
+      "case_id": "Q03",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "evidence_type": "narrative",
+          "anchors": [
+            "Pre-fill and Chunking",
+            "chunk",
+            "window size"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q04",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "narrative",
+          "anchors": [
+            "175 unsafe prompts",
+            "100%",
+            "harmful"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q05",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "narrative",
+          "anchors": [
+            "limited parameter count",
+            "knowledge",
+            "compress"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q06",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 6,
+          "evidence_type": "narrative",
+          "anchors": [
+            "kill 1234",
+            "PID",
+            "Linux process"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": true,
+      "status": "answered",
+      "reason": null
+    },
+    {
+      "case_id": "Q07",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 1,
+          "evidence_type": "narrative",
+          "anchors": [
+            "longer-run projections",
+            "converge",
+            "appropriate monetary policy"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q08",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 17,
+          "evidence_type": "narrative",
+          "anchors": [
+            "Forecast Uncertainty",
+            "imperfect descriptions",
+            "alternative possibilities"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q09",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 16,
+          "evidence_type": "narrative",
+          "anchors": [
+            "70 percent probability",
+            "2004 through 2023",
+            "root mean squared error"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q10",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 1,
+          "evidence_type": "narrative",
+          "anchors": [
+            "DOES NOT CONTAIN ANY TAX FORMS",
+            "Form 1040"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q11",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "narrative",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,575",
+            "married filing jointly"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q12",
+      "category": "narrative_paraphrase",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 16,
+          "evidence_type": "narrative",
+          "anchors": [
+            "EIC Worksheet",
+            "qualifying children",
+            "valid SSNs"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q13",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "2,975",
+            "3,000",
+            "299"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q14",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "3,000",
+            "3,050",
+            "303"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q15",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 6,
+          "evidence_type": "table",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,807",
+            "2,575",
+            "2,708"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,807",
+            "2,575"
+          ],
+          "grade": 1
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q16",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 6,
+          "evidence_type": "table",
+          "anchors": [
+            "25,200",
+            "25,250",
+            "2,795",
+            "2,563",
+            "2,696"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "25,200",
+            "25,250",
+            "2,795",
+            "2,563"
+          ],
+          "grade": 1
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q17",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 16,
+          "evidence_type": "table",
+          "anchors": [
+            "2,400",
+            "2,450",
+            "186",
+            "825",
+            "970",
+            "1,091"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q18",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 16,
+          "evidence_type": "table",
+          "anchors": [
+            "2,450",
+            "2,500",
+            "189",
+            "842",
+            "990",
+            "1,114"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q19",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "60.1%",
+            "81.3%",
+            "52.2%"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q20",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "44.4%",
+            "77.1%",
+            "11.6%"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q21",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "55.6%",
+            "80.7%",
+            "34.3%"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q22",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Change in real GDP",
+            "2.5",
+            "2.1",
+            "2.0",
+            "1.9",
+            "1.8"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q23",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Unemployment rate",
+            "4.2",
+            "4.3"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q24",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "PCE inflation",
+            "2.4",
+            "2.5",
+            "2.1",
+            "2.0"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q25",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Federal funds rate",
+            "4.4",
+            "3.9",
+            "3.4",
+            "3.1",
+            "3.0"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q26",
+      "category": "exact_table_value",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 16,
+          "evidence_type": "table",
+          "anchors": [
+            "Table 2",
+            "0.8",
+            "1.7",
+            "2.1",
+            "2.3"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q27",
+      "category": "formula",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "evidence_type": "formula",
+          "anchors": [
+            "W = 4",
+            "i mod W"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q28",
+      "category": "formula",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 2,
+          "evidence_type": "formula",
+          "anchors": [
+            "Sliding Window Attention",
+            "window"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q29",
+      "category": "formula",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "formula",
+          "anchors": [
+            "6.84",
+            "0.07",
+            "6.58",
+            "0.05"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q30",
+      "category": "formula",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "formula",
+          "anchors": [
+            "6.38",
+            "0.07",
+            "Llama 2 system prompt"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q31",
+      "category": "formula",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 16,
+          "evidence_type": "formula",
+          "anchors": [
+            "root mean squared error",
+            "Short-term interest rates",
+            "0.1",
+            "1.4",
+            "2.0",
+            "2.3"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q32",
+      "category": "formula",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 16,
+          "evidence_type": "formula",
+          "anchors": [
+            "Unemployment rate",
+            "0.1",
+            "1.1",
+            "1.6",
+            "2.0"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q33",
+      "category": "figure",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 2,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 1",
+            "Sliding Window Attention"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q34",
+      "category": "figure",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 2",
+            "Rolling buffer cache",
+            "orange"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q35",
+      "category": "figure",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 3,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 3",
+            "attention mask",
+            "cache",
+            "chunk"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q36",
+      "category": "figure",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 4",
+            "Performance of Mistral 7B"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q37",
+      "category": "figure",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 5",
+            "MMLU",
+            "commonsense reasoning"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q38",
+      "category": "figure",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 7,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 6",
+            "Human evaluation"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q39",
+      "category": "figure",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 3,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 1",
+            "Medians",
+            "PCE inflation",
+            "Unemployment rate"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q40",
+      "category": "figure",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 4,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 2",
+            "appropriate monetary policy"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q41",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "world_bank_population": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q42",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "world_bank_population": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q43",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "world_bank_population": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q44",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "world_bank_population": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": true,
+      "valid_partial_answer": false,
+      "status": "answered",
+      "reason": null
+    },
+    {
+      "case_id": "Q45",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "unseen_gdp": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q46",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "unseen_gdp": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q47",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "unseen_gdp": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q48",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "unseen_gdp": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": true,
+      "status": "answered",
+      "reason": null
+    },
+    {
+      "case_id": "Q49",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "unseen_sp500": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q50",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "unseen_sp500": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q51",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "unseen_sp500": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q52",
+      "category": "csv_schema_or_row",
+      "document_judgments": {
+        "unseen_sp500": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q53",
+      "category": "ambiguous",
+      "document_judgments": {
+        "world_bank_population": 2,
+        "unseen_gdp": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q54",
+      "category": "ambiguous",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Longer run",
+            "1.8",
+            "4.2",
+            "2.0",
+            "3.0"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 1,
+          "evidence_type": "narrative",
+          "anchors": [
+            "longer-run projections"
+          ],
+          "grade": 1
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.5,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": true,
+      "status": "answered",
+      "reason": null
+    },
+    {
+      "case_id": "Q55",
+      "category": "ambiguous",
+      "document_judgments": {
+        "irs_tax_tables": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 6,
+          "evidence_type": "table",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,807",
+            "2,575",
+            "2,708"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "25,300",
+            "25,350",
+            "2,575"
+          ],
+          "grade": 1
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 1.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q56",
+      "category": "ambiguous",
+      "document_judgments": {
+        "unseen_mistral_7b": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 4,
+          "evidence_type": "table",
+          "anchors": [
+            "MMLU",
+            "60.1%",
+            "55.6%",
+            "44.4%"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_mistral_7b",
+          "page": 5,
+          "evidence_type": "figure",
+          "anchors": [
+            "Figure 5",
+            "MMLU"
+          ],
+          "grade": 1
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "clarification_required",
+      "reason": null
+    },
+    {
+      "case_id": "Q57",
+      "category": "cross_document",
+      "document_judgments": {
+        "world_bank_population": 2,
+        "unseen_gdp": 2
+      },
+      "evidence_judgments": [],
+      "doc_recall_at_5": 0.0,
+      "evidence_recall_at_5": null,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q58",
+      "category": "cross_document",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2,
+        "unseen_gdp": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Change in real GDP",
+            "2.5"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 0.5,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q59",
+      "category": "cross_document",
+      "document_judgments": {
+        "unseen_fomc_sep_20241218": 2,
+        "unseen_sp500": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "PCE inflation",
+            "2.4"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 0.5,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    },
+    {
+      "case_id": "Q60",
+      "category": "cross_document",
+      "document_judgments": {
+        "irs_tax_tables": 2,
+        "unseen_fomc_sep_20241218": 2
+      },
+      "evidence_judgments": [
+        {
+          "document_id": "irs_tax_tables",
+          "page": 3,
+          "evidence_type": "table",
+          "anchors": [
+            "2024",
+            "Tax Table"
+          ],
+          "grade": 2
+        },
+        {
+          "document_id": "unseen_fomc_sep_20241218",
+          "page": 2,
+          "evidence_type": "table",
+          "anchors": [
+            "Table 1",
+            "2024"
+          ],
+          "grade": 2
+        }
+      ],
+      "doc_recall_at_5": 1.0,
+      "evidence_recall_at_5": 0.0,
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "status": "insufficient_evidence",
+      "reason": null
+    }
+  ]
+}

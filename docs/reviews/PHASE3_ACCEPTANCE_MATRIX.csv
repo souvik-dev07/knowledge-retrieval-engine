@@ -1,0 +1,5 @@
+criterion,status,measured_evidence,blocker
+Production ODL + S3 factory,PASS_OFFLINE,PHASE3_USE_ODL + AWSClient supplies S3 and PDFExtractor,Live Lambda approval
+TXT/LOG/CSV/PDF publication & Titan budget,PASS_OFFLINE,7/7 tests in test_remediation6_architecture.py; shared bash.10 PersistentUsageLedger,Live Bedrock approval
+Semantic verifier & coordinator claim atoms,PASS_OFFLINE,"9/9 adversarial controls; Slice5Retriever f""{doc}:{ev}"" fixed",Live semantic verifier approval
+10-arm diagnostic ablation,PASS_OFFLINE,Frozen Doc R@5=0.758065 Ev R@5=0.302083; Blind 2/7; 0 FP,Live Dense/reranker evaluation
