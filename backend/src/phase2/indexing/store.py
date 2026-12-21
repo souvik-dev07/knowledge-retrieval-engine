@@ -50,23 +50,44 @@ def _build_filter(
     return qmodels.Filter(must=must)
 
 
+_LOCAL_QDRANT_CLIENTS: dict[Path, tuple[QdrantClient, RLock]] = {}
+_LOCAL_QDRANT_GUARD = Lock()
+
+
+def _shared_local_qdrant(base: Path) -> tuple[QdrantClient, RLock]:
+    key = base.resolve()
+    with _LOCAL_QDRANT_GUARD:
+        cached = _LOCAL_QDRANT_CLIENTS.get(key)
+        if cached is not None:
+            client, lock = cached
+            inner = getattr(client, "_client", None)
+            flock = getattr(inner, "_flock_file", None)
+            if flock is not None and not getattr(flock, "closed", False):
+                return client, lock
+        client = QdrantClient(path=str(base))
+        lock = RLock()
+        _LOCAL_QDRANT_CLIENTS[key] = (client, lock)
+        return client, lock
+
+
 class QdrantDenseIndexStore:
     """Dense vector store backed by QdrantClient with atomic generation switching."""
 
     def __init__(self, client: QdrantClient | None = None, *, path: Path | str | None = None) -> None:
         self._registry_path: Path | None = None
+        shared_lock: RLock | None = None
         if client is not None:
             self.client = client
         elif path is not None:
             base = Path(path)
             base.mkdir(parents=True, exist_ok=True)
-            self.client = QdrantClient(path=str(base))
+            self.client, shared_lock = _shared_local_qdrant(base)
             self._registry_path = base / "active_generations.json"
         else:
             self.client = QdrantClient(":memory:")
 
         self._registry_lock = Lock()
-        self._client_lock = RLock()
+        self._client_lock = shared_lock or RLock()
         self._doc_locks: dict[tuple[str, str], RLock] = {}
         self._active_generations: dict[tuple[str, str], str] = {}
         if self._registry_path is not None and self._registry_path.is_file():

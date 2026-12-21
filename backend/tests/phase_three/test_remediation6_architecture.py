@@ -474,6 +474,91 @@ def test_semantic_verification_causal_consequence_temporal_circular_and_meta_con
     assert v_ok.verify(r_ret, ev_ret, "ws_1") == (None, "insufficient")
 
 
+def test_semantic_verifier_reconciles_parent_budget_tokens_and_deadline():
+    import time
+    from decimal import Decimal
+    from aws.payroll import Scope, Usage, UsageLedger
+    from phase3.contracts import CitationRef, EvidencePassage, HydratedEvidence
+    from phase3.planner import decompose_query
+    from phase3.semantic_verifier import BoundedSemanticVerifier
+
+    class _CountingClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def verify(self, *, question: str, evidence_text: str):
+            self.calls += 1
+            return {
+                "verdict": "supported",
+                "supporting_span": evidence_text,
+                "claimed_entity": "backup service",
+                "claimed_predicate": "fails",
+                "polarity": "affirmative",
+                "causal_relation_present": True,
+                "input_tokens": 20,
+                "output_tokens": 30,
+            }
+
+    req = decompose_query("Why does the backup service fail?").requirements[0]
+    cit = CitationRef(
+        citation_id="cit_1",
+        document_id="doc_sem",
+        evidence_id="ev_1",
+        block_id="blk_1",
+        page_start=1,
+        page_end=1,
+        artifact_sha256="sha",
+        passage_sha256="psha",
+        publication_id="pub_1",
+        source_version="1",
+        published_version="1",
+    )
+    txt = "The backup service stops working because its database becomes unreachable."
+    ev = HydratedEvidence(
+        requirement_id=req.id,
+        document_id="doc_sem",
+        evidence_id="ev_1",
+        input_id="in_1",
+        evidence_type="narrative",
+        pages=(1,),
+        text=txt,
+        passages=(EvidencePassage(evidence_id="ev_1", document_id="doc_sem", role="primary", text=txt, citation=cit),),
+        citations=(cit,),
+    )
+
+    # 1. Output token reservation is 256 (matching maxTokens=256), so a 200-token cap fails closed before dispatch.
+    ledger1 = UsageLedger()
+    c1 = _CountingClient()
+    v1 = BoundedSemanticVerifier(
+        c1, ledger=ledger1,
+        budget=Usage(calls=5, input_tokens=5000, output_tokens=200, cost_usd=Decimal("0.05")),
+    )
+    assert v1.verify_with_telemetry(req, ev, "ws_b")[1] == "insufficient"
+    assert c1.calls == 0
+
+    # 2. Parent query scope enforces shared query budget exhaustion across semantic verification.
+    ledger2 = UsageLedger()
+    parent = Scope("ws_b", "phase3_query:q_1")
+    ledger2.configure(parent, Usage(calls=1, input_tokens=5000, output_tokens=500, cost_usd=Decimal("0.05")))
+    c2 = _CountingClient()
+    v2 = BoundedSemanticVerifier(c2, ledger=ledger2)
+    out_ev, verdict, c_u, _, _ = v2.verify_with_telemetry(req, ev, "ws_b", parent_scope=parent)
+    assert verdict == "supported" and out_ev is not None and c_u.calls == 1
+    assert c2.calls == 1
+    # Second call exceeds parent calls=1 limit and fails closed without dispatching.
+    out_ev2, verdict2, _, _, _ = v2.verify_with_telemetry(req, ev, "ws_b", parent_scope=parent)
+    assert out_ev2 is None and verdict2 == "insufficient"
+    assert c2.calls == 1
+
+    # 3. Expired deadline fails closed without accepting verdict.
+    ledger3 = UsageLedger()
+    c3 = _CountingClient()
+    v3 = BoundedSemanticVerifier(c3, ledger=ledger3)
+    out_ev3, verdict3, _, _, _ = v3.verify_with_telemetry(req, ev, "ws_b", deadline=time.monotonic() - 0.1)
+    assert out_ev3 is None and verdict3 == "insufficient"
+    assert c3.calls == 0
+
+
 def test_coordinator_semantic_verifier_end_to_end_answer_and_telemetry(tmp_path: Path):
     from phase2.indexing import BM25LexicalIndexStore, QdrantDenseIndexStore
     from phase2.knowledge_map import KnowledgeMapStore

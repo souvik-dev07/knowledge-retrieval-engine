@@ -214,8 +214,13 @@ class Slice5Retriever:
                 for cand in result.evidence:
                     if cand.requirement_id != req_id:
                         continue
+                    parent_scope = (
+                        scope
+                        if budget_error is None and getattr(self.semantic_verifier, "_ledger", None) is self.ledger
+                        else None
+                    )
                     v_ev, verdict, c_u, u_u, s_ms = self.semantic_verifier.verify_with_telemetry(
-                        req, cand, workspace, deadline=deadline,
+                        req, cand, workspace, deadline=deadline, parent_scope=parent_scope,
                     )
                     sem_confirmed = sem_confirmed + c_u
                     sem_uncertain = sem_uncertain + u_u

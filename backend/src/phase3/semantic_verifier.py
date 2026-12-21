@@ -103,6 +103,7 @@ class BoundedSemanticVerifier:
         workspace_id: str | None,
         *,
         deadline: float | None = None,
+        parent_scope: Scope | None = None,
     ) -> tuple[HydratedEvidence | None, SemanticVerdict, Usage, Usage, float]:
         t0 = time.monotonic()
         if deadline is not None and t0 >= deadline:
@@ -111,14 +112,17 @@ class BoundedSemanticVerifier:
         if primary is None or not primary.text.strip():
             return None, "insufficient", Usage(), Usage(), 0.0
 
-        scope = Scope(workspace_id or "default", self._scope_id)
+        if parent_scope is not None:
+            scope = Scope(parent_scope.workspace_id, f"{parent_scope.job_id}:{self._scope_id}")
+        else:
+            scope = Scope(workspace_id or "default", self._scope_id)
         try:
             self._ledger.snapshot(scope)
         except KeyError:
-            self._ledger.configure(scope, self._budget)
+            self._ledger.configure(scope, self._budget, parent=parent_scope)
 
         est_in = max(1, len((req.text + primary.text).encode("utf-8")) // 4)
-        reservation = self._pricing.usage(est_in, 128)
+        reservation = self._pricing.usage(est_in, 256)
         ticket = None
         actual = None
         confirmed_usage = Usage()
@@ -140,6 +144,8 @@ class BoundedSemanticVerifier:
                 self._ledger._settle(scope, ticket, actual)
 
         elapsed_ms = (time.monotonic() - t0) * 1000.0
+        if deadline is not None and time.monotonic() >= deadline:
+            return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
         try:
             parsed = SemanticVerdictResponse(
                 verdict=raw["verdict"],

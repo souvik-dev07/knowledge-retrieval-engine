@@ -1,0 +1,38 @@
+{
+  "executed": false,
+  "paid_calls": 0,
+  "laya_enabled": false,
+  "region": "ap-south-1",
+  "observed_local_pdf_admitted_inputs": 13,
+  "observed_local_pdf_token_upper_bound": 5091,
+  "local_artifact_only_document_embedding_estimate_usd": "0.00010182",
+  "proposed_usage_ceiling": {
+    "ODL_invocations": 2,
+    "ODL_memory_MiB": 3008,
+    "ODL_billed_seconds_per_invocation": 120,
+    "document_embedding_calls": 200,
+    "document_embedding_tokens": 1638400,
+    "query_embedding_calls": 10,
+    "query_embedding_tokens": 40960,
+    "selective_repair_calls": 4,
+    "synthesis_calls": 10,
+    "optional_paid_verification_calls": 0,
+    "retries": 0
+  },
+  "conditional_stage_usd": {
+    "native_ODL": "0.0141004000",
+    "selective_repair": "0.002496",
+    "document_embedding": "0.032768",
+    "query_embedding": "0.0008192",
+    "synthesis": "0.00364",
+    "S3_operations_and_storage_allowance": "0.001"
+  },
+  "conditional_total_usd": "0.0548236000",
+  "approval_required": true,
+  "preflight_required": [
+    "Verify deployed ODL billed timeout, memory, retries, regional rates and S3 lifecycle before treating this envelope as enforceable",
+    "Stop after extraction and repair, validate the native manifest, and recompute admitted document embedding tokens before dispatch",
+    "Native visual fidelity, live provider latency and quotas are unqualified",
+    "Dataset schema discovery remains lexical in this pipeline"
+  ]
+}
