@@ -16,7 +16,7 @@ RequirementIntent = Literal["lookup", "definition", "cause", "action", "numeric"
 CoverageStatus = Literal["supported", "missing", "unavailable", "unsupported", "ambiguous", "over_budget", "conflicting"]
 QueryStatus = Literal["answered", "partial", "insufficient_evidence", "unavailable"]
 RetrievalRoute = Literal["bm25", "dense", "hybrid_rrf", "adaptive"]
-EffectiveRoute = Literal["bm25", "dense", "hybrid_rrf", "dense_with_bm25_fallback", "dataset_discovery_only", "none"]
+EffectiveRoute = Literal["bm25", "dense", "hybrid_rrf", "dense_with_bm25_fallback", "canonical", "dataset_discovery_only", "none"]
 EmbeddingStatus = Literal["not_needed", "ok", "cached", "budget_exceeded", "throttled", "unavailable", "invalid"]
 
 

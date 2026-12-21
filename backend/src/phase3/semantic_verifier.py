@@ -121,7 +121,7 @@ class BoundedSemanticVerifier:
         except KeyError:
             self._ledger.configure(scope, self._budget, parent=parent_scope)
 
-        est_in = max(1, len((req.text + primary.text).encode("utf-8")) // 4)
+        est_in = max(1, (len((req.text + primary.text).encode("utf-8")) + 400) // 4)
         reservation = self._pricing.usage(est_in, 256)
         ticket = None
         actual = None

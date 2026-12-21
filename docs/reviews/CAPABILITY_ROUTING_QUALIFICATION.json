@@ -1,0 +1,195 @@
+{
+  "paid_calls": 0,
+  "laya_enabled": false,
+  "historical_bm25_vs_fresh_bm25": {
+    "historical": {
+      "doc_recall_at_5": 0.758065,
+      "strict_typed_evidence_recall_at_5": 0.302083,
+      "grounded_answers": 2
+    },
+    "fresh": {
+      "doc_recall_at_5": 0.0,
+      "strict_typed_evidence_recall_at_5": 0.0,
+      "grounded_answers": 0
+    }
+  },
+  "dense_separation_historical": {
+    "pure_dense_reqs": 5,
+    "lexical_fallback_reqs": 63
+  },
+  "dense_separation_fresh": {
+    "bm25": 68
+  },
+  "csv_deterministic_binding": [
+    {
+      "case_id": "Q41",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q42",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q43",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q44",
+      "status": "answered",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q45",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q46",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q47",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q48",
+      "status": "answered",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q49",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q50",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q51",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    },
+    {
+      "case_id": "Q52",
+      "status": "insufficient_evidence",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "doc_r5": null,
+      "ev_r5": null
+    }
+  ],
+  "csv_kmap_planner_disabled_by_default": [
+    {
+      "case_id": "Q41",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q42",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q43",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q44",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q45",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q46",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q47",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q48",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q49",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q50",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q51",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    },
+    {
+      "case_id": "Q52",
+      "status": "disabled",
+      "reason": "feature_flag_disabled",
+      "stub_calls": 0
+    }
+  ]
+}

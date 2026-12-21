@@ -201,7 +201,12 @@ class Slice5Retriever:
         sem_confirmed = Usage()
         sem_uncertain = Usage()
         sem_ms = 0.0
-        if self.semantic_verifier is not None and result.status != "unavailable" and monotonic() < deadline:
+        if (
+            self.semantic_verifier is not None
+            and budget_error is None
+            and result.status != "unavailable"
+            and monotonic() < deadline
+        ):
             cov_by_id = {c.requirement_id: c for c in raw_coverage}
             req_by_id = {r.id: r for r in result.plan.requirements}
             extra_claims = list(claim_evidence)

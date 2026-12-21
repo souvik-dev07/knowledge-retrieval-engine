@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from threading import Lock, RLock
 from typing import Any
@@ -50,24 +50,39 @@ def _build_filter(
     return qmodels.Filter(must=must)
 
 
-_LOCAL_QDRANT_CLIENTS: dict[Path, tuple[QdrantClient, RLock]] = {}
+@dataclass
+class _SharedLocalQdrantState:
+    client: QdrantClient
+    client_lock: RLock = field(default_factory=RLock)
+    registry_lock: Lock = field(default_factory=Lock)
+    doc_locks: dict[tuple[str, str], RLock] = field(default_factory=dict)
+    active_generations: dict[tuple[str, str], str] = field(default_factory=dict)
+    refcount: int = 0
+
+
+_LOCAL_QDRANT_STATES: dict[Path, _SharedLocalQdrantState] = {}
 _LOCAL_QDRANT_GUARD = Lock()
 
 
-def _shared_local_qdrant(base: Path) -> tuple[QdrantClient, RLock]:
+def _shared_local_qdrant(base: Path, registry_path: Path) -> _SharedLocalQdrantState:
     key = base.resolve()
     with _LOCAL_QDRANT_GUARD:
-        cached = _LOCAL_QDRANT_CLIENTS.get(key)
-        if cached is not None:
-            client, lock = cached
-            inner = getattr(client, "_client", None)
+        state = _LOCAL_QDRANT_STATES.get(key)
+        if state is not None:
+            inner = getattr(state.client, "_client", None)
             flock = getattr(inner, "_flock_file", None)
             if flock is not None and not getattr(flock, "closed", False):
-                return client, lock
+                state.refcount += 1
+                return state
         client = QdrantClient(path=str(base))
-        lock = RLock()
-        _LOCAL_QDRANT_CLIENTS[key] = (client, lock)
-        return client, lock
+        active: dict[tuple[str, str], str] = {}
+        if registry_path.is_file():
+            raw = json.loads(registry_path.read_text(encoding="utf-8"))
+            for row in raw.get("active_generations", []):
+                active[(str(row["workspace_id"]), str(row["document"]))] = str(row["generation"])
+        state = _SharedLocalQdrantState(client=client, active_generations=active, refcount=1)
+        _LOCAL_QDRANT_STATES[key] = state
+        return state
 
 
 class QdrantDenseIndexStore:
@@ -75,25 +90,53 @@ class QdrantDenseIndexStore:
 
     def __init__(self, client: QdrantClient | None = None, *, path: Path | str | None = None) -> None:
         self._registry_path: Path | None = None
-        shared_lock: RLock | None = None
+        self._shared_key: Path | None = None
         if client is not None:
             self.client = client
+            self._registry_lock = Lock()
+            self._client_lock = RLock()
+            self._doc_locks: dict[tuple[str, str], RLock] = {}
+            self._active_generations: dict[tuple[str, str], str] = {}
         elif path is not None:
             base = Path(path)
             base.mkdir(parents=True, exist_ok=True)
-            self.client, shared_lock = _shared_local_qdrant(base)
             self._registry_path = base / "active_generations.json"
+            self._shared_key = base.resolve()
+            state = _shared_local_qdrant(base, self._registry_path)
+            self.client = state.client
+            self._registry_lock = state.registry_lock
+            self._client_lock = state.client_lock
+            self._doc_locks = state.doc_locks
+            self._active_generations = state.active_generations
         else:
             self.client = QdrantClient(":memory:")
+            self._registry_lock = Lock()
+            self._client_lock = RLock()
+            self._doc_locks = {}
+            self._active_generations = {}
 
-        self._registry_lock = Lock()
-        self._client_lock = shared_lock or RLock()
-        self._doc_locks: dict[tuple[str, str], RLock] = {}
-        self._active_generations: dict[tuple[str, str], str] = {}
-        if self._registry_path is not None and self._registry_path.is_file():
-            raw = json.loads(self._registry_path.read_text(encoding="utf-8"))
-            for row in raw.get("active_generations", []):
-                self._active_generations[(str(row["workspace_id"]), str(row["document"]))] = str(row["generation"])
+        self._closed = False
+
+    def close(self) -> None:
+        """Release this store's reference; close the underlying local Qdrant client when unreferenced."""
+        if self._closed:
+            return
+        self._closed = True
+        if self._shared_key is None:
+            close_fn = getattr(self.client, "close", None)
+            if callable(close_fn):
+                close_fn()
+            return
+        with _LOCAL_QDRANT_GUARD:
+            state = _LOCAL_QDRANT_STATES.get(self._shared_key)
+            if state is None:
+                return
+            state.refcount = max(0, state.refcount - 1)
+            if state.refcount == 0:
+                _LOCAL_QDRANT_STATES.pop(self._shared_key, None)
+                close_fn = getattr(state.client, "close", None)
+                if callable(close_fn):
+                    close_fn()
 
     def document_lock(self, workspace_id: str, document: str) -> RLock:
         with self._registry_lock:
@@ -330,5 +373,4 @@ class QdrantDenseIndexStore:
             ))
         return hits
 
-    def close(self) -> None:
-        self.client.close()
+

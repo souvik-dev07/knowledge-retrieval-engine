@@ -170,3 +170,161 @@ def test_capability_matrix_dense_only_bm25_only_structured_only_and_isolation(tm
         commits.close()
         kmap.close()
         dense.client.close()
+
+
+def test_canonical_only_execution_and_long_lived_qdrant_upload_query_lifecycle(tmp_path: Path):
+    from api.boundary_adapters import build_phase3_retriever
+
+    store_root = tmp_path / "p3_store"
+    boundary = SQLiteWorkspaceBoundaryRepository(store_root / "boundary.sqlite")
+    boundary.create_workspace("Life WS", "u1", workspace_id="ws_life")
+    commits = PublicationCommitStore(store_root / "commits.sqlite")
+    kmap = KnowledgeMapStore(store_root / "kmap.sqlite")
+    cache_path = store_root / "titan_cache.json"
+    auth = TrustedAuthContext(principal_id="u1", authorized_workspace_id="ws_life", access_policy_version="1")
+
+    # 1. Canonical-only publication (no BM25, no Dense)
+    from hashlib import sha256
+    from phase2.chunking.service import ContextAwareChunker
+    from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
+
+    canon_pipe = CombinedBaselinePipeline(commit_store=commits, knowledge_map=kmap, lexical_store=None, dense_store=None)
+    c_dir = tmp_path / "docs" / "canon_doc"
+    c_dir.mkdir(parents=True, exist_ok=True)
+    c_md = "# Policy\n\nERR-5501: Restart worker pool immediately.\n"
+    c_can = {
+        "schema_version": "2.0", "document_id": "canon_doc",
+        "source_version": sha256(b"canon_doc").hexdigest(), "published_version": "pub_c1",
+        "filename": "canon.pdf", "status": "PARTIAL", "unresolved": [],
+        "blocks": [{"id": "b1", "type": "paragraph", "page": 1, "content": "ERR-5501: Restart worker pool immediately.", "status": "evidence"}],
+    }
+    (c_dir / "repaired.md").write_text(c_md, encoding="utf-8")
+    (c_dir / "blocks.json").write_text(json.dumps(c_can), encoding="utf-8")
+    c_chunks = ContextAwareChunker().chunk(c_md, c_can)
+    c_bytes = (json.dumps(c_chunks) + "\n").encode("utf-8")
+    (c_dir / "chunked.json").write_bytes(c_bytes)
+    (c_dir / "embedding_inputs.json").write_bytes(
+        encode_manifest(build_embedding_inputs(c_chunks, artifact_sha256=sha256(c_bytes).hexdigest(), integrity="chunked.json"))
+    )
+    canon_pipe.publish_document(c_dir, workspace_id="ws_life")
+    retriever_c = Slice5Retriever(commits, kmap, BM25LexicalIndexStore(path=store_root / "bm25"), boundary, query_budget=DEFAULT_SHARED_QUERY_BUDGET)
+    res_c = retriever_c.execute(auth, Slice5QueryRequest(query="What should the operator do for ERR-5501?", route="adaptive"))
+    assert res_c.status == "answered"
+    assert res_c.telemetry.retrieval_telemetry.effective_routes.get("req-1") == "canonical"
+
+    # 2. Long-lived retriever sees sequential Dense uploads via shared Qdrant state
+    qdir = store_root / "qdrant"
+    dense_r = QdrantDenseIndexStore(path=qdir)
+    q1 = 'Quote "alpha ring buffer"'
+    q2 = 'Quote "beta ring buffer"'
+    embedder = SavedVectorQueryEmbedder({q1: _unit_vec(2), q2: _unit_vec(3)})
+    long_retriever = build_phase3_retriever(store_root, boundary_repo=boundary, embedder=embedder)
+
+    dense_w1 = QdrantDenseIndexStore(path=qdir)
+    pipe_w1 = CombinedBaselinePipeline(
+        commit_store=commits, knowledge_map=kmap, lexical_store=None, dense_store=dense_w1, embedding_cache_path=cache_path,
+    )
+    _publish_pdf_with_dense(
+        pipe_w1, tmp_path / "docs", cache_path,
+        workspace_id="ws_life", doc_id="d1", filename="d1.pdf",
+        md="# D1\n\nThe alpha ring buffer prevents overflow.",
+        blocks=[{"id": "b1", "type": "paragraph", "page": 1, "content": "The alpha ring buffer prevents overflow.", "status": "evidence"}],
+        vectors_by_substring={"alpha ring buffer": _unit_vec(2)}, default_vec=_unit_vec(2),
+    )
+    assert long_retriever.execute(auth, Slice5QueryRequest(query=q1, route="dense")).status == "answered"
+
+    dense_w2 = QdrantDenseIndexStore(path=qdir)
+    pipe_w2 = CombinedBaselinePipeline(
+        commit_store=commits, knowledge_map=kmap, lexical_store=None, dense_store=dense_w2, embedding_cache_path=cache_path,
+    )
+    _publish_pdf_with_dense(
+        pipe_w2, tmp_path / "docs", cache_path,
+        workspace_id="ws_life", doc_id="d2", filename="d2.pdf",
+        md="# D2\n\nThe beta ring buffer handles bursts.",
+        blocks=[{"id": "b1", "type": "paragraph", "page": 1, "content": "The beta ring buffer handles bursts.", "status": "evidence"}],
+        vectors_by_substring={"beta ring buffer": _unit_vec(3)}, default_vec=_unit_vec(3),
+    )
+    assert long_retriever.execute(auth, Slice5QueryRequest(query=q2, route="dense")).status == "answered"
+
+    dense_w1.close()
+    dense_w2.close()
+    # Long-lived store remains usable after writer close!
+    assert long_retriever.execute(auth, Slice5QueryRequest(query=q2, route="dense")).status == "answered"
+    dense_r.close()
+    if long_retriever._slice4._slice3.dense is not None:
+        long_retriever._slice4._slice3.dense.close()
+    commits.close()
+    kmap.close()
+
+
+def test_factory_shared_ledger_and_semantic_rejects_budget_error(tmp_path: Path):
+    from api.boundary_adapters import build_phase3_retriever
+    from phase3.semantic_verifier import BoundedSemanticVerifier
+
+    store_root = tmp_path / "p3_ledger"
+    (store_root / "qdrant").mkdir(parents=True, exist_ok=True)
+    boundary = SQLiteWorkspaceBoundaryRepository(store_root / "boundary.sqlite")
+    boundary.create_workspace("Led WS", "u1", workspace_id="ws_led")
+    commits = PublicationCommitStore(store_root / "commits.sqlite")
+    kmap = KnowledgeMapStore(store_root / "kmap.sqlite")
+    lexical = BM25LexicalIndexStore(path=store_root / "bm25")
+    from hashlib import sha256
+    from phase2.chunking.service import ContextAwareChunker
+    from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
+
+    pipe = CombinedBaselinePipeline(commit_store=commits, knowledge_map=kmap, lexical_store=lexical, dense_store=None)
+    a_dir = tmp_path / "docs" / "doc_a"
+    a_dir.mkdir(parents=True, exist_ok=True)
+    a_md = "# A\n\nThe backup service stops working because its database becomes unreachable.\n"
+    a_can = {
+        "schema_version": "2.0", "document_id": "doc_a",
+        "source_version": sha256(b"doc_a").hexdigest(), "published_version": "pub_a1",
+        "filename": "a.pdf", "status": "PARTIAL", "unresolved": [],
+        "blocks": [{"id": "b1", "type": "paragraph", "page": 1, "content": "The backup service stops working because its database becomes unreachable.", "status": "evidence"}],
+    }
+    (a_dir / "repaired.md").write_text(a_md, encoding="utf-8")
+    (a_dir / "blocks.json").write_text(json.dumps(a_can), encoding="utf-8")
+    a_chunks = ContextAwareChunker().chunk(a_md, a_can)
+    a_bytes = (json.dumps(a_chunks) + "\n").encode("utf-8")
+    (a_dir / "chunked.json").write_bytes(a_bytes)
+    (a_dir / "embedding_inputs.json").write_bytes(
+        encode_manifest(build_embedding_inputs(a_chunks, artifact_sha256=sha256(a_bytes).hexdigest(), integrity="chunked.json"))
+    )
+    pipe.publish_document(a_dir, workspace_id="ws_led")
+
+    class _SpySemClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def verify(self, *, question: str, evidence_text: str):
+            self.calls += 1
+            return {"verdict": "supported", "supporting_span": evidence_text}
+
+    spy = _SpySemClient()
+    ret = build_phase3_retriever(
+        store_root,
+        boundary_repo=boundary,
+        titan_client=object(),
+        enable_semantic_verifier=True,
+        semantic_verifier_client=spy,
+    )
+    assert ret.semantic_verifier is not None
+    assert ret.semantic_verifier._ledger is ret.ledger
+    assert ret._slice4._slice3.embedder is not None and ret._slice4._slice3.embedder._ledger is ret.ledger
+
+    # Missing query_budget rejects semantic dispatch cleanly
+    no_budget_ret = Slice5Retriever(
+        commits, kmap, lexical, boundary,
+        query_budget=None,
+        semantic_verifier=BoundedSemanticVerifier(spy, ledger=ret.ledger),
+    )
+    res = no_budget_ret.execute(
+        TrustedAuthContext(principal_id="u1", authorized_workspace_id="ws_led", access_policy_version="1"),
+        Slice5QueryRequest(query="Why does the backup service fail?", route="bm25"),
+    )
+    assert spy.calls == 0
+    assert res.status != "answered"
+    if ret._slice4._slice3.dense is not None:
+        ret._slice4._slice3.dense.close()
+    commits.close()
+    kmap.close()

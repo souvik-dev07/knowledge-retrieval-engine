@@ -46,17 +46,18 @@ def build_phase3_retriever(
         if enable_live_titan is not None
         else os.getenv("PHASE3_ENABLE_LIVE_TITAN", "").lower() == "true"
     )
+    from phase3.provider_budget import shared_provider_ledger
+
+    shared_ledger = shared_provider_ledger(root)
     if embedder is None:
         if titan_client is not None or live_titan:
-            from phase3.provider_budget import shared_provider_ledger
-
             titan = TitanEmbeddingClient(
                 bedrock_client=titan_client,
                 config=TitanEmbeddingConfig(max_attempts=1),
             )
             embedder = TitanQueryEmbedder(
                 titan,
-                ledger=shared_provider_ledger(root),
+                ledger=shared_ledger,
                 query_budget=DEFAULT_SHARED_QUERY_BUDGET,
             )
         else:
@@ -73,20 +74,20 @@ def build_phase3_retriever(
     )
     sem_verifier = None
     if sem_enabled:
-        from phase3.provider_budget import shared_provider_ledger
         from phase3.semantic_verifier import BedrockSemanticVerifierClient, BoundedSemanticVerifier
 
         client_obj = semantic_verifier_client
         if client_obj is None:
             from aws.infra import AWSClient
+            from botocore.config import Config
             from config import settings
             client_obj = BedrockSemanticVerifierClient(
-                AWSClient().bedrock(),
+                AWSClient().bedrock(config=Config(read_timeout=10, connect_timeout=5)),
                 model_id=getattr(settings, "PROD_LLM_MODEL", "apac.amazon.nova-lite-v1:0"),
             )
         sem_verifier = BoundedSemanticVerifier(
             client_obj,
-            ledger=shared_provider_ledger(root),
+            ledger=shared_ledger,
         )
     boundary = boundary_repo or get_workspace_boundary_repo()
     return Slice5Retriever(
@@ -97,6 +98,7 @@ def build_phase3_retriever(
         dense=dense,
         embedder=embedder,
         dataset_provider=provider,
+        ledger=shared_ledger,
         query_budget=DEFAULT_SHARED_QUERY_BUDGET,
         semantic_verifier=sem_verifier,
     )

@@ -1,0 +1,200 @@
+{
+  "archived_sha256_preserved": true,
+  "paid_calls": 0,
+  "missing_live_dependencies": [
+    "ODL Lambda extractor (used degraded offline extract_positioned_pdf for fresh PDFs)",
+    "Bedrock Titan V2 embedding API (reused exact hash-matched cached vectors only; 0 fabricated vectors)",
+    "Bedrock Nova Lite LLM (kept semantic verification and KMap LLM planning disabled by default)"
+  ],
+  "archived": {
+    "irs_tax_tables": {
+      "kind": "pdf",
+      "extraction_mode": "archived_odl_or_positioned",
+      "block_count": 1912,
+      "block_types": {
+        "heading": 8,
+        "image": 1,
+        "paragraph": 737,
+        "list": 443,
+        "list item": 682,
+        "text block": 1,
+        "table": 40
+      },
+      "unresolved_count": 1,
+      "chunk_count": 53,
+      "embedding_inputs_total": 1140,
+      "admitted_count": 128,
+      "excluded_reasons": {
+        "unresolved_canonical_evidence": 2,
+        "source_table_component": 566,
+        "canonical_container": 444
+      },
+      "bm25_indexed_count": 128
+    },
+    "unseen_fomc_sep_20241218": {
+      "kind": "pdf",
+      "extraction_mode": "archived_odl_or_positioned",
+      "block_count": 901,
+      "block_types": {
+        "paragraph": 621,
+        "heading": 6,
+        "caption": 14,
+        "list": 87,
+        "list item": 155,
+        "key_value": 17,
+        "text block": 1
+      },
+      "unresolved_count": 15,
+      "chunk_count": 42,
+      "embedding_inputs_total": 167,
+      "admitted_count": 42,
+      "excluded_reasons": {
+        "source_running_header_footer": 5,
+        "standalone_caption": 14,
+        "canonical_container": 88,
+        "unsupported_evidence_type": 17,
+        "unresolved_canonical_evidence": 1
+      },
+      "bm25_indexed_count": 42
+    },
+    "unseen_mistral_7b": {
+      "kind": "pdf",
+      "extraction_mode": "archived_odl_or_positioned",
+      "block_count": 140,
+      "block_types": {
+        "sidenote": 1,
+        "heading": 13,
+        "caption": 7,
+        "image": 6,
+        "paragraph": 65,
+        "list": 9,
+        "list item": 38,
+        "text block": 1
+      },
+      "unresolved_count": 4,
+      "chunk_count": 18,
+      "embedding_inputs_total": 42,
+      "admitted_count": 18,
+      "excluded_reasons": {
+        "unsupported_evidence_type": 1,
+        "standalone_caption": 7,
+        "unresolved_canonical_evidence": 6,
+        "canonical_container": 10
+      },
+      "bm25_indexed_count": 18
+    }
+  },
+  "fresh": {
+    "irs_tax_tables": {
+      "kind": "pdf",
+      "extraction_mode": "degraded_offline_positioned_pdf",
+      "source_sha256": "fb82d748af260815c65e50591ec69cfb566e9c71ea7589abee06ac7de9a7be09",
+      "block_count": 6843,
+      "block_types": {
+        "paragraph": 6842,
+        "heading": 1
+      },
+      "unresolved_count": 1,
+      "chunk_count": 27,
+      "embedding_inputs_total": 6838,
+      "admitted_count": 27,
+      "excluded_reasons": {
+        "unresolved_canonical_evidence": 6811
+      },
+      "exact_cache_vectors_reused": 2,
+      "bm25_indexed_count": 27,
+      "dense_status": "UNAVAILABLE",
+      "publication_status": "DEGRADED"
+    },
+    "unseen_fomc_sep_20241218": {
+      "kind": "pdf",
+      "extraction_mode": "degraded_offline_positioned_pdf",
+      "source_sha256": "c7db16b2c52b18048bde11ff09721273f542b9344a40aaf3931139c35918448e",
+      "block_count": 849,
+      "block_types": {
+        "paragraph": 848,
+        "heading": 1
+      },
+      "unresolved_count": 1,
+      "chunk_count": 17,
+      "embedding_inputs_total": 849,
+      "admitted_count": 17,
+      "excluded_reasons": {
+        "unresolved_canonical_evidence": 832
+      },
+      "exact_cache_vectors_reused": 0,
+      "bm25_indexed_count": 17,
+      "dense_status": "UNAVAILABLE",
+      "publication_status": "DEGRADED"
+    },
+    "unseen_gdp": {
+      "kind": "csv",
+      "extraction_mode": "deterministic_structured_csv",
+      "source_sha256": "163b0b60d993566b2ab6266e527c0f66d9215660de457d1794c06d0e9fae1c61",
+      "row_count": 14811,
+      "columns": [
+        "Country Name",
+        "Country Code",
+        "Year",
+        "Value"
+      ],
+      "publication_status": "DEGRADED",
+      "dataset_id": "3cbcd9b2a4e41c51dbbd89d06bc84137d7ef1ef9332398777d36bf3f07865995"
+    },
+    "unseen_mistral_7b": {
+      "kind": "pdf",
+      "extraction_mode": "degraded_offline_positioned_pdf",
+      "source_sha256": "dfbac4e7035344b305c947481f2e7e8a02f7a24a563917eb6e47f6591d14c5ae",
+      "block_count": 198,
+      "block_types": {
+        "paragraph": 194,
+        "heading": 4
+      },
+      "unresolved_count": 1,
+      "chunk_count": 19,
+      "embedding_inputs_total": 172,
+      "admitted_count": 19,
+      "excluded_reasons": {
+        "unresolved_canonical_evidence": 153
+      },
+      "exact_cache_vectors_reused": 0,
+      "bm25_indexed_count": 19,
+      "dense_status": "UNAVAILABLE",
+      "publication_status": "DEGRADED"
+    },
+    "unseen_sp500": {
+      "kind": "csv",
+      "extraction_mode": "deterministic_structured_csv",
+      "source_sha256": "fbc16004c823bea62372940ca733ead0a84a1f24d8a55862ef059f63551ecf1d",
+      "row_count": 1872,
+      "columns": [
+        "Date",
+        "SP500",
+        "Dividend",
+        "Earnings",
+        "Consumer Price Index",
+        "Long Interest Rate",
+        "Real Price",
+        "Real Dividend",
+        "Real Earnings",
+        "PE10"
+      ],
+      "publication_status": "DEGRADED",
+      "dataset_id": "94416dbde80413403dad49f94952203c26cf3ac2eac77f414c3bf92ab3ce6ea6"
+    },
+    "world_bank_population": {
+      "kind": "csv",
+      "extraction_mode": "deterministic_structured_csv",
+      "source_sha256": "6d7c008acfdb28e920e268b10a15e64839d4308c3e24d767e84635e5a5e895f6",
+      "row_count": 17460,
+      "columns": [
+        "Country Name",
+        "Country Code",
+        "Year",
+        "Value"
+      ],
+      "publication_status": "DEGRADED",
+      "dataset_id": "54f6aad80890d0f029d9a8ccd77221b9b422acaa2c5f39deac847cd0f2861f9a"
+    }
+  }
+}

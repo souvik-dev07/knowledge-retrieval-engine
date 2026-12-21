@@ -1,0 +1,10 @@
+corpus_version,document_id,kind,extraction_mode,blocks,tables,formulas,captions,chunks,embedding_inputs,admitted,standalone_caption_excluded,bm25_records,cache_reused
+archived,irs_tax_tables,pdf,archived_odl_or_positioned,1912,40,0,0,53,1140,128,0,128,0
+archived,unseen_fomc_sep_20241218,pdf,archived_odl_or_positioned,901,0,0,14,42,167,42,14,42,0
+archived,unseen_mistral_7b,pdf,archived_odl_or_positioned,140,0,0,7,18,42,18,7,18,0
+fresh,irs_tax_tables,pdf,degraded_offline_positioned_pdf,6843,0,0,0,27,6838,27,0,27,2
+fresh,unseen_fomc_sep_20241218,pdf,degraded_offline_positioned_pdf,849,0,0,0,17,849,17,0,17,0
+fresh,unseen_gdp,csv,deterministic_structured_csv,14811,0,0,0,0,0,0,0,0,0
+fresh,unseen_mistral_7b,pdf,degraded_offline_positioned_pdf,198,0,0,0,19,172,19,0,19,0
+fresh,unseen_sp500,csv,deterministic_structured_csv,1872,0,0,0,0,0,0,0,0,0
+fresh,world_bank_population,csv,deterministic_structured_csv,17460,0,0,0,0,0,0,0,0,0

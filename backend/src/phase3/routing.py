@@ -41,6 +41,7 @@ def select_requirement_route(
     has_pdfs: bool,
     has_datasets: bool,
     has_bm25: bool = True,
+    has_canonical: bool = False,
 ) -> RouteDecision:
     """Deterministically choose the retrieval route from capability and requirement shape."""
     if not has_pdfs and has_datasets:
@@ -133,6 +134,13 @@ def select_requirement_route(
                 effective_route="dense",
                 reason="dense_only_capability",
             )
+        if has_canonical:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="canonical",
+                reason="canonical_only_scope",
+            )
         return RouteDecision(
             requirement_id=req.id,
             requested_mode=mode,
@@ -147,6 +155,13 @@ def select_requirement_route(
                 effective_route="bm25",
                 reason="lexical_fallback",
                 fallback_reason="dense_unavailable",
+            )
+        if has_canonical:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="canonical",
+                reason="canonical_only_scope",
             )
         return RouteDecision(
             requirement_id=req.id,

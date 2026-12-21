@@ -1,0 +1,2239 @@
+{
+  "paid_calls": 0,
+  "laya_enabled": false,
+  "fresh_routes": {
+    "bm25": {
+      "cases": 64,
+      "answerable": 60,
+      "unanswerable": 4,
+      "grounded_answers": 0,
+      "valid_partial_answers": 2,
+      "abstention_accuracy": 1.0,
+      "false_positives": 0,
+      "doc_recall_at_5": 0.0,
+      "strict_typed_evidence_recall_at_5": 0.0,
+      "effective_route_counts": {
+        "bm25": 68
+      },
+      "p50_ms": 159.896,
+      "p95_ms": 263.03,
+      "per_case": [
+        {
+          "case_id": "Q01",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q02",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q03",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q04",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q05",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q06",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": true,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q07",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q08",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q09",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q10",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q11",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q12",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q13",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q14",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q15",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q16",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q17",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q18",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q19",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q20",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q21",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q22",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q23",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q24",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q25",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q26",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q27",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q28",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q29",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q30",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q31",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q32",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q33",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q34",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q35",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q36",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q37",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q38",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q39",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q40",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q41",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q42",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q43",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q44",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q45",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q46",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q47",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q48",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q49",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q50",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q51",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q52",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q53",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q54",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": true,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q55",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q56",
+          "status": "clarification_required",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q57",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q58",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q59",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q60",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q61",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q62",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q63",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q64",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        }
+      ]
+    },
+    "dense": {
+      "cases": 64,
+      "answerable": 60,
+      "unanswerable": 4,
+      "grounded_answers": 0,
+      "valid_partial_answers": 2,
+      "abstention_accuracy": 1.0,
+      "false_positives": 0,
+      "doc_recall_at_5": 0.0,
+      "strict_typed_evidence_recall_at_5": 0.0,
+      "effective_route_counts": {
+        "bm25": 68
+      },
+      "p50_ms": 203.393,
+      "p95_ms": 392.799,
+      "per_case": [
+        {
+          "case_id": "Q01",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q02",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q03",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q04",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q05",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q06",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": true,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q07",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q08",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q09",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q10",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q11",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q12",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q13",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q14",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q15",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q16",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q17",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q18",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q19",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q20",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q21",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q22",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q23",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q24",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q25",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q26",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q27",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q28",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q29",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q30",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q31",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q32",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q33",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q34",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q35",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q36",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q37",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q38",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q39",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q40",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q41",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q42",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q43",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q44",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q45",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q46",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q47",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q48",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q49",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q50",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q51",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q52",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q53",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q54",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": true,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q55",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q56",
+          "status": "clarification_required",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q57",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q58",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q59",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q60",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q61",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q62",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q63",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q64",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        }
+      ]
+    },
+    "hybrid_rrf": {
+      "cases": 64,
+      "answerable": 60,
+      "unanswerable": 4,
+      "grounded_answers": 0,
+      "valid_partial_answers": 2,
+      "abstention_accuracy": 1.0,
+      "false_positives": 0,
+      "doc_recall_at_5": 0.0,
+      "strict_typed_evidence_recall_at_5": 0.0,
+      "effective_route_counts": {
+        "bm25": 68
+      },
+      "p50_ms": 176.484,
+      "p95_ms": 289.92,
+      "per_case": [
+        {
+          "case_id": "Q01",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q02",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q03",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q04",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q05",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q06",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": true,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q07",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q08",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q09",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q10",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q11",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q12",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q13",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q14",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q15",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q16",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q17",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q18",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q19",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q20",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q21",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q22",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q23",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q24",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q25",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q26",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q27",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q28",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q29",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q30",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q31",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q32",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q33",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q34",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q35",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q36",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q37",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q38",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q39",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q40",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q41",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q42",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q43",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q44",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q45",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q46",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q47",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q48",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q49",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q50",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q51",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q52",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q53",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q54",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": true,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q55",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q56",
+          "status": "clarification_required",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q57",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q58",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q59",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q60",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q61",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q62",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q63",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q64",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        }
+      ]
+    },
+    "adaptive": {
+      "cases": 64,
+      "answerable": 60,
+      "unanswerable": 4,
+      "grounded_answers": 0,
+      "valid_partial_answers": 2,
+      "abstention_accuracy": 1.0,
+      "false_positives": 0,
+      "doc_recall_at_5": 0.0,
+      "strict_typed_evidence_recall_at_5": 0.0,
+      "effective_route_counts": {
+        "bm25": 68
+      },
+      "p50_ms": 133.858,
+      "p95_ms": 353.115,
+      "per_case": [
+        {
+          "case_id": "Q01",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q02",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q03",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q04",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q05",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q06",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": true,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q07",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q08",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q09",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q10",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q11",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q12",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q13",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q14",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q15",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q16",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q17",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q18",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q19",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q20",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q21",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q22",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q23",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q24",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q25",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q26",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q27",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q28",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q29",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q30",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q31",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q32",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q33",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q34",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q35",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q36",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q37",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q38",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q39",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q40",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q41",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q42",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q43",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q44",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q45",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q46",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q47",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q48",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q49",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q50",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q51",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q52",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q53",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q54",
+          "status": "answered",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": true,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q55",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q56",
+          "status": "clarification_required",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q57",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q58",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q59",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q60",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q61",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q62",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q63",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        },
+        {
+          "case_id": "Q64",
+          "status": "insufficient_evidence",
+          "complete_grounded_answer": false,
+          "valid_partial_answer": false,
+          "doc_r5": null,
+          "ev_r5": null
+        }
+      ]
+    }
+  },
+  "historical_adaptive_overall": {
+    "cases": 64,
+    "answerable": 60,
+    "unanswerable": 4,
+    "positives_with_full_answer_oracle": 13,
+    "grounded_answers": 2,
+    "valid_partial_answers": 3,
+    "grounded_accuracy": 0.033333,
+    "complete_oracle_grounded_accuracy": 0.153846,
+    "abstention_accuracy": 1.0,
+    "false_positives": 0,
+    "false_negatives": 58,
+    "unscored_answerable": 47,
+    "false_positive_rate": 0.0,
+    "incorrect_asserted_answers": 0,
+    "document_ir": {
+      "judged_cases": 62,
+      "metrics": {
+        "MRR": 0.758065,
+        "Precision@1": 0.741935,
+        "Recall@1": 0.717742,
+        "nDCG@1": 0.741935,
+        "Precision@3": 0.263441,
+        "Recall@3": 0.758065,
+        "nDCG@3": 0.749809,
+        "Precision@5": 0.158065,
+        "Recall@5": 0.758065,
+        "nDCG@5": 0.749809,
+        "Precision@10": 0.079032,
+        "Recall@10": 0.758065,
+        "nDCG@10": 0.749809
+      }
+    },
+    "evidence_ir": {
+      "judged_cases": 48,
+      "metrics": {
+        "MRR": 0.288194,
+        "Precision@1": 0.270833,
+        "Recall@1": 0.239583,
+        "nDCG@1": 0.229167,
+        "Precision@3": 0.125,
+        "Recall@3": 0.302083,
+        "nDCG@3": 0.269633,
+        "Precision@5": 0.075,
+        "Recall@5": 0.302083,
+        "nDCG@5": 0.269633,
+        "Precision@10": 0.0375,
+        "Recall@10": 0.302083,
+        "nDCG@10": 0.269633
+      }
+    },
+    "monotonic_latency_ms": {
+      "p50": 146.355,
+      "p95": 272.429
+    },
+    "stage_latency_ms": {
+      "discovery": {
+        "p50": 0.0,
+        "p95": 0.0
+      },
+      "embedding": {
+        "p50": 0.0,
+        "p95": 0.092
+      },
+      "bm25": {
+        "p50": 1.145,
+        "p95": 2.934
+      },
+      "dense": {
+        "p50": 0.0,
+        "p95": 4.552
+      },
+      "hydration": {
+        "p50": 87.507,
+        "p95": 129.036
+      },
+      "structured": {
+        "p50": 0.029,
+        "p95": 0.047
+      },
+      "synthesis": {
+        "p50": 0.0,
+        "p95": 0.0
+      },
+      "validation": {
+        "p50": 0.0,
+        "p95": 0.0
+      },
+      "delivery": {
+        "p50": 0.193,
+        "p95": 0.467
+      }
+    },
+    "effective_route_counts": {
+      "bm25": 54,
+      "dense": 3,
+      "dense_with_bm25_fallback": 7,
+      "hybrid_rrf": 4
+    },
+    "synthesis_accepted": 2,
+    "synthesis_rejected": 0,
+    "llm_calls": 2,
+    "llm_simulated_calls": 2,
+    "llm_input_tokens": 240,
+    "llm_output_tokens": 80,
+    "titan_calls": 0,
+    "titan_input_tokens": 0,
+    "titan_cache_hits": 13,
+    "confirmed_cost_usd": "0",
+    "uncertain_cost_usd": "0",
+    "simulated_cost_usd": "0.0000196",
+    "foreign_hits": 0
+  }
+}

@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from contextlib import nullcontext
 from itertools import zip_longest
+import json
 import logging
+import re
 import sqlite3
 from time import monotonic, perf_counter
 from uuid import uuid4
@@ -163,6 +165,8 @@ class Slice3Retriever:
                 effective: EffectiveRoute = "bm25" if bm25_ran else "none"
                 if decision.effective_route == "dataset_discovery_only":
                     effective = "dataset_discovery_only"
+                elif decision.effective_route == "canonical":
+                    effective = "canonical"
                 elif req_id in fused:
                     effective = "hybrid_rrf"
                 elif req_id in used_dense:
@@ -257,6 +261,7 @@ class Slice3Retriever:
                     and bool(dense_gen_map)
                 )
 
+                has_canonical = any(p.canonical_digest for p, _ in pdfs.values())
                 active = [req for req in plan.requirements if req.id not in skip_requirements and can_discover(req)]
                 for req in active:
                     dec = select_requirement_route(
@@ -266,6 +271,7 @@ class Slice3Retriever:
                         has_pdfs=bool(pdfs),
                         has_datasets=has_datasets,
                         has_bm25=bool(gen_map),
+                        has_canonical=has_canonical,
                     )
                     decision_by_req[req.id] = dec
 
@@ -382,6 +388,64 @@ class Slice3Retriever:
                     bm25_ms += (monotonic() - started) * 1000.0
                     return [hit for hit in hits if valid_bm25_hit(hit)]
 
+                def search_canonical(req: Requirement, scope_keys: Sequence[str]) -> list[LexicalSearchHit]:
+                    if monotonic() >= budget.deadline:
+                        return []
+                    query_text = f"{req.text} {req.shared_entity}" if req.shared_entity else req.text
+                    q_terms = {t.casefold() for t in re.findall(r"[A-Za-z0-9_-]+", query_text) if len(t) > 1}
+                    if not q_terms:
+                        return []
+                    candidates: list[LexicalSearchHit] = []
+                    for key in scope_keys:
+                        pair = pdfs.get(key)
+                        if pair is None:
+                            continue
+                        pointer, _doc_map = pair
+                        if not pointer.canonical_digest:
+                            continue
+                        retained = self.commits.canonical_publication(pointer)
+                        if retained is None:
+                            continue
+                        try:
+                            manifest_data = json.loads(retained.manifest)
+                        except (ValueError, TypeError):
+                            continue
+                        for entry in manifest_data.get("inputs", []):
+                            iid = entry.get("id")
+                            if not iid or iid not in ev_maps.get(key, {}):
+                                continue
+                            text = str(entry.get("text") or "")
+                            t_terms = {t.casefold() for t in re.findall(r"[A-Za-z0-9_-]+", text) if len(t) > 1}
+                            overlap = len(q_terms & t_terms)
+                            if overlap == 0:
+                                continue
+                            src = entry.get("source") or {}
+                            pages = tuple(int(p) for p in (src.get("pages") or ()) if isinstance(p, int))
+                            if not pages and isinstance(src.get("page_start"), int):
+                                pages = (int(src["page_start"]),)
+                            c_sha = str(entry.get("content_sha256") or "")
+                            candidates.append(
+                                LexicalSearchHit(
+                                    doc_key=f"{workspace}:{key}:{iid}",
+                                    workspace_id=workspace,
+                                    document=key,
+                                    input_id=iid,
+                                    evidence_type=str(entry.get("type") or "narrative"),
+                                    score=float(overlap),
+                                    index_generation="canonical",
+                                    source_version=pointer.source_version,
+                                    published_version=pointer.published_version,
+                                    original_content_sha256=c_sha,
+                                    payload_sha256=c_sha,
+                                    heading_path=(),
+                                    page_refs=pages,
+                                    text=text,
+                                    matched_terms=tuple(sorted(q_terms & t_terms)),
+                                )
+                            )
+                    candidates.sort(key=lambda h: h.score, reverse=True)
+                    return candidates[:12]
+
                 def search_dense(req: Requirement, scope_keys: Sequence[str]) -> tuple[list[DenseIndexSearchHit], str | None]:
                     nonlocal dense_ms
                     generations = {key: dense_gen_map[key] for key in scope_keys if key in dense_gen_map}
@@ -434,6 +498,8 @@ class Slice3Retriever:
                         hits: list[SearchHit] = []
                         if route == "bm25":
                             hits = list(search_bm25(req, scope))
+                        elif route == "canonical":
+                            hits = list(search_canonical(req, scope))
                         elif route in ("dense", "hybrid_rrf"):
                             dense_hits, failure = search_dense(req, scope)
                             if route == "hybrid_rrf":
