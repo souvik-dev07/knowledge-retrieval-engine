@@ -1,7 +1,7 @@
 {
-  "note": "10-arm diagnostic ablation separating genuine Dense from lexical fallback and isolating diagnostic controls H, I, J.",
+  "archive": "/home/swyra/kre-pre-phase3-qual-ccea806",
   "arms": {
-    "A_workspace_or_kmap_bm25": {
+    "A_workspace_bm25": {
       "cases": 64,
       "answerable": 60,
       "unanswerable": 4,
@@ -53,8 +53,8 @@
         }
       },
       "monotonic_latency_ms": {
-        "p50": 111.715,
-        "p95": 261.89
+        "p50": 142.988,
+        "p95": 295.799
       },
       "stage_latency_ms": {
         "discovery": {
@@ -66,20 +66,20 @@
           "p95": 0.0
         },
         "bm25": {
-          "p50": 1.184,
-          "p95": 5.775
+          "p50": 1.292,
+          "p95": 6.413
         },
         "dense": {
           "p50": 0.0,
           "p95": 0.0
         },
         "hydration": {
-          "p50": 61.325,
-          "p95": 197.318
+          "p50": 65.624,
+          "p95": 121.125
         },
         "structured": {
-          "p50": 0.026,
-          "p95": 0.043
+          "p50": 0.029,
+          "p95": 0.185
         },
         "synthesis": {
           "p50": 0.0,
@@ -90,8 +90,8 @@
           "p95": 0.0
         },
         "delivery": {
-          "p50": 0.163,
-          "p95": 0.272
+          "p50": 0.213,
+          "p95": 0.373
         }
       },
       "effective_route_counts": {
@@ -112,10 +112,12 @@
       "foreign_hits": 0
     },
     "B_pure_dense_saved_vectors_only": {
-      "note": "5 requirements executed genuine archived Titan V2 Dense search; 63 fell back to BM25 because live Titan calls are disabled.",
-      "pure_dense_cases": 5,
-      "fallback_cases": 63,
-      "overall_with_fallback": {
+      "pure_dense_requirements_executed": 5,
+      "lexical_fallback_requirements_excluded_from_pure_dense": 63,
+      "pure_dense_case_count": 0,
+      "pure_dense_complete_grounded": 0,
+      "status": "PARTIAL_SAVED_VECTORS_ONLY",
+      "combined_with_fallback": {
         "cases": 64,
         "answerable": 60,
         "unanswerable": 4,
@@ -167,8 +169,8 @@
           }
         },
         "monotonic_latency_ms": {
-          "p50": 164.762,
-          "p95": 319.295
+          "p50": 174.675,
+          "p95": 322.164
         },
         "stage_latency_ms": {
           "discovery": {
@@ -176,24 +178,24 @@
             "p95": 0.0
           },
           "embedding": {
-            "p50": 0.092,
-            "p95": 0.098
+            "p50": 0.091,
+            "p95": 0.099
           },
           "bm25": {
-            "p50": 1.055,
-            "p95": 2.828
+            "p50": 1.215,
+            "p95": 2.961
           },
           "dense": {
-            "p50": 2.284,
-            "p95": 7.36
+            "p50": 4.077,
+            "p95": 7.368
           },
           "hydration": {
-            "p50": 86.969,
-            "p95": 110.343
+            "p50": 91.058,
+            "p95": 219.711
           },
           "structured": {
-            "p50": 0.027,
-            "p95": 0.039
+            "p50": 0.028,
+            "p95": 0.056
           },
           "synthesis": {
             "p50": 0.0,
@@ -204,8 +206,8 @@
             "p95": 0.0
           },
           "delivery": {
-            "p50": 0.23,
-            "p95": 0.383
+            "p50": 0.301,
+            "p95": 0.583
           }
         },
         "effective_route_counts": {
@@ -279,8 +281,8 @@
         }
       },
       "monotonic_latency_ms": {
-        "p50": 150.228,
-        "p95": 291.943
+        "p50": 149.871,
+        "p95": 297.013
       },
       "stage_latency_ms": {
         "discovery": {
@@ -289,23 +291,23 @@
         },
         "embedding": {
           "p50": 0.092,
-          "p95": 0.097
+          "p95": 0.1
         },
         "bm25": {
-          "p50": 1.079,
-          "p95": 2.785
+          "p50": 1.138,
+          "p95": 3.014
         },
         "dense": {
-          "p50": 2.384,
-          "p95": 7.733
+          "p50": 2.548,
+          "p95": 9.053
         },
         "hydration": {
-          "p50": 88.213,
-          "p95": 207.633
+          "p50": 84.368,
+          "p95": 129.24
         },
         "structured": {
-          "p50": 0.027,
-          "p95": 0.042
+          "p50": 0.028,
+          "p95": 0.045
         },
         "synthesis": {
           "p50": 0.0,
@@ -316,8 +318,8 @@
           "p95": 0.0
         },
         "delivery": {
-          "p50": 0.177,
-          "p95": 0.274
+          "p50": 0.22,
+          "p95": 0.399
         }
       },
       "effective_route_counts": {
@@ -390,8 +392,8 @@
         }
       },
       "monotonic_latency_ms": {
-        "p50": 111.715,
-        "p95": 261.89
+        "p50": 142.988,
+        "p95": 295.799
       },
       "stage_latency_ms": {
         "discovery": {
@@ -403,20 +405,20 @@
           "p95": 0.0
         },
         "bm25": {
-          "p50": 1.184,
-          "p95": 5.775
+          "p50": 1.292,
+          "p95": 6.413
         },
         "dense": {
           "p50": 0.0,
           "p95": 0.0
         },
         "hydration": {
-          "p50": 61.325,
-          "p95": 197.318
+          "p50": 65.624,
+          "p95": 121.125
         },
         "structured": {
-          "p50": 0.026,
-          "p95": 0.043
+          "p50": 0.029,
+          "p95": 0.185
         },
         "synthesis": {
           "p50": 0.0,
@@ -427,8 +429,8 @@
           "p95": 0.0
         },
         "delivery": {
-          "p50": 0.163,
-          "p95": 0.272
+          "p50": 0.213,
+          "p95": 0.373
         }
       },
       "effective_route_counts": {
@@ -448,10 +450,11 @@
       "simulated_cost_usd": "0.0000196",
       "foreign_hits": 0
     },
-    "E_kmap_dense_saved_vectors": {
-      "pure_dense_cases": 5,
-      "fallback_cases": 63,
-      "overall_with_fallback": {
+    "E_kmap_dense": {
+      "pure_dense_requirements_executed": 5,
+      "lexical_fallback_requirements": 63,
+      "status": "PARTIAL_SAVED_VECTORS_ONLY",
+      "combined_with_fallback": {
         "cases": 64,
         "answerable": 60,
         "unanswerable": 4,
@@ -503,8 +506,8 @@
           }
         },
         "monotonic_latency_ms": {
-          "p50": 164.762,
-          "p95": 319.295
+          "p50": 174.675,
+          "p95": 322.164
         },
         "stage_latency_ms": {
           "discovery": {
@@ -512,24 +515,24 @@
             "p95": 0.0
           },
           "embedding": {
-            "p50": 0.092,
-            "p95": 0.098
+            "p50": 0.091,
+            "p95": 0.099
           },
           "bm25": {
-            "p50": 1.055,
-            "p95": 2.828
+            "p50": 1.215,
+            "p95": 2.961
           },
           "dense": {
-            "p50": 2.284,
-            "p95": 7.36
+            "p50": 4.077,
+            "p95": 7.368
           },
           "hydration": {
-            "p50": 86.969,
-            "p95": 110.343
+            "p50": 91.058,
+            "p95": 219.711
           },
           "structured": {
-            "p50": 0.027,
-            "p95": 0.039
+            "p50": 0.028,
+            "p95": 0.056
           },
           "synthesis": {
             "p50": 0.0,
@@ -540,8 +543,8 @@
             "p95": 0.0
           },
           "delivery": {
-            "p50": 0.23,
-            "p95": 0.383
+            "p50": 0.301,
+            "p95": 0.583
           }
         },
         "effective_route_counts": {
@@ -561,8 +564,7 @@
         "uncertain_cost_usd": "0",
         "simulated_cost_usd": "0.0000196",
         "foreign_hits": 0
-      },
-      "note": "5 requirements executed genuine archived Titan V2 Dense search; 63 fell back to BM25 because live Titan calls are disabled."
+      }
     },
     "F_kmap_hybrid": {
       "cases": 64,
@@ -616,8 +618,8 @@
         }
       },
       "monotonic_latency_ms": {
-        "p50": 150.228,
-        "p95": 291.943
+        "p50": 149.871,
+        "p95": 297.013
       },
       "stage_latency_ms": {
         "discovery": {
@@ -626,23 +628,23 @@
         },
         "embedding": {
           "p50": 0.092,
-          "p95": 0.097
+          "p95": 0.1
         },
         "bm25": {
-          "p50": 1.079,
-          "p95": 2.785
+          "p50": 1.138,
+          "p95": 3.014
         },
         "dense": {
-          "p50": 2.384,
-          "p95": 7.733
+          "p50": 2.548,
+          "p95": 9.053
         },
         "hydration": {
-          "p50": 88.213,
-          "p95": 207.633
+          "p50": 84.368,
+          "p95": 129.24
         },
         "structured": {
-          "p50": 0.027,
-          "p95": 0.042
+          "p50": 0.028,
+          "p95": 0.045
         },
         "synthesis": {
           "p50": 0.0,
@@ -653,8 +655,8 @@
           "p95": 0.0
         },
         "delivery": {
-          "p50": 0.177,
-          "p95": 0.274
+          "p50": 0.22,
+          "p95": 0.399
         }
       },
       "effective_route_counts": {
@@ -727,8 +729,8 @@
         }
       },
       "monotonic_latency_ms": {
-        "p50": 143.588,
-        "p95": 296.353
+        "p50": 147.069,
+        "p95": 299.504
       },
       "stage_latency_ms": {
         "discovery": {
@@ -737,23 +739,23 @@
         },
         "embedding": {
           "p50": 0.0,
-          "p95": 0.093
+          "p95": 0.094
         },
         "bm25": {
-          "p50": 1.122,
-          "p95": 2.995
+          "p50": 1.152,
+          "p95": 3.018
         },
         "dense": {
           "p50": 0.0,
-          "p95": 4.795
+          "p95": 3.935
         },
         "hydration": {
-          "p50": 86.571,
-          "p95": 125.472
+          "p50": 92.878,
+          "p95": 127.079
         },
         "structured": {
-          "p50": 0.028,
-          "p95": 0.04
+          "p50": 0.029,
+          "p95": 0.048
         },
         "synthesis": {
           "p50": 0.0,
@@ -764,8 +766,8 @@
           "p95": 0.0
         },
         "delivery": {
-          "p50": 0.18,
-          "p95": 0.331
+          "p50": 0.226,
+          "p95": 0.427
         }
       },
       "effective_route_counts": {
@@ -788,25 +790,24 @@
       "simulated_cost_usd": "0.0000196",
       "foreign_hits": 0
     },
-    "H_oracle_document_scope_diagnostic_only": {
+    "H_oracle_doc_scope_diagnostic_only": {
       "diagnostic_only": true,
-      "document_recall_at_5": 0.758065,
+      "status": "MEASURED_PREVIOUSLY_IN_RETRIEVAL_ABLATION",
+      "doc_recall_at_5": 0.758065,
       "grounded_answers": 1,
-      "valid_partial_answers": 2,
-      "p50_ms": 22.917,
-      "note": "Measured in controlled ablation on archived store; never included in production accuracy."
+      "valid_partial_answers": 2
     },
     "I_oracle_canonical_evidence_diagnostic_only": {
       "diagnostic_only": true,
-      "description": "Supplies target canonical evidence directly to deterministic verifier; confirms 12 frozen + 5 blind narrative PDF cases require BoundedSemanticVerifier."
+      "status": "NOT_EXECUTED_REQUIRES_LIVE_SEMANTIC_VERIFIER"
     },
     "J_oracle_structured_plans_diagnostic_only": {
       "diagnostic_only": true,
-      "synthetic_direct_executor": [
+      "direct_executor": [
         {
           "case_id": "S09",
           "passed": true,
-          "elapsed_ms": 0.173777,
+          "elapsed_ms": 0.181424,
           "status": "unsupported",
           "reason": "table_continuation_identity_or_coverage_mismatch",
           "value": null,
@@ -819,7 +820,7 @@
         {
           "case_id": "S10",
           "passed": true,
-          "elapsed_ms": 0.131259,
+          "elapsed_ms": 0.127602,
           "status": "unsupported",
           "reason": "table_grid_unverified",
           "value": null,
@@ -832,7 +833,7 @@
         {
           "case_id": "S13",
           "passed": true,
-          "elapsed_ms": 0.614771,
+          "elapsed_ms": 0.616559,
           "status": "supported",
           "reason": null,
           "value": "150",
@@ -848,7 +849,7 @@
         {
           "case_id": "S14",
           "passed": true,
-          "elapsed_ms": 0.538733,
+          "elapsed_ms": 0.568397,
           "status": "supported",
           "reason": null,
           "value": null,
@@ -888,7 +889,7 @@
         {
           "case_id": "S15",
           "passed": true,
-          "elapsed_ms": 0.503999,
+          "elapsed_ms": 0.505338,
           "status": "supported",
           "reason": null,
           "value": null,
@@ -906,7 +907,7 @@
         {
           "case_id": "S16",
           "passed": true,
-          "elapsed_ms": 0.920328,
+          "elapsed_ms": 0.908893,
           "status": "unsupported",
           "reason": "unknown_operand_unit",
           "value": null,
@@ -928,7 +929,7 @@
         {
           "case_id": "S20",
           "passed": true,
-          "elapsed_ms": 0.43314,
+          "elapsed_ms": 0.417361,
           "status": "supported",
           "reason": null,
           "value": null,

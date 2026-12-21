@@ -130,7 +130,15 @@ def discover_candidates_with_trace(
     eligible: dict[str, tuple[CommitPointer, DocumentMap]] = {}
 
     for pointer in pointers:
-        if not pointer.bm25_generation or not pointer.knowledge_map_digest:
+        if not pointer.knowledge_map_digest:
+            continue
+        has_capability = bool(
+            pointer.bm25_generation
+            or pointer.dense_generation
+            or pointer.canonical_digest
+            or pointer.kind == "dataset"
+        )
+        if not has_capability:
             continue
         if hard_set and pointer.document_id not in hard_set:
             continue

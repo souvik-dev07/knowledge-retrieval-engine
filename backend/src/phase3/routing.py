@@ -40,6 +40,7 @@ def select_requirement_route(
     dense_available: bool,
     has_pdfs: bool,
     has_datasets: bool,
+    has_bm25: bool = True,
 ) -> RouteDecision:
     """Deterministically choose the retrieval route from capability and requirement shape."""
     if not has_pdfs and has_datasets:
@@ -50,11 +51,18 @@ def select_requirement_route(
             reason="dataset_schema_discovery_only",
         )
     if mode == "bm25":
+        if has_bm25:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="bm25",
+                reason="explicit_bm25",
+            )
         return RouteDecision(
             requirement_id=req.id,
             requested_mode=mode,
-            effective_route="bm25",
-            reason="explicit_bm25",
+            effective_route="none",
+            reason="bm25_unavailable",
         )
     if mode == "dense":
         if dense_available:
@@ -64,47 +72,89 @@ def select_requirement_route(
                 effective_route="dense",
                 reason="explicit_dense",
             )
+        if has_bm25:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="bm25",
+                reason="lexical_fallback",
+                fallback_reason="dense_unavailable",
+            )
         return RouteDecision(
             requirement_id=req.id,
             requested_mode=mode,
-            effective_route="bm25",
-            reason="lexical_fallback",
-            fallback_reason="dense_unavailable",
+            effective_route="none",
+            reason="dense_unavailable",
         )
     if mode == "hybrid_rrf":
-        if dense_available:
+        if dense_available and has_bm25:
             return RouteDecision(
                 requirement_id=req.id,
                 requested_mode=mode,
                 effective_route="hybrid_rrf",
                 reason="explicit_hybrid_rrf",
             )
+        if dense_available:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="dense",
+                reason="dense_only_capability",
+            )
+        if has_bm25:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="bm25",
+                reason="lexical_fallback",
+                fallback_reason="dense_unavailable",
+            )
         return RouteDecision(
             requirement_id=req.id,
             requested_mode=mode,
-            effective_route="bm25",
-            reason="lexical_fallback",
-            fallback_reason="dense_unavailable",
+            effective_route="none",
+            reason="dense_unavailable",
         )
 
     # Adaptive mode: exact identifiers/numbers/tables/quotes -> BM25;
     # conceptual paraphrases -> Dense; mixed narrative -> unweighted RRF.
     if _has_exact_anchor(req):
+        if has_bm25:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="bm25",
+                reason="exact_identifier_or_lookup",
+            )
+        if dense_available:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="dense",
+                reason="dense_only_capability",
+            )
         return RouteDecision(
             requirement_id=req.id,
             requested_mode=mode,
-            effective_route="bm25",
-            reason="exact_identifier_or_lookup",
+            effective_route="none",
+            reason="bm25_unavailable",
         )
     if not dense_available:
+        if has_bm25:
+            return RouteDecision(
+                requirement_id=req.id,
+                requested_mode=mode,
+                effective_route="bm25",
+                reason="lexical_fallback",
+                fallback_reason="dense_unavailable",
+            )
         return RouteDecision(
             requirement_id=req.id,
             requested_mode=mode,
-            effective_route="bm25",
-            reason="lexical_fallback",
-            fallback_reason="dense_unavailable",
+            effective_route="none",
+            reason="dense_unavailable",
         )
-    if _has_mixed_identifiers(req):
+    if _has_mixed_identifiers(req) and has_bm25:
         return RouteDecision(
             requirement_id=req.id,
             requested_mode=mode,

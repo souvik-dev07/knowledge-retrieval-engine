@@ -241,7 +241,7 @@ class Slice3Retriever:
 
                 pdfs = {key: pair for key, pair in eligible.items() if pair[0].kind == "document"}
                 has_datasets = any(pair[0].kind == "dataset" for pair in eligible.values())
-                gen_map = {key: p.bm25_generation for key, (p, _) in pdfs.items()}
+                gen_map = {key: p.bm25_generation for key, (p, _) in pdfs.items() if p.bm25_generation}
                 if any(not self.lexical.list_generation_records(workspace, key, generation)
                        for key, generation in gen_map.items()):
                     return make_result("unavailable", reason="missing_committed_lexical_generation")
@@ -265,6 +265,7 @@ class Slice3Retriever:
                         dense_available=dense_infra_available,
                         has_pdfs=bool(pdfs),
                         has_datasets=has_datasets,
+                        has_bm25=bool(gen_map),
                     )
                     decision_by_req[req.id] = dec
 
@@ -290,8 +291,8 @@ class Slice3Retriever:
                                 decision_by_req[req_id] = RouteDecision(
                                     requirement_id=req_id,
                                     requested_mode=dec.requested_mode,
-                                    effective_route="bm25",
-                                    reason="lexical_fallback",
+                                    effective_route="bm25" if gen_map else "none",
+                                    reason="lexical_fallback" if gen_map else "dense_unavailable",
                                     fallback_reason=(embed_outcome.reason if embed_outcome.reason in (
                                         "embedding_ledger_required", "embedding_budget_required",
                                         "embedding_budget_conflict", "embedding_pricing_required",
@@ -482,13 +483,13 @@ class Slice3Retriever:
                             failure = failure or "dense_insufficient"
                         if failure:
                             fallback_reasons.setdefault(req.id, []).append(failure)
-                            if decision_by_req[req.id].effective_route == "dense":
+                            if decision_by_req[req.id].effective_route == "dense" and any(k in gen_map for k in scopes[req.id]):
                                 lexical_fallback_reqs.add(req.id)
                                 hits = search_bm25(req, scopes[req.id])
                                 record_hits(req, hits)
                                 retry_reqs.append(req)
                                 retry_hits.append(hits)
-                            elif not bound:
+                            elif not bound and any(k in gen_map for k in scopes[req.id]):
                                 lexical_fallback_reqs.add(req.id)
                     hydrate_round(retry_reqs, retry_hits)
 
