@@ -37,6 +37,27 @@ from src.db.workspace_boundary_repo import SQLiteWorkspaceBoundaryRepository
 from src.schemas.contracts.envelope import TrustedAuthContext
 
 
+def _content_grounded_recall_at_5(hits, evidence_judgments, records) -> float | None:
+    """Recall@5 checking document, physical page, and anchor text independent of block-type label."""
+    if not evidence_judgments:
+        return None
+    import re as _re
+    distinct = list(dict.fromkeys((hit.document_id, hit.input_id) for hit in hits))[:5]
+    earned = set()
+    for doc_id, input_id in distinct:
+        rec = records.get((doc_id, input_id))
+        if rec is None:
+            continue
+        norm_text = normalized(rec.text).casefold()
+        for idx, ej in enumerate(evidence_judgments):
+            if idx in earned or doc_id != ej["document_id"] or ej["page"] not in rec.page_refs:
+                continue
+            anchors = ej.get("anchors") or []
+            if anchors and all(_re.search(r"(?<!\w)" + _re.escape(normalized(a).casefold()) + r"(?!\w)", norm_text) for a in anchors):
+                earned.add(idx)
+    return round(len(earned) / len(evidence_judgments), 6)
+
+
 def _load_frozen_cases(archive: Path) -> list[dict]:
     cases = json.loads((archive / "benchmark_cases.json").read_text(encoding="utf-8"))
     if isinstance(cases, dict):
@@ -47,13 +68,13 @@ def _load_frozen_cases(archive: Path) -> list[dict]:
     for c in cases:
         cid = c["case_id"]
         extra = oracles.get(cid, {})
-        targets = c.get("targets") or []
+        targets = c.get("expected_targets") or []
         out.append({
             **c,
             "query": c.get("query") or c.get("question") or c.get("text") or "",
             "answerable": not c.get("unanswerable", False),
-            "expected_scalar": extra.get("expected_scalar"),
-            "expected_selection": extra.get("expected_selection"),
+            "expected_scalar": extra.get("expected_scalar", c.get("expected_scalar")),
+            "expected_selection": extra.get("expected_selection", c.get("expected_selection")),
             "expected_sentences": extra.get("expected_sentences", []),
             "expected_claims": extra.get("expected_claims", ["req-1"] if targets else []),
             "evidence_judgments": [t for t in targets if t.get("page") is not None and t.get("anchors")],
@@ -349,6 +370,7 @@ def main() -> None:
             fp = 0
             doc_r5_vals = []
             ev_r5_vals = []
+            content_ev_r5_vals = []
             latencies = []
             route_counts: dict[str, int] = {}
             per_case = []
@@ -362,10 +384,13 @@ def main() -> None:
                 for r in res.telemetry.retrieval_telemetry.effective_routes.values():
                     route_counts[r] = route_counts.get(r, 0) + 1
                 ranking = rank_result(res.candidate_hits, c["document_judgments"], c["evidence_judgments"], records)
+                cg_r5 = _content_grounded_recall_at_5(res.candidate_hits, c["evidence_judgments"], records)
                 if ranking["document_ir"]:
                     doc_r5_vals.append(ranking["document_ir"]["Recall@5"])
                 if ranking["evidence_ir"]:
                     ev_r5_vals.append(ranking["evidence_ir"]["Recall@5"])
+                if cg_r5 is not None:
+                    content_ev_r5_vals.append(cg_r5)
                 sc = score_answer(c, res, pointers, canonical, env["pdf_pages"], env["original_csv"], schemas)
                 if c["answerable"]:
                     if sc["complete_grounded_answer"]:
@@ -377,13 +402,22 @@ def main() -> None:
                         abst_ok += 1
                     else:
                         fp += 1
+                first_stage = "answered_or_supported" if sc["complete_grounded_answer"] else (
+                    "valid_partial" if sc["valid_partial_answer"] else (
+                        "abstention_ok" if not c["answerable"] and res.status != "answered" else (
+                            "retrieval_missed_evidence" if (cg_r5 is not None and cg_r5 == 0.0) else "verification_or_binding_insufficient"
+                        )
+                    )
+                )
                 per_case.append({
                     "case_id": c["case_id"],
                     "status": res.status,
                     "complete_grounded_answer": sc["complete_grounded_answer"],
                     "valid_partial_answer": sc["valid_partial_answer"],
                     "doc_r5": ranking["document_ir"]["Recall@5"] if ranking["document_ir"] else None,
-                    "ev_r5": ranking["evidence_ir"]["Recall@5"] if ranking["evidence_ir"] else None,
+                    "strict_typed_ev_r5": ranking["evidence_ir"]["Recall@5"] if ranking["evidence_ir"] else None,
+                    "content_grounded_ev_r5": cg_r5,
+                    "first_failure_stage": first_stage,
                 })
             latencies.sort()
             fresh_routes[route] = {
@@ -396,11 +430,63 @@ def main() -> None:
                 "false_positives": fp,
                 "doc_recall_at_5": round(sum(doc_r5_vals) / max(1, len(doc_r5_vals)), 6),
                 "strict_typed_evidence_recall_at_5": round(sum(ev_r5_vals) / max(1, len(ev_r5_vals)), 6),
+                "content_grounded_evidence_recall_at_5": round(sum(content_ev_r5_vals) / max(1, len(content_ev_r5_vals)), 6),
                 "effective_route_counts": route_counts,
                 "p50_ms": round(latencies[len(latencies) // 2], 3),
                 "p95_ms": round(latencies[int(len(latencies) * 0.95)], 3),
                 "per_case": per_case,
             }
+
+        # Independently controlled workspace-wide BM25 vs KMap-scoped BM25 comparison
+        all_doc_ids = tuple(sorted(pointers.keys()))
+        ws_doc_r5 = []
+        ws_cg_r5 = []
+        for c in cases:
+            res_ws = retriever.execute(
+                auth, Slice5QueryRequest(query=c["query"], route="bm25", document_ids=all_doc_ids),
+                query_id=uuid4().hex,
+            )
+            rk = rank_result(res_ws.candidate_hits, c["document_judgments"], c["evidence_judgments"], records)
+            cg = _content_grounded_recall_at_5(res_ws.candidate_hits, c["evidence_judgments"], records)
+            if rk["document_ir"]:
+                ws_doc_r5.append(rk["document_ir"]["Recall@5"])
+            if cg is not None:
+                ws_cg_r5.append(cg)
+
+        # Offline oracle canonical evidence check against deterministic verifier (diagnostic only)
+        oracle_det_supported = 0
+        oracle_det_checked = 0
+        for c in cases:
+            if not c["answerable"] or not c["evidence_judgments"]:
+                continue
+            oracle_det_checked += 1
+            req = decompose_query(c["query"]).requirements[0]
+            matched_text = None
+            for ej in c["evidence_judgments"]:
+                doc_id = ej["document_id"]
+                for (d, _iid), rec in records.items():
+                    if d == doc_id and ej["page"] in rec.page_refs:
+                        nt = normalized(rec.text).casefold()
+                        if all(normalized(a).casefold() in nt for a in (ej.get("anchors") or [])[:2]):
+                            matched_text = rec.text
+                            break
+                if matched_text is not None:
+                    break
+            if matched_text is not None:
+                from phase3.contracts import CitationRef, EvidencePassage, HydratedEvidence
+                cit = CitationRef(
+                    citation_id="ocit", document_id="odoc", evidence_id="oev", block_id="oblk",
+                    page_start=1, page_end=1, artifact_sha256="sha", passage_sha256="psha",
+                    publication_id="opub", source_version="1", published_version="1",
+                )
+                hev = HydratedEvidence(
+                    requirement_id=req.id, document_id="odoc", evidence_id="oev", input_id="oin",
+                    evidence_type="narrative", pages=(1,), text=matched_text,
+                    passages=(EvidencePassage(evidence_id="oev", document_id="odoc", role="primary", text=matched_text, citation=cit),),
+                    citations=(cit,),
+                )
+                if verify_claim(req, hev, env["ws"]) is not None:
+                    oracle_det_supported += 1
 
         # 4. Offline KMap planner comparison on Q41..Q52 (structured CSV binding)
         csv_cases = [c for c in cases if c["case_id"] in {f"Q{i}" for i in range(41, 53)}]
@@ -449,6 +535,18 @@ def main() -> None:
                     "strict_typed_evidence_recall_at_5": fresh_routes["bm25"]["strict_typed_evidence_recall_at_5"],
                     "grounded_answers": fresh_routes["bm25"]["grounded_answers"],
                 },
+            },
+            "workspace_wide_vs_kmap_scoped_fresh_bm25": {
+                "workspace_wide_bm25_doc_recall_at_5": round(sum(ws_doc_r5) / max(1, len(ws_doc_r5)), 6),
+                "workspace_wide_bm25_content_grounded_ev_recall_at_5": round(sum(ws_cg_r5) / max(1, len(ws_cg_r5)), 6),
+                "kmap_scoped_bm25_doc_recall_at_5": fresh_routes["bm25"]["doc_recall_at_5"],
+                "kmap_scoped_bm25_content_grounded_ev_recall_at_5": fresh_routes["bm25"]["content_grounded_evidence_recall_at_5"],
+                "kmap_scoped_bm25_strict_typed_ev_recall_at_5": fresh_routes["bm25"]["strict_typed_evidence_recall_at_5"],
+            },
+            "oracle_canonical_evidence_deterministic_verifier_diagnostic_only": {
+                "diagnostic_only": True,
+                "checked": oracle_det_checked,
+                "supported": oracle_det_supported,
             },
             "dense_separation_historical": {
                 "pure_dense_reqs": historical["dense"]["overall"]["effective_route_counts"].get("dense", 0),

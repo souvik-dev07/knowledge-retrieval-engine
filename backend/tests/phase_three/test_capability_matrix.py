@@ -324,7 +324,124 @@ def test_factory_shared_ledger_and_semantic_rejects_budget_error(tmp_path: Path)
     )
     assert spy.calls == 0
     assert res.status != "answered"
+
+    # Conflicting query_budget rejects semantic dispatch cleanly
+    from aws.payroll import Scope, Usage
+    from decimal import Decimal
+    conflict_ret = Slice5Retriever(
+        commits, kmap, lexical, boundary,
+        ledger=ret.ledger,
+        query_budget=Usage(calls=2, input_tokens=5000, output_tokens=500, cost_usd=Decimal("0.05")),
+        semantic_verifier=BoundedSemanticVerifier(spy, ledger=ret.ledger),
+    )
+    ret.ledger.configure(Scope("ws_led", "phase3_query:conflict_q"), Usage(calls=1, input_tokens=100, output_tokens=100, cost_usd=Decimal("0.01")))
+    res_conf = conflict_ret.execute(
+        TrustedAuthContext(principal_id="u1", authorized_workspace_id="ws_led", access_policy_version="1"),
+        Slice5QueryRequest(query="Why does the backup service fail?", route="bm25"),
+        query_id="conflict_q",
+    )
+    assert spy.calls == 0
+    assert res_conf.status != "answered"
+
+    # Exhausted query_budget rejects semantic dispatch cleanly
+    exhausted_ret = Slice5Retriever(
+        commits, kmap, lexical, boundary,
+        ledger=ret.ledger,
+        query_budget=Usage(calls=0, input_tokens=0, output_tokens=0, cost_usd=Decimal("0")),
+        semantic_verifier=BoundedSemanticVerifier(spy, ledger=ret.ledger),
+    )
+    res_exh = exhausted_ret.execute(
+        TrustedAuthContext(principal_id="u1", authorized_workspace_id="ws_led", access_policy_version="1"),
+        Slice5QueryRequest(query="Why does the backup service fail?", route="bm25"),
+    )
+    assert spy.calls == 0
+    assert res_exh.status != "answered"
+
     if ret._slice4._slice3.dense is not None:
         ret._slice4._slice3.dense.close()
     commits.close()
     kmap.close()
+
+
+def test_qdrant_concurrent_publication_replacement_deletion_and_independent_updates(tmp_path: Path):
+    from concurrent.futures import ThreadPoolExecutor
+    from phase2.indexing.contracts import DenseIndexConfig, DenseIndexRecord
+    from tests.phase_three.test_slice3_retrieval import _unit_vec
+
+    qdir = tmp_path / "shared_qdrant"
+    s1 = QdrantDenseIndexStore(path=qdir)
+    s2 = QdrantDenseIndexStore(path=qdir)
+    cfg = DenseIndexConfig()
+    s1.ensure_collection(cfg)
+
+    def _rec(doc_id: str, gen: str, text: str) -> DenseIndexRecord:
+        from phase2.indexing.store import deterministic_point_id
+
+        return DenseIndexRecord(
+            point_id=deterministic_point_id("ws_conc", doc_id, "in_1", gen),
+            workspace_id="ws_conc",
+            document=doc_id,
+            input_id="in_1",
+            evidence_type="narrative",
+            admission_tier="auto_admitted",
+            original_content_sha256="a" * 64,
+            payload_sha256="a" * 64,
+            sanitized=False,
+            source_version="sv1",
+            published_version=gen,
+            heading_path=(),
+            page_refs=(1,),
+            text=text,
+            cache_key=f"ck:{doc_id}:{gen}",
+            model_id="amazon.titan-embed-text-v2:0",
+            dimensions=1024,
+            normalize=True,
+            index_generation=gen,
+        )
+
+    def _publish_one(idx: int) -> str:
+        store = s1 if idx % 2 == 0 else s2
+        doc_id = f"doc_{idx}"
+        gen = f"gen_{idx}_v1"
+        with store.document_lock("ws_conc", doc_id):
+            rec = _rec(doc_id, gen, f"independent document {idx}")
+            store.upsert_records(cfg, [rec], {rec.cache_key: _unit_vec(idx % 64)})
+            store.activate_generation("ws_conc", doc_id, gen)
+        return store.get_active_generation("ws_conc", doc_id) or ""
+
+    # Concurrent independent document publications across two store instances
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(_publish_one, range(12)))
+    assert all(r.startswith("gen_") for r in results)
+    # Shared registry state visible from both instances immediately
+    assert set(s1.get_workspace_active_generations("ws_conc")) == set(s2.get_workspace_active_generations("ws_conc"))
+    assert len(s1.get_workspace_active_generations("ws_conc")) == 12
+
+    # Replacement + deletion concurrently on distinct documents
+    def _replace_doc0() -> None:
+        with s1.document_lock("ws_conc", "doc_0"):
+            rec = _rec("doc_0", "gen_0_v2", "replaced document 0")
+            s1.upsert_records(cfg, [rec], {rec.cache_key: _unit_vec(5)})
+            s1.activate_generation("ws_conc", "doc_0", "gen_0_v2")
+
+    def _delete_doc1() -> None:
+        with s2.document_lock("ws_conc", "doc_1"):
+            prev = s2.deactivate_document("ws_conc", "doc_1")
+            assert prev == "gen_1_v1"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(_replace_doc0)
+        f2 = pool.submit(_delete_doc1)
+        f1.result()
+        f2.result()
+
+    assert s2.get_active_generation("ws_conc", "doc_0") == "gen_0_v2"
+    assert s1.get_active_generation("ws_conc", "doc_1") is None
+    assert len(s1.get_workspace_active_generations("ws_conc")) == 11
+
+    # Shared close semantics: closing s1 leaves s2 usable; closing s2 releases client
+    s1.close()
+    assert s2.get_active_generation("ws_conc", "doc_0") == "gen_0_v2"
+    hits = s2.search(cfg, "ws_conc", _unit_vec(5), limit=3, allowed_generations=["gen_0_v2"])
+    assert any(h.document == "doc_0" and h.index_generation == "gen_0_v2" for h in hits)
+    s2.close()
