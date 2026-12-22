@@ -1,0 +1,4 @@
+Canary Gateway Operations Guide
+
+The canary gateway has no default timeout configured. Operators must set an explicit timeout per upstream route.
+The retry budget allows at most 3 retries on transient connection errors.

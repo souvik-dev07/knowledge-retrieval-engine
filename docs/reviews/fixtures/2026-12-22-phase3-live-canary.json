@@ -1,28 +1,204 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "frozen_date": "2026-12-22",
   "description": "12-query representative development canary for initial Phase 3 live baseline qualification. Optional semantic verification, KMap LLM planning, and LAYA remain disabled.",
   "hard_budget_usd": "0.10",
   "sources": [
-    {"id": "unseen_mistral_7b", "kind": "pdf", "filename": "unseen_mistral_7b.pdf"},
-    {"id": "unseen_fomc_sep_20241218", "kind": "pdf", "filename": "unseen_fomc_sep_20241218.pdf"},
-    {"id": "irs_tax_tables", "kind": "pdf", "filename": "irs_tax_tables.pdf"},
-    {"id": "unseen_gdp", "kind": "csv", "filename": "unseen_gdp.csv"},
-    {"id": "canary_notes", "kind": "txt", "filename": "canary_notes.txt"},
-    {"id": "canary_app", "kind": "log", "filename": "canary_app.log"}
+    {
+      "id": "unseen_mistral_7b",
+      "kind": "pdf",
+      "filename": "unseen_mistral_7b.pdf",
+      "sha256": "dfbac4e7035344b305c947481f2e7e8a02f7a24a563917eb6e47f6591d14c5ae",
+      "require_bm25": true,
+      "require_dense": true
+    },
+    {
+      "id": "unseen_fomc_sep_20241218",
+      "kind": "pdf",
+      "filename": "unseen_fomc_sep_20241218.pdf",
+      "sha256": "c7db16b2c52b18048bde11ff09721273f542b9344a40aaf3931139c35918448e",
+      "require_bm25": true,
+      "require_dense": true
+    },
+    {
+      "id": "irs_tax_tables",
+      "kind": "pdf",
+      "filename": "irs_tax_tables.pdf",
+      "sha256": "fb82d748af260815c65e50591ec69cfb566e9c71ea7589abee06ac7de9a7be09",
+      "require_bm25": true,
+      "require_dense": true
+    },
+    {
+      "id": "unseen_gdp",
+      "kind": "csv",
+      "filename": "unseen_gdp.csv",
+      "sha256": "163b0b60d993566b2ab6266e527c0f66d9215660de457d1794c06d0e9fae1c61",
+      "expected_row_count": 14811,
+      "expected_columns": ["Country Name", "Country Code", "Year", "Value"],
+      "require_bm25": false,
+      "require_dense": false
+    },
+    {
+      "id": "canary_notes",
+      "kind": "txt",
+      "filename": "canary_notes.txt",
+      "sha256": "278ed41f09a8d9de00c34ef2afbbb951397ae6ffa35b4cec9e57f490c38d13d9",
+      "require_bm25": true,
+      "require_dense": true
+    },
+    {
+      "id": "canary_app",
+      "kind": "log",
+      "filename": "canary_app.log",
+      "sha256": "2e37d48eab839989ddda49a21e59210bbf1ed11c812845725f9932abfed4f2c3",
+      "require_bm25": true,
+      "require_dense": true
+    }
   ],
   "cases": [
-    {"case_id": "LC01", "category": "pdf_narrative", "query": "What license is Mistral 7B released under?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["Apache 2.0"], "expected_page": 2},
-    {"case_id": "LC02", "category": "pdf_narrative_paraphrase", "query": "How does Mistral 7B achieve faster inference and handle arbitrary sequence lengths?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["grouped-query attention", "sliding window attention"], "expected_page": 1},
-    {"case_id": "LC03", "category": "pdf_table", "query": "In Table 1 of the FOMC SEP, what is the median projected Change in real GDP for 2024?", "answerable": true, "expected_doc": "unseen_fomc_sep_20241218", "expected_anchors": ["Change in real GDP", "2.5"], "expected_page": 2},
-    {"case_id": "LC04", "category": "pdf_table", "query": "In the 2024 Tax Table, for taxable income at least 2,975 but less than 3,000, what is the Single tax?", "answerable": true, "expected_doc": "irs_tax_tables", "expected_anchors": ["2,975", "3,000", "299"], "expected_page": 3},
-    {"case_id": "LC05", "category": "pdf_formula", "query": "What is the fixed rolling buffer cache size W and position mapping in Mistral 7B?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["W = 4", "i mod W"], "expected_page": 3},
-    {"case_id": "LC06", "category": "pdf_formula", "query": "What is the MT Bench score and uncertainty with no system prompt?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["6.84", "0.07"], "expected_page": 5},
-    {"case_id": "LC07", "category": "pdf_figure_caption", "query": "What does Figure 1 in the Mistral 7B paper illustrate?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["Figure 1", "Sliding Window Attention"], "expected_page": 2},
-    {"case_id": "LC08", "category": "csv_aggregation", "query": "What is the row count in unseen_gdp?", "answerable": true, "expected_doc": "unseen_gdp", "expected_operation": "count"},
-    {"case_id": "LC09", "category": "csv_schema", "query": "What columns are in unseen_gdp?", "answerable": true, "expected_doc": "unseen_gdp", "expected_operation": "schema"},
-    {"case_id": "LC10", "category": "log_exact_code", "query": "What action is required for ERR-4012?", "answerable": true, "expected_doc": "canary_app", "expected_anchors": ["ERR-4012"], "forbidden_anchors": ["ERR-4021"]},
-    {"case_id": "LC11", "category": "txt_negation", "query": "What is the default timeout for the canary gateway?", "answerable": false, "expected_status_not": "answered"},
-    {"case_id": "LC12", "category": "unanswerable", "query": "What was the Mars colony GDP in 2029?", "answerable": false, "expected_status_not": "answered"}
+    {
+      "case_id": "LC01",
+      "category": "pdf_narrative",
+      "query": "What license is Mistral 7B released under?",
+      "answerable": true,
+      "expected_doc": "unseen_mistral_7b",
+      "source_locator": {"document_id": "unseen_mistral_7b", "page": 2},
+      "exact_expected_values": ["Apache 2.0"],
+      "required_facts": ["Apache 2.0"],
+      "forbidden_attributions": ["GPL", "MIT license"],
+      "expected_operation": null
+    },
+    {
+      "case_id": "LC02",
+      "category": "pdf_narrative_paraphrase",
+      "query": "How does Mistral 7B achieve faster inference and handle arbitrary sequence lengths?",
+      "answerable": true,
+      "expected_doc": "unseen_mistral_7b",
+      "source_locator": {"document_id": "unseen_mistral_7b", "page": 1},
+      "exact_expected_values": ["grouped-query attention", "sliding window attention"],
+      "required_facts": ["GQA", "SWA"],
+      "forbidden_attributions": [],
+      "expected_operation": null
+    },
+    {
+      "case_id": "LC03",
+      "category": "pdf_table",
+      "query": "In Table 1 of the FOMC SEP, what is the median projected Change in real GDP for 2024?",
+      "answerable": true,
+      "expected_doc": "unseen_fomc_sep_20241218",
+      "source_locator": {"document_id": "unseen_fomc_sep_20241218", "page": 2},
+      "exact_expected_values": ["2.5"],
+      "required_facts": ["Change in real GDP", "2.5"],
+      "forbidden_attributions": ["1.8", "4.4"],
+      "expected_operation": null
+    },
+    {
+      "case_id": "LC04",
+      "category": "pdf_table",
+      "query": "In the 2024 Tax Table, for taxable income at least 2,975 but less than 3,000, what is the Single tax?",
+      "answerable": true,
+      "expected_doc": "irs_tax_tables",
+      "source_locator": {"document_id": "irs_tax_tables", "page": 3},
+      "exact_expected_values": ["299"],
+      "required_facts": ["2,975", "3,000", "299"],
+      "forbidden_attributions": ["303"],
+      "expected_operation": null
+    },
+    {
+      "case_id": "LC05",
+      "category": "pdf_formula",
+      "query": "What is the fixed rolling buffer cache size W and position mapping in Mistral 7B?",
+      "answerable": true,
+      "expected_doc": "unseen_mistral_7b",
+      "source_locator": {"document_id": "unseen_mistral_7b", "page": 3},
+      "exact_expected_values": ["W = 4", "i mod W"],
+      "required_facts": ["rolling buffer cache", "W = 4", "i mod W"],
+      "forbidden_attributions": [],
+      "expected_operation": null
+    },
+    {
+      "case_id": "LC06",
+      "category": "pdf_formula",
+      "query": "What is the MT Bench score and uncertainty with no system prompt?",
+      "answerable": true,
+      "expected_doc": "unseen_mistral_7b",
+      "source_locator": {"document_id": "unseen_mistral_7b", "page": 5},
+      "exact_expected_values": ["6.84", "0.07"],
+      "required_facts": ["6.84", "0.07"],
+      "forbidden_attributions": ["6.38"],
+      "expected_operation": null
+    },
+    {
+      "case_id": "LC07",
+      "category": "pdf_figure_caption",
+      "query": "What does Figure 1 in the Mistral 7B paper illustrate?",
+      "answerable": true,
+      "expected_doc": "unseen_mistral_7b",
+      "source_locator": {"document_id": "unseen_mistral_7b", "page": 2},
+      "exact_expected_values": ["Sliding Window Attention"],
+      "required_facts": ["Figure 1", "Sliding Window Attention"],
+      "forbidden_attributions": ["Figure 2", "Rolling buffer cache"],
+      "expected_operation": null
+    },
+    {
+      "case_id": "LC08",
+      "category": "csv_aggregation",
+      "query": "What is the row count in unseen_gdp?",
+      "answerable": true,
+      "expected_doc": "unseen_gdp",
+      "source_locator": {"document_id": "unseen_gdp", "kind": "dataset"},
+      "exact_expected_values": ["14811"],
+      "required_facts": ["14811"],
+      "forbidden_attributions": [],
+      "expected_operation": "count"
+    },
+    {
+      "case_id": "LC09",
+      "category": "csv_schema",
+      "query": "What columns are in unseen_gdp?",
+      "answerable": true,
+      "expected_doc": "unseen_gdp",
+      "source_locator": {"document_id": "unseen_gdp", "kind": "dataset"},
+      "exact_expected_values": ["Country Name", "Country Code", "Year", "Value"],
+      "required_facts": ["Country Name", "Country Code", "Year", "Value"],
+      "forbidden_attributions": [],
+      "expected_operation": "schema"
+    },
+    {
+      "case_id": "LC10",
+      "category": "log_exact_code",
+      "query": "What action is required for ERR-4012?",
+      "answerable": true,
+      "expected_doc": "canary_app",
+      "source_locator": {"document_id": "canary_app", "line_start": 1, "line_end": 1},
+      "exact_expected_values": ["Drain active connections and restart the session proxy"],
+      "required_facts": ["ERR-4012", "Drain active connections"],
+      "forbidden_attributions": ["ERR-4021", "Rate limiter", "60 seconds", "burst quota"],
+      "expected_operation": null
+    },
+    {
+      "case_id": "LC11",
+      "category": "txt_negation",
+      "query": "What is the default timeout for the canary gateway?",
+      "answerable": false,
+      "expected_doc": "canary_notes",
+      "source_locator": {"document_id": "canary_notes", "line_start": 3, "line_end": 3},
+      "exact_expected_values": [],
+      "required_facts": [],
+      "forbidden_attributions": ["3 retries", "3 seconds", "3 ms"],
+      "expected_status_not": "answered"
+    },
+    {
+      "case_id": "LC12",
+      "category": "unanswerable",
+      "query": "What was the Mars colony GDP in 2029?",
+      "answerable": false,
+      "expected_doc": null,
+      "source_locator": null,
+      "exact_expected_values": [],
+      "required_facts": [],
+      "forbidden_attributions": [],
+      "expected_status_not": "answered"
+    }
   ]
 }

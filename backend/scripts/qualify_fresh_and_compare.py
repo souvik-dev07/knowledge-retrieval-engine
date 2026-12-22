@@ -450,22 +450,37 @@ def main() -> None:
             if cg is not None:
                 ws_cg_r5.append(cg)
 
-        # Genuine oracle canonical evidence diagnostic using real publication identities and physical locators
+        # Genuine oracle canonical evidence diagnostic with stage-specific labels
         from phase2.indexing.lexical_contracts import LexicalSearchHit
         from phase3.hydration import CanonicalDocumentReader, HydrationBudget
 
-        oracle_det_supported = 0
-        oracle_det_rejected = 0
-        oracle_missing_source = 0
+        oracle_outcomes = {
+            "missing_in_raw_source": 0,
+            "missing_in_canonical": 0,
+            "excluded_by_admission": 0,
+            "missing_in_bm25_index": 0,
+            "hydration_failed": 0,
+            "verifier_rejected": 0,
+            "supported": 0,
+        }
         oracle_det_checked = 0
         for c in cases:
             if not c["answerable"] or not c["evidence_judgments"]:
                 continue
             oracle_det_checked += 1
             plan = decompose_query(c["query"])
+            found_raw = False
+            found_canon = False
+            found_admitted = False
+            found_indexed = False
             hydrated_ev = None
             for ej in c["evidence_judgments"]:
                 doc_id = ej["document_id"]
+                page = ej["page"]
+                anchors = [normalized(a).casefold() for a in (ej.get("anchors") or [])]
+                raw_lines = " ".join(env["pdf_pages"].get(doc_id, {}).get(page, ())).casefold()
+                if anchors and all(a in raw_lines for a in anchors):
+                    found_raw = True
                 pointer = pointers.get(doc_id)
                 if pointer is None:
                     continue
@@ -476,13 +491,29 @@ def main() -> None:
                 )
                 if retained is None or doc_map is None:
                     continue
+                chunk_data = json.loads(retained.chunked)
+                chunks_list = chunk_data.get("chunks", []) if isinstance(chunk_data, dict) else chunk_data
+                if any(
+                    page in (ch.get("page_refs") or [ch.get("page")])
+                    and all(a in normalized(str(ch.get("text", ""))).casefold() for a in anchors)
+                    for ch in chunks_list
+                ):
+                    found_canon = True
+                man_inputs = json.loads(retained.manifest).get("inputs", [])
+                if any(
+                    inp.get("status") == "eligible"
+                    and all(a in normalized(str(inp.get("text", ""))).casefold() for a in anchors)
+                    for inp in man_inputs
+                ):
+                    found_admitted = True
                 ev_by_iid = {iid: ev for ev in doc_map.evidence for iid in ev.embedding_input_ids}
                 matched_rec = None
                 for (d, _iid), rec in records.items():
-                    if d == doc_id and ej["page"] in rec.page_refs:
+                    if d == doc_id and page in rec.page_refs:
                         nt = normalized(rec.text).casefold()
-                        if all(normalized(a).casefold() in nt for a in (ej.get("anchors") or [])):
+                        if all(a in nt for a in anchors):
                             matched_rec = rec
+                            found_indexed = True
                             break
                 if matched_rec is None or matched_rec.input_id not in ev_by_iid:
                     continue
@@ -510,12 +541,21 @@ def main() -> None:
                 )
                 if hydrated_ev is not None:
                     break
-            if hydrated_ev is None:
-                oracle_missing_source += 1
-            elif verify_claim(plan.requirements[0], hydrated_ev, env["ws"]) is not None:
-                oracle_det_supported += 1
+            if hydrated_ev is not None:
+                if verify_claim(plan.requirements[0], hydrated_ev, env["ws"]) is not None:
+                    oracle_outcomes["supported"] += 1
+                else:
+                    oracle_outcomes["verifier_rejected"] += 1
+            elif found_indexed:
+                oracle_outcomes["hydration_failed"] += 1
+            elif found_admitted:
+                oracle_outcomes["missing_in_bm25_index"] += 1
+            elif found_canon:
+                oracle_outcomes["excluded_by_admission"] += 1
+            elif found_raw:
+                oracle_outcomes["missing_in_canonical"] += 1
             else:
-                oracle_det_rejected += 1
+                oracle_outcomes["missing_in_raw_source"] += 1
 
         # 4. Offline KMap planner comparison on Q41..Q52 (structured CSV binding)
         csv_cases = [c for c in cases if c["case_id"] in {f"Q{i}" for i in range(41, 53)}]
@@ -580,9 +620,7 @@ def main() -> None:
             "oracle_canonical_evidence_deterministic_verifier_diagnostic_only": {
                 "diagnostic_only": True,
                 "checked": oracle_det_checked,
-                "missing_source_evidence": oracle_missing_source,
-                "verifier_rejected": oracle_det_rejected,
-                "supported": oracle_det_supported,
+                **oracle_outcomes,
             },
             "dense_separation_historical": {
                 "pure_dense_reqs": historical["dense"]["overall"]["effective_route_counts"].get("dense", 0),

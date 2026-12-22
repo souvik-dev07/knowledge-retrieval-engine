@@ -1,0 +1,3 @@
+2026-12-22T08:00:01Z ERROR canary-gateway ERR-4012: Session store handshake failed. Action: Drain active connections and restart the session proxy.
+2026-12-22T08:00:04Z ERROR canary-gateway ERR-4021: Rate limiter bucket exhausted. Action: Wait 60 seconds and increase burst quota.
+2026-12-22T08:00:09Z INFO canary-gateway Health check completed on primary node.

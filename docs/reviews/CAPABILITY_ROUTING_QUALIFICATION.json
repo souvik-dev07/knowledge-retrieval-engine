@@ -68,7 +68,11 @@
   "oracle_canonical_evidence_deterministic_verifier_diagnostic_only": {
     "diagnostic_only": true,
     "checked": 46,
-    "missing_source_evidence": 33,
+    "missing_in_raw_source": 0,
+    "missing_in_canonical": 28,
+    "excluded_by_admission": 0,
+    "missing_in_bm25_index": 5,
+    "hydration_failed": 0,
     "verifier_rejected": 11,
     "supported": 2
   },
