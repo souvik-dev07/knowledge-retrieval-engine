@@ -13,9 +13,54 @@
       "grounded_answers": 0
     }
   },
+  "reconciled_cases": {
+    "Q02": {
+      "case_id": "Q02",
+      "status": "answered",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [
+        "citation_binding_or_original_mismatch"
+      ],
+      "doc_r5": 1.0,
+      "strict_typed_ev_r5": 1.0,
+      "content_grounded_ev_r5": 1.0,
+      "first_failure_stage": "verification_or_binding_insufficient"
+    },
+    "Q44": {
+      "case_id": "Q44",
+      "status": "answered",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [
+        "typed_value_operand_unit_or_lineage_mismatch"
+      ],
+      "doc_r5": 0.0,
+      "strict_typed_ev_r5": null,
+      "content_grounded_ev_r5": null,
+      "first_failure_stage": "verification_or_binding_insufficient"
+    },
+    "Q48": {
+      "case_id": "Q48",
+      "status": "answered",
+      "complete_grounded_answer": false,
+      "valid_partial_answer": false,
+      "unscored_answerable": true,
+      "errors": [
+        "selection_value_or_lineage_mismatch"
+      ],
+      "doc_r5": 0.0,
+      "strict_typed_ev_r5": null,
+      "content_grounded_ev_r5": null,
+      "first_failure_stage": "verification_or_binding_insufficient"
+    }
+  },
   "workspace_wide_vs_kmap_scoped_fresh_bm25": {
     "workspace_wide_bm25_doc_recall_at_5": 0.758065,
-    "workspace_wide_bm25_content_grounded_ev_recall_at_5": 0.229167,
+    "workspace_wide_bm25_strict_typed_ev_recall_at_5": 0.177083,
+    "workspace_wide_bm25_content_grounded_ev_recall_at_5": 0.25,
     "kmap_scoped_bm25_doc_recall_at_5": 0.758065,
     "kmap_scoped_bm25_content_grounded_ev_recall_at_5": 0.229167,
     "kmap_scoped_bm25_strict_typed_ev_recall_at_5": 0.177083
@@ -23,6 +68,8 @@
   "oracle_canonical_evidence_deterministic_verifier_diagnostic_only": {
     "diagnostic_only": true,
     "checked": 46,
+    "missing_source_evidence": 33,
+    "verifier_rejected": 11,
     "supported": 2
   },
   "dense_separation_historical": {
@@ -38,6 +85,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": true,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -48,6 +97,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -58,6 +109,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -68,6 +121,10 @@
       "status": "answered",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [
+        "typed_value_operand_unit_or_lineage_mismatch"
+      ],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -78,6 +135,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": true,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -88,6 +147,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -98,6 +159,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -108,6 +171,10 @@
       "status": "answered",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": true,
+      "errors": [
+        "selection_value_or_lineage_mismatch"
+      ],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -118,6 +185,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": true,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -128,6 +197,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -138,6 +209,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": false,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,
@@ -148,6 +221,8 @@
       "status": "insufficient_evidence",
       "complete_grounded_answer": false,
       "valid_partial_answer": false,
+      "unscored_answerable": true,
+      "errors": [],
       "doc_r5": 0.0,
       "strict_typed_ev_r5": null,
       "content_grounded_ev_r5": null,

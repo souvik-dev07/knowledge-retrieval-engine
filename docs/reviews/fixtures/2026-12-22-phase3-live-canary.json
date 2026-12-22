@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "frozen_date": "2026-12-22",
+  "description": "12-query representative development canary for initial Phase 3 live baseline qualification. Optional semantic verification, KMap LLM planning, and LAYA remain disabled.",
+  "hard_budget_usd": "0.10",
+  "sources": [
+    {"id": "unseen_mistral_7b", "kind": "pdf", "filename": "unseen_mistral_7b.pdf"},
+    {"id": "unseen_fomc_sep_20241218", "kind": "pdf", "filename": "unseen_fomc_sep_20241218.pdf"},
+    {"id": "irs_tax_tables", "kind": "pdf", "filename": "irs_tax_tables.pdf"},
+    {"id": "unseen_gdp", "kind": "csv", "filename": "unseen_gdp.csv"},
+    {"id": "canary_notes", "kind": "txt", "filename": "canary_notes.txt"},
+    {"id": "canary_app", "kind": "log", "filename": "canary_app.log"}
+  ],
+  "cases": [
+    {"case_id": "LC01", "category": "pdf_narrative", "query": "What license is Mistral 7B released under?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["Apache 2.0"], "expected_page": 2},
+    {"case_id": "LC02", "category": "pdf_narrative_paraphrase", "query": "How does Mistral 7B achieve faster inference and handle arbitrary sequence lengths?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["grouped-query attention", "sliding window attention"], "expected_page": 1},
+    {"case_id": "LC03", "category": "pdf_table", "query": "In Table 1 of the FOMC SEP, what is the median projected Change in real GDP for 2024?", "answerable": true, "expected_doc": "unseen_fomc_sep_20241218", "expected_anchors": ["Change in real GDP", "2.5"], "expected_page": 2},
+    {"case_id": "LC04", "category": "pdf_table", "query": "In the 2024 Tax Table, for taxable income at least 2,975 but less than 3,000, what is the Single tax?", "answerable": true, "expected_doc": "irs_tax_tables", "expected_anchors": ["2,975", "3,000", "299"], "expected_page": 3},
+    {"case_id": "LC05", "category": "pdf_formula", "query": "What is the fixed rolling buffer cache size W and position mapping in Mistral 7B?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["W = 4", "i mod W"], "expected_page": 3},
+    {"case_id": "LC06", "category": "pdf_formula", "query": "What is the MT Bench score and uncertainty with no system prompt?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["6.84", "0.07"], "expected_page": 5},
+    {"case_id": "LC07", "category": "pdf_figure_caption", "query": "What does Figure 1 in the Mistral 7B paper illustrate?", "answerable": true, "expected_doc": "unseen_mistral_7b", "expected_anchors": ["Figure 1", "Sliding Window Attention"], "expected_page": 2},
+    {"case_id": "LC08", "category": "csv_aggregation", "query": "What is the row count in unseen_gdp?", "answerable": true, "expected_doc": "unseen_gdp", "expected_operation": "count"},
+    {"case_id": "LC09", "category": "csv_schema", "query": "What columns are in unseen_gdp?", "answerable": true, "expected_doc": "unseen_gdp", "expected_operation": "schema"},
+    {"case_id": "LC10", "category": "log_exact_code", "query": "What action is required for ERR-4012?", "answerable": true, "expected_doc": "canary_app", "expected_anchors": ["ERR-4012"], "forbidden_anchors": ["ERR-4021"]},
+    {"case_id": "LC11", "category": "txt_negation", "query": "What is the default timeout for the canary gateway?", "answerable": false, "expected_status_not": "answered"},
+    {"case_id": "LC12", "category": "unanswerable", "query": "What was the Mars colony GDP in 2029?", "answerable": false, "expected_status_not": "answered"}
+  ]
+}

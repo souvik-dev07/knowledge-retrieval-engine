@@ -445,3 +445,50 @@ def test_qdrant_concurrent_publication_replacement_deletion_and_independent_upda
     hits = s2.search(cfg, "ws_conc", _unit_vec(5), limit=3, allowed_generations=["gen_0_v2"])
     assert any(h.document == "doc_0" and h.index_generation == "gen_0_v2" for h in hits)
     s2.close()
+
+
+def test_factory_enabled_semantic_verifier_uses_real_aws_client_config(tmp_path: Path, monkeypatch):
+    import boto3
+    from api.boundary_adapters import build_phase3_retriever
+    from phase3.semantic_verifier import BedrockSemanticVerifierClient
+
+    captured: dict = {}
+
+    class _FakeBedrock:
+        def converse(self, **kwargs):
+            captured["converse"] = kwargs
+            return {
+                "output": {"message": {"content": [{"text": '{"verdict":"insufficient"}'}]}},
+                "usage": {"inputTokens": 10, "outputTokens": 5},
+            }
+
+    class _FakeSession:
+        def __init__(self, **kwargs):
+            self.region_name = kwargs.get("region_name")
+
+        def client(self, service_name, **kwargs):
+            captured["service_name"] = service_name
+            captured["config"] = kwargs.get("config")
+            return _FakeBedrock()
+
+    monkeypatch.setattr(boto3, "Session", _FakeSession)
+
+    store_root = tmp_path / "p3_real_factory"
+    store_root.mkdir()
+    boundary = SQLiteWorkspaceBoundaryRepository(store_root / "boundary.sqlite")
+    boundary.create_workspace("Real Factory WS", "u1", workspace_id="ws_rf")
+
+    # Exercise enable_semantic_verifier=True WITHOUT injecting semantic_verifier_client
+    ret = build_phase3_retriever(
+        store_root,
+        boundary_repo=boundary,
+        enable_semantic_verifier=True,
+    )
+    assert ret.semantic_verifier is not None
+    assert isinstance(ret.semantic_verifier._client, BedrockSemanticVerifierClient)
+    assert ret.semantic_verifier._ledger is ret.ledger
+    assert captured["service_name"] == "bedrock-runtime"
+    cfg = captured["config"]
+    assert cfg.read_timeout == 10
+    assert cfg.connect_timeout == 5
+    assert cfg.retries == {"total_max_attempts": 1}

@@ -82,7 +82,7 @@ def build_phase3_retriever(
             from botocore.config import Config
             from config import settings
             client_obj = BedrockSemanticVerifierClient(
-                AWSClient().bedrock(config=Config(read_timeout=10, connect_timeout=5)),
+                AWSClient(config=Config(read_timeout=10, connect_timeout=5, retries={"max_attempts": 1})).bedrock(),
                 model_id=getattr(settings, "PROD_LLM_MODEL", "apac.amazon.nova-lite-v1:0"),
             )
         sem_verifier = BoundedSemanticVerifier(

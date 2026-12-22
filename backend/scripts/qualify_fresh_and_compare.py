@@ -31,8 +31,8 @@ from phase3.slice5_retrieval import DEFAULT_SHARED_QUERY_BUDGET, Slice5Retriever
 from phase3.support import verify_claim
 from phase3.synthesis_contracts import Slice5QueryRequest
 from aws.payroll import Pricing, Scope, Usage, UsageLedger
-from scripts.qualify_phase3_slice6 import qualify_frozen
-from scripts.slice6_scoring import normalized, rank_result, read_csv_rows, read_pdf_pages, score_answer
+from scripts.qualify_phase3_slice6 import FROZEN_BENCHMARK_SHA256, _frozen_judgments, qualify_frozen
+from scripts.slice6_scoring import candidate_source_pages, normalized, rank_result, read_csv_rows, read_pdf_pages, score_answer
 from src.db.workspace_boundary_repo import SQLiteWorkspaceBoundaryRepository
 from src.schemas.contracts.envelope import TrustedAuthContext
 
@@ -59,31 +59,13 @@ def _content_grounded_recall_at_5(hits, evidence_judgments, records) -> float | 
 
 
 def _load_frozen_cases(archive: Path) -> list[dict]:
-    cases = json.loads((archive / "benchmark_cases.json").read_text(encoding="utf-8"))
+    raw_bytes = (archive / "benchmark_cases.json").read_bytes()
+    if sha256(raw_bytes).hexdigest() != FROZEN_BENCHMARK_SHA256:
+        raise ValueError("Frozen benchmark archive hash mismatch")
+    cases = json.loads(raw_bytes)
     if isinstance(cases, dict):
         cases = cases.get("cases", cases.get("questions", []))
-    oracle_file = Path(__file__).resolve().parents[2] / "docs" / "reviews" / "fixtures" / "2026-12-17-phase3-frozen-answer-oracles.json"
-    oracles = json.loads(oracle_file.read_text(encoding="utf-8")).get("cases", {})
-    out = []
-    for c in cases:
-        cid = c["case_id"]
-        extra = oracles.get(cid, {})
-        targets = c.get("expected_targets") or []
-        out.append({
-            **c,
-            "query": c.get("query") or c.get("question") or c.get("text") or "",
-            "answerable": not c.get("unanswerable", False),
-            "expected_scalar": extra.get("expected_scalar", c.get("expected_scalar")),
-            "expected_selection": extra.get("expected_selection", c.get("expected_selection")),
-            "expected_sentences": extra.get("expected_sentences", []),
-            "expected_claims": extra.get("expected_claims", ["req-1"] if targets else []),
-            "evidence_judgments": [t for t in targets if t.get("page") is not None and t.get("anchors")],
-            "document_judgments": {
-                t["document_id"]: max(j["grade"] for j in targets if j["document_id"] == t["document_id"])
-                for t in targets
-            },
-        })
-    return out
+    return _frozen_judgments(cases)
 
 
 def _ingest_fresh_workspace(archive: Path, fresh_root: Path) -> dict:
@@ -362,10 +344,12 @@ def main() -> None:
             for p in pointers.values() if p.kind == "dataset" and p.dataset_id
         }
 
+        ranked_source_pages = candidate_source_pages(env["commits"], pointers, canonical, records)
         fresh_routes = {}
         for route in ("bm25", "dense", "hybrid_rrf", "adaptive"):
             grounded = 0
             partial = 0
+            unscored = 0
             abst_ok = 0
             fp = 0
             doc_r5_vals = []
@@ -383,7 +367,7 @@ def main() -> None:
                 latencies.append((perf_counter() - t0) * 1000.0)
                 for r in res.telemetry.retrieval_telemetry.effective_routes.values():
                     route_counts[r] = route_counts.get(r, 0) + 1
-                ranking = rank_result(res.candidate_hits, c["document_judgments"], c["evidence_judgments"], records)
+                ranking = rank_result(res.candidate_hits, c["document_judgments"], c["evidence_judgments"], records, ranked_source_pages)
                 cg_r5 = _content_grounded_recall_at_5(res.candidate_hits, c["evidence_judgments"], records)
                 if ranking["document_ir"]:
                     doc_r5_vals.append(ranking["document_ir"]["Recall@5"])
@@ -397,6 +381,8 @@ def main() -> None:
                         grounded += 1
                     elif sc["valid_partial_answer"]:
                         partial += 1
+                    elif sc.get("unscored_answerable"):
+                        unscored += 1
                 else:
                     if res.status != "answered":
                         abst_ok += 1
@@ -414,6 +400,8 @@ def main() -> None:
                     "status": res.status,
                     "complete_grounded_answer": sc["complete_grounded_answer"],
                     "valid_partial_answer": sc["valid_partial_answer"],
+                    "unscored_answerable": bool(sc.get("unscored_answerable")),
+                    "errors": sc.get("errors", []),
                     "doc_r5": ranking["document_ir"]["Recall@5"] if ranking["document_ir"] else None,
                     "strict_typed_ev_r5": ranking["evidence_ir"]["Recall@5"] if ranking["evidence_ir"] else None,
                     "content_grounded_ev_r5": cg_r5,
@@ -426,6 +414,7 @@ def main() -> None:
                 "unanswerable": sum(1 for c in cases if not c["answerable"]),
                 "grounded_answers": grounded,
                 "valid_partial_answers": partial,
+                "unscored_answerable": unscored,
                 "abstention_accuracy": round(abst_ok / max(1, sum(1 for c in cases if not c["answerable"])), 6),
                 "false_positives": fp,
                 "doc_recall_at_5": round(sum(doc_r5_vals) / max(1, len(doc_r5_vals)), 6),
@@ -437,56 +426,96 @@ def main() -> None:
                 "per_case": per_case,
             }
 
-        # Independently controlled workspace-wide BM25 vs KMap-scoped BM25 comparison
-        all_doc_ids = tuple(sorted(pointers.keys()))
+        # Genuine workspace-wide diagnostic disabling ONLY Knowledge Map soft narrowing
+        ws_retriever = Slice5Retriever(
+            env["commits"], env["kmap"], env["lexical"], env["boundary"],
+            dense=env["dense"], embedder=embedder, dataset_provider=env["provider"],
+            query_budget=DEFAULT_SHARED_QUERY_BUDGET,
+        )
+        ws_retriever._slice4._slice3.disable_soft_discovery = True
         ws_doc_r5 = []
+        ws_strict_r5 = []
         ws_cg_r5 = []
         for c in cases:
-            res_ws = retriever.execute(
-                auth, Slice5QueryRequest(query=c["query"], route="bm25", document_ids=all_doc_ids),
+            res_ws = ws_retriever.execute(
+                auth, Slice5QueryRequest(query=c["query"], route="bm25"),
                 query_id=uuid4().hex,
             )
-            rk = rank_result(res_ws.candidate_hits, c["document_judgments"], c["evidence_judgments"], records)
+            rk = rank_result(res_ws.candidate_hits, c["document_judgments"], c["evidence_judgments"], records, ranked_source_pages)
             cg = _content_grounded_recall_at_5(res_ws.candidate_hits, c["evidence_judgments"], records)
             if rk["document_ir"]:
                 ws_doc_r5.append(rk["document_ir"]["Recall@5"])
+            if rk["evidence_ir"]:
+                ws_strict_r5.append(rk["evidence_ir"]["Recall@5"])
             if cg is not None:
                 ws_cg_r5.append(cg)
 
-        # Offline oracle canonical evidence check against deterministic verifier (diagnostic only)
+        # Genuine oracle canonical evidence diagnostic using real publication identities and physical locators
+        from phase2.indexing.lexical_contracts import LexicalSearchHit
+        from phase3.hydration import CanonicalDocumentReader, HydrationBudget
+
         oracle_det_supported = 0
+        oracle_det_rejected = 0
+        oracle_missing_source = 0
         oracle_det_checked = 0
         for c in cases:
             if not c["answerable"] or not c["evidence_judgments"]:
                 continue
             oracle_det_checked += 1
-            req = decompose_query(c["query"]).requirements[0]
-            matched_text = None
+            plan = decompose_query(c["query"])
+            hydrated_ev = None
             for ej in c["evidence_judgments"]:
                 doc_id = ej["document_id"]
+                pointer = pointers.get(doc_id)
+                if pointer is None:
+                    continue
+                retained = env["commits"].canonical_publication(pointer)
+                doc_map = env["kmap"].get_snapshot_document(
+                    env["ws"], pointer.document_id, pointer.source_version, pointer.published_version,
+                    digest=pointer.knowledge_map_digest,
+                )
+                if retained is None or doc_map is None:
+                    continue
+                ev_by_iid = {iid: ev for ev in doc_map.evidence for iid in ev.embedding_input_ids}
+                matched_rec = None
                 for (d, _iid), rec in records.items():
                     if d == doc_id and ej["page"] in rec.page_refs:
                         nt = normalized(rec.text).casefold()
-                        if all(normalized(a).casefold() in nt for a in (ej.get("anchors") or [])[:2]):
-                            matched_text = rec.text
+                        if all(normalized(a).casefold() in nt for a in (ej.get("anchors") or [])):
+                            matched_rec = rec
                             break
-                if matched_text is not None:
+                if matched_rec is None or matched_rec.input_id not in ev_by_iid:
+                    continue
+                reader = CanonicalDocumentReader(pointer, doc_map, retained)
+                hit = LexicalSearchHit(
+                    doc_key=matched_rec.doc_key,
+                    score=1.0,
+                    workspace_id=env["ws"],
+                    document=matched_rec.document,
+                    input_id=matched_rec.input_id,
+                    evidence_type=matched_rec.evidence_type,
+                    source_version=pointer.source_version,
+                    published_version=pointer.published_version,
+                    original_content_sha256=matched_rec.original_content_sha256,
+                    payload_sha256=matched_rec.payload_sha256,
+                    heading_path=matched_rec.heading_path,
+                    page_refs=matched_rec.page_refs,
+                    text=matched_rec.text,
+                    matched_terms=(),
+                    index_generation=matched_rec.index_generation,
+                )
+                hydrated_ev = reader.hydrate_hit(
+                    hit, ev_by_iid[matched_rec.input_id], plan.requirements[0], HydrationBudget(deadline=perf_counter() + 10.0),
+                    hydrate_context=False,
+                )
+                if hydrated_ev is not None:
                     break
-            if matched_text is not None:
-                from phase3.contracts import CitationRef, EvidencePassage, HydratedEvidence
-                cit = CitationRef(
-                    citation_id="ocit", document_id="odoc", evidence_id="oev", block_id="oblk",
-                    page_start=1, page_end=1, artifact_sha256="sha", passage_sha256="psha",
-                    publication_id="opub", source_version="1", published_version="1",
-                )
-                hev = HydratedEvidence(
-                    requirement_id=req.id, document_id="odoc", evidence_id="oev", input_id="oin",
-                    evidence_type="narrative", pages=(1,), text=matched_text,
-                    passages=(EvidencePassage(evidence_id="oev", document_id="odoc", role="primary", text=matched_text, citation=cit),),
-                    citations=(cit,),
-                )
-                if verify_claim(req, hev, env["ws"]) is not None:
-                    oracle_det_supported += 1
+            if hydrated_ev is None:
+                oracle_missing_source += 1
+            elif verify_claim(plan.requirements[0], hydrated_ev, env["ws"]) is not None:
+                oracle_det_supported += 1
+            else:
+                oracle_det_rejected += 1
 
         # 4. Offline KMap planner comparison on Q41..Q52 (structured CSV binding)
         csv_cases = [c for c in cases if c["case_id"] in {f"Q{i}" for i in range(41, 53)}]
@@ -536,8 +565,13 @@ def main() -> None:
                     "grounded_answers": fresh_routes["bm25"]["grounded_answers"],
                 },
             },
+            "reconciled_cases": {
+                cid: next((r for r in fresh_routes["adaptive"]["per_case"] if r["case_id"] == cid), None)
+                for cid in ("Q02", "Q44", "Q48")
+            },
             "workspace_wide_vs_kmap_scoped_fresh_bm25": {
                 "workspace_wide_bm25_doc_recall_at_5": round(sum(ws_doc_r5) / max(1, len(ws_doc_r5)), 6),
+                "workspace_wide_bm25_strict_typed_ev_recall_at_5": round(sum(ws_strict_r5) / max(1, len(ws_strict_r5)), 6),
                 "workspace_wide_bm25_content_grounded_ev_recall_at_5": round(sum(ws_cg_r5) / max(1, len(ws_cg_r5)), 6),
                 "kmap_scoped_bm25_doc_recall_at_5": fresh_routes["bm25"]["doc_recall_at_5"],
                 "kmap_scoped_bm25_content_grounded_ev_recall_at_5": fresh_routes["bm25"]["content_grounded_evidence_recall_at_5"],
@@ -546,6 +580,8 @@ def main() -> None:
             "oracle_canonical_evidence_deterministic_verifier_diagnostic_only": {
                 "diagnostic_only": True,
                 "checked": oracle_det_checked,
+                "missing_source_evidence": oracle_missing_source,
+                "verifier_rejected": oracle_det_rejected,
                 "supported": oracle_det_supported,
             },
             "dense_separation_historical": {

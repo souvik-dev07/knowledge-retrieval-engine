@@ -65,6 +65,7 @@ class Slice3Retriever:
         dense: QdrantDenseIndexStore | None = None,
         dense_config: DenseIndexConfig | None = None,
         embedder: QueryEmbedder | None = None,
+        disable_soft_discovery: bool = False,
     ) -> None:
         self.commits = commits
         self.knowledge = knowledge
@@ -73,6 +74,7 @@ class Slice3Retriever:
         self.dense = dense
         self.dense_config = dense_config or DenseIndexConfig()
         self.embedder = embedder
+        self.disable_soft_discovery = disable_soft_discovery
 
     def _access_revision(self, auth: TrustedAuthContext) -> int:
         workspace = self.boundary.get_workspace(auth.authorized_workspace_id)
@@ -561,7 +563,11 @@ class Slice3Retriever:
 
                 all_keys = sorted(pdfs.keys(), key=lambda k: pdfs[k][0].document_id)
                 scoped: dict[str, Sequence[str]] = {
-                    req.id: [k for k in soft_by_req.get(req.id, ()) if k in pdfs] or all_keys
+                    req.id: (
+                        all_keys
+                        if self.disable_soft_discovery
+                        else ([k for k in soft_by_req.get(req.id, ()) if k in pdfs] or all_keys)
+                    )
                     for req in active
                 }
                 run_pass(active, scoped)
