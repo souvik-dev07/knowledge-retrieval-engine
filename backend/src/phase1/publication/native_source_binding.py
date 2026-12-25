@@ -169,7 +169,7 @@ def complete_source_prefix(text):
                  if _continuous_prose([" ".join(text[:end].split())])),None)
 
 
-def recover_native_cell_prose(block, positioned, page_text):
+def recover_native_cell_prose(block, positioned, page_text, *, authored_items=None):
     """Recover self-contained native child prose, not inferred row relationships.
 
     A complex grid may fail structural verification although individual source
@@ -220,7 +220,8 @@ def recover_native_cell_prose(block, positioned, page_text):
             if match is None or not _matches_box({"bbox":child_box,"content":text},height,words):
                 continue
             raw,a,b=match
-            complete=complete_source_prefix(raw)
+            authored=(authored_items or {}).get((page,glyphs(raw)))
+            complete=raw if authored else complete_source_prefix(raw)
             ident=f"native-cell-{table_id}-{rb}-{cb}-"+"-".join(map(str,path))
             # Retain the previously admitted complete prefix as a separate
             # proof-capable span. The physical tail (or whole unpunctuated
@@ -240,7 +241,8 @@ def recover_native_cell_prose(block, positioned, page_text):
                                "row":rb,"column":cb,"child_path":list(path)},
                                "native_cell_prose_provenance":"independent_child_text_only",
                                "proof_scope":scope,
-                               "physical_page_text_offsets":[start,end],"native_table_id":table_id})
+                               "physical_page_text_offsets":[start,end],"native_table_id":table_id,
+                               **({"authored_list_item_proof":authored} if authored else {})})
     return output
 
 
@@ -295,7 +297,7 @@ def _unproved_native_text(block, reason):
     out={**block,"native_text_source_proof_status":"unverified",
          "proof_scope":"discovery_only","structural_unresolved_reason":reason}
     for field in ("native_text_source_proof","physical_page_text_offsets","physical_page_text_offset_candidates",
-                  "text_binding_provenance","native_search_text"):
+                  "text_binding_provenance","native_search_text","authored_list_item_proof"):
         out.pop(field,None)
     return out
 
@@ -565,6 +567,10 @@ def bind_native_source(blocks,pdf):
         except (PdfReadError,ValueError,KeyError,TypeError):
             # An unreadable original page has no native-text proof.
             return ''
+    @cache
+    def authored_items():
+        from .authored_list_items import source_list_items
+        return source_list_items(reader,page_text) if pdf.stat().st_size <= 32_000_000 else {}
     output=[]
     existing_ids={str(b["id"]) for b in blocks}
     recovered_children={}
@@ -589,7 +595,7 @@ def bind_native_source(blocks,pdf):
         output.append(block)
         if block.get("type")=="table" and block.get("structural_unresolved_reason")=="native_grid_source_unverified":
             raw_page=page_text(page)
-            for child in recover_native_cell_prose(block,positions(page),raw_page):
+            for child in recover_native_cell_prose(block,positions(page),raw_page,authored_items=authored_items()):
                 a,b=child["physical_page_text_offsets"]
                 child=_native_text_proof(child,child["content"],a,b,raw_page,source_sha256,
                                          kind="unique_native_child_text")
@@ -607,6 +613,8 @@ def bind_native_source(blocks,pdf):
                 block=_unproved_native_text(block,"native_text_source_parent_unbound")
             else:
                 block={**block,**recovered}
+                if "authored_list_item_proof" not in recovered:
+                    block.pop("authored_list_item_proof",None)
                 if str(block.get("structural_unresolved_reason","")).startswith("native_text_source_"):
                     block.pop("structural_unresolved_reason",None)
                     block.pop("reason",None)
