@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from uuid import uuid4
 
 from .contracts import QueryPlan, Requirement, RequirementIntent, RequirementKind
+from .query_structure import comparison_requested, delimiter_view, modern_parts, observation_slots, split_original
 
 _STOPWORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "both", "by", "can", "compare", "contrast",
@@ -173,42 +174,18 @@ def decompose_query(
     qid = query_id or uuid4().hex
     hard_docs = tuple(dict.fromkeys(d.strip() for d in hard_document_ids if d.strip()))
 
-    low = cleaned.casefold()
-    is_compare = low.startswith("compare ") or bool(re.search(r"\s+(?:vs\.?|versus)\s+", low))
-    body = cleaned[8:].strip() if low.startswith("compare ") else cleaned
-    # The grounded/structured entry point distinguishes a request for two
-    # observations from arithmetic. Keep the subject and qualifiers in one
-    # requirement instead of making the right operand a context-free query.
-    value_slots = ()
+    view = delimiter_view(cleaned)
+    low = view.casefold()
+    is_compare = not preserve_structured_operands and (
+        low.startswith("compare ") or bool(re.search(r"\s+(?:vs\.?|versus)\s+", low)))
+    body = cleaned[8:].strip() if is_compare and low.startswith("compare ") else cleaned
+    # Modern planning keeps observations in their complete original question.
+    # The legacy explicit compare DAG remains compatible for Slice 2 callers.
     if preserve_structured_operands:
-        calculation = bool(re.search(r"\b(?:calculate|subtract|difference|delta|ratio|percent(?:age)? change)\b", low))
-        if not calculation:
-            if low.startswith("compare "):
-                sides = re.split(r"\s+(?:with|and|against|versus|vs\.?)\s+", body, maxsplit=1, flags=re.I)
-            else:
-                sides = re.split(r"\s+(?:versus|vs\.?)\s+", cleaned, maxsplit=1, flags=re.I)
-                if len(sides) == 1 and "range" in extract_terms(cleaned):
-                    range_parts = re.split(r"\bbetween\s+", cleaned, maxsplit=1, flags=re.I)
-                    if len(range_parts) == 2:
-                        sides = re.split(r"\s+and\s+", range_parts[1], maxsplit=1, flags=re.I)
-            if len(sides) == 2 and all(side.strip(" ?.,") for side in sides):
-                left = re.split(r"\b(?:among|between|for|amongst)\s+", sides[0], flags=re.I)[-1]
-                value_slots = (left.strip(" ?.,") or sides[0].strip(" ?.,"), sides[1].strip(" ?.,"))
-                is_compare, body = False, cleaned
-    split = _COMPARE_SPLIT_RE if is_compare else _CLAUSE_SPLIT_RE
-    if value_slots:
-        parts = [cleaned]
-    elif preserve_structured_operands and not is_compare:
-        parts = []
-        for clause in body.split(";"):
-            clause = re.sub(r"^\s*and\s+", "", clause, flags=re.I)
-            arithmetic = re.match(
-                r"\s*(?:(?:what is|calculate)\s+)?(?:the\s+)?(?:difference|delta|ratio|percent(?:age)? change)\b",
-                clause, re.I,
-            )
-            parts.extend([clause] if arithmetic else split.split(clause))
+        parts = modern_parts(cleaned)
     else:
-        parts = split.split(body)
+        split = _COMPARE_SPLIT_RE if is_compare else _CLAUSE_SPLIT_RE
+        parts = split_original(body, delimiter_view(body), split)
     parts = [part.strip(" ,;.") for part in parts if part.strip(" ,;.")] or [body]
     cursor = len(cleaned) - len(body)
     reqs: list[Requirement] = []
@@ -217,10 +194,14 @@ def decompose_query(
         start = cleaned.index(text, cursor)
         cursor = start + len(text)
         terms = extract_terms(text)
+        value_slots = observation_slots(text) if preserve_structured_operands else ()
+        unresolved_comparison = preserve_structured_operands and not value_slots and comparison_requested(text)
         reason = None
         if idx > slots:
             reason = "requirement_budget_exceeded"
-        elif (not terms or re.search(r"\bor\s+(?:find|quote|show|what|which|how|compare)\b", text, re.I)):
+        elif unresolved_comparison:
+            reason = "ambiguous_comparison"
+        elif (not terms or re.search(r"\bor\s+(?:find|quote|show|what|which|how|compare)\b", delimiter_view(text), re.I)):
             reason = "ambiguous_requirement"
         elif re.match(r"^(?:sum|average|count|calculate|total|aggregate|group by|list all)\b", text, re.I):
             reason = "unsupported_execution"
@@ -228,7 +209,7 @@ def decompose_query(
             reason = "ambiguous_requirement"
         entities = _extract_entities(text)
         qualifiers = _extract_qualifiers(text)
-        intent: RequirementIntent = "comparison" if (is_compare or value_slots) else _classify_intent(text)
+        intent: RequirementIntent = "comparison" if (is_compare or value_slots or unresolved_comparison) else _classify_intent(text)
         reqs.append(Requirement(
             id=f"req-{idx}", text=text, offset_start=start, offset_end=cursor,
             kind="unbound" if reason else _classify_kind(text),
