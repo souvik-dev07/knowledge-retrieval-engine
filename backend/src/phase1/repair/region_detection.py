@@ -247,9 +247,33 @@ def detect_regions(
         for panel in panels:
             plan.consumed_lines.update(range(panel.start_line, panel.end_line))
         suspect = "\n".join("".join(source.lines[panel.start_line:panel.end_line]).strip() for panel in panels)
+        frag_lines = {ln for panel in panels for ln in range(panel.start_line, panel.end_line)}
+        if figure:
+            frag_lines.update(figure.labels)
+            frag_lines.add(figure.caption_line)
+        valid_frag_boxes: list[tuple[float, float, float, float]] = []
+        if run.page in source.physical_pages:
+            page_info = source.physical_pages[run.page]
+            for ln in frag_lines:
+                if ln not in source.matched_blocks:
+                    continue
+                blk, blk_pg = source.source_blocks[source.matched_blocks[ln]]
+                box = blk.get("bounding box")
+                if blk_pg == run.page and box is not None and normalize_odl_bbox(box, page_info) is not None:
+                    valid_frag_boxes.append((float(box[0]), float(box[1]), float(box[2]), float(box[3])))
+        frag_bbox = (
+            (
+                min(b[0] for b in valid_frag_boxes),
+                min(b[1] for b in valid_frag_boxes),
+                max(b[2] for b in valid_frag_boxes),
+                max(b[3] for b in valid_frag_boxes),
+            )
+            if valid_frag_boxes
+            else None
+        )
         plan.damaged_regions.append(_DamagedRegion(
             target_id=target_id, kind="key_value", start_line=run.start_line, end_line=panels[-1].end_line,
-            suspect_text=suspect, page=run.page,
+            suspect_text=suspect, page=run.page, bbox=frag_bbox,
         ))
 
 
