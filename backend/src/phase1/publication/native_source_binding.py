@@ -217,9 +217,22 @@ def recover_native_cell_prose(block, positioned, page_text, *, authored_items=No
                     or not _contains(box,child_box[2],child_box[3],2)):
                 continue
             match=physical_text(text,page_text)
-            if match is None or not _matches_box({"bbox":child_box,"content":text},height,words):
-                continue
-            raw,a,b=match
+            wrap_bound=False
+            if match is None:
+                recovered=_positioned_recovery_text({"bbox":child_box},positioned,page_text,whole_word_tolerance=2)
+                if recovered is None:
+                    continue
+                raw,a,b,measured=recovered
+                if (not _wrap_equivalent_native(raw,text)
+                        or not _contains(box,measured[0],measured[1],2)
+                        or not _contains(box,measured[2],measured[3],2)):
+                    continue
+                child_box=measured
+                wrap_bound=True
+            else:
+                raw,a,b=match
+                if not _matches_box({"bbox":child_box,"content":text},height,words):
+                    continue
             authored=(authored_items or {}).get((page,glyphs(raw)))
             complete=raw if authored else complete_source_prefix(raw)
             ident=f"native-cell-{table_id}-{rb}-{cb}-"+"-".join(map(str,path))
@@ -242,6 +255,7 @@ def recover_native_cell_prose(block, positioned, page_text, *, authored_items=No
                                "native_cell_prose_provenance":"independent_child_text_only",
                                "proof_scope":scope,
                                "physical_page_text_offsets":[start,end],"native_table_id":table_id,
+                               **({"native_text_alignment":"whole_source_span_with_printed_wrap"} if wrap_bound else {}),
                                **({"authored_list_item_proof":authored} if authored else {})})
     return output
 
@@ -376,6 +390,60 @@ def _derive_single_row_bbox(content, positioned):
     return candidates[0] if candidates else None
 
 
+def _wrap_equivalent_native(raw, logical):
+    """Allow an omitted ASCII hyphen only at an original physical line wrap.
+
+    The original printed bytes remain the sole evidence. Keep hyphens which
+    are also present in the native text, and never remove numeric, inline,
+    paragraph-break or meaning-bearing non-ASCII dash glyphs.
+    """
+    optional = {m.start() for m in re.finditer(
+        r"(?<=[^\W\d_])-(?=[ \t]*\r?\n[ \t]*[^\W\d_])", raw)}
+    target=glyphs(logical);i=0;removed=False
+    for at,ch in enumerate(raw):
+        if ch.isspace():
+            continue
+        if at in optional and (i>=len(target) or target[i]!=ch):
+            removed=True
+            continue
+        if i>=len(target) or target[i]!=ch:
+            return False
+        i+=1
+    return removed and i==len(target)
+
+
+def _bind_printed_wrap(block, positioned, page_text, source_sha256):
+    """Recover exact original wording only when the *entire* native region agrees.
+
+    ODL glyph boxes describe ink; Poppler word boxes describe a font extent.
+    A small bounded (2pt) difference is safe here only because the complete
+    measured word sequence, native logical text and unique raw page span all
+    agree, with exclusively omitted printed line-break hyphens.
+    """
+    if (block.get("type") not in {"paragraph","text block","list item","caption"}
+            or len(glyphs(block["content"]))<20):
+        return None
+    match=_positioned_recovery_text(block,positioned,page_text,whole_word_tolerance=2)
+    if not match:
+        return None
+    raw,a,b,measured=match
+    if not _wrap_equivalent_native(raw,block["content"]):
+        return None
+    candidate={**block,"bbox":measured,"native_reported_bbox":block["bbox"],
+               "native_bbox_origin":"source_verified_printed_wrap",
+               "native_recovery_origin":"original_positioned_words",
+               "native_text_alignment":"whole_source_span_with_printed_wrap"}
+    # Searchable exact fragments do not gain semantic assertion authority
+    # merely because their letters are now bound. Preserve complete source
+    # paragraphs, but keep incomplete list/text units literal-only.
+    if block.get("proof_scope")=="literal_only" or (
+            block.get("type") in {"paragraph","text block","list item"}
+            and not _continuous_prose([" ".join(raw.split())])):
+        candidate["proof_scope"]="literal_only"
+    return _native_text_proof(candidate,raw,a,b,page_text,source_sha256,
+                              kind="recovered_positioned_page_text")
+
+
 def _bind_native_text(block, positioned, page_text, source_sha256):
     if positioned is None:
         return _unproved_native_text(block,"native_text_source_geometry_unavailable")
@@ -405,6 +473,12 @@ def _bind_native_text(block, positioned, page_text, source_sha256):
               and not derived and _matches_box({**block,"content":occurrences[0][0]},height,words)):
             return _repeated_native_proof(block,occurrences,page_text,source_sha256)
         else:
+            # Exact native logical text may omit only the source's printed
+            # discretionary wraps. Independently recover the whole raw region;
+            # never move an asserted box to another matching occurrence.
+            recovered=_bind_printed_wrap(block,positioned,page_text,source_sha256)
+            if recovered is not None:
+                return recovered
             return _unproved_native_text(block,"native_text_source_glyphs_unbound_or_ambiguous")
     raw,a,b=match
     if not _matches_box({**block,"content":raw},height,words):
@@ -432,7 +506,7 @@ def _overlaps(a,b):
                 and min(a[3],b[3])-max(a[1],b[1])>1)
 
 
-def _positioned_recovery_text(block, positioned, page_text):
+def _positioned_recovery_text(block, positioned, page_text, *, whole_word_tolerance=1):
     """Independently read a single-column whole-word bbox, not native text."""
     if positioned is None or not _box(box:=block.get("bbox")):
         return None
@@ -443,7 +517,7 @@ def _positioned_recovery_text(block, positioned, page_text):
     for word in words:
         wb=[word.x,height-word.y-word.height,word.right,height-word.y]
         if min(wb[2],box[2])-max(wb[0],box[0])>.5 and min(wb[3],box[3])-max(wb[1],box[1])>.5:
-            if not _contains(box,wb[0],wb[1],1) or not _contains(box,wb[2],wb[3],1):
+            if not _contains(box,wb[0],wb[1],whole_word_tolerance) or not _contains(box,wb[2],wb[3],whole_word_tolerance):
                 return None  # a clipped word is not a source boundary
             selected.append(word)
     if not selected:return None
@@ -574,6 +648,14 @@ def bind_native_source(blocks,pdf):
     output=[]
     existing_ids={str(b["id"]) for b in blocks}
     recovered_children={}
+    recovered_nested={}
+    from .native_nested_tables import nested_native_candidates,flatten_direct_native_cell_lists
+    occupied_native=[b for b in blocks if b.get("type")=="table"
+                     and (b.get("grid_verified") is True or type(b.get("number of columns")) is int
+                          and b["number of columns"]>=2)
+                     and not b.get("native_nested_table_provenance") and _box(b.get("bbox"))]
+    nested_by_parent={str(b["id"]):nested_native_candidates(b) for b in blocks}
+    all_nested=[candidate for children in nested_by_parent.values() for candidate in children]
     for block in blocks:
         page=block.get('page')
         candidate=_native_text_candidate(block) and not _independent_text_proof(block)
@@ -581,12 +663,24 @@ def bind_native_source(blocks,pdf):
             if candidate and not block.get("exclusion_reason"):
                 block=_unproved_native_text(block,"native_text_source_page_unavailable")
             output.append(block);continue
-        if (block.get('type')=='table' and not block.get('grid_verified')
+        if (block.get('type')=='table' and (not block.get('grid_verified') or block.get('native_grid_repair'))
                 and 'number of rows' in block and 'number of columns' in block):
             proof=verify_native_grid(block,positions(page),page_text(page))
+            if proof is None:
+                # Repair an incorrectly merged native cell only if physical
+                # child rectangles and established column axes uniquely agree.
+                # No answer data, header roles or model output determine this.
+                from .native_cell_splitting import propose_adjacent_native_cell_splits
+                candidate_grid=propose_adjacent_native_cell_splits(block)
+                if candidate_grid is not None:
+                    proof=verify_native_grid(candidate_grid,positions(page),page_text(page))
+                    if proof is not None:
+                        block=candidate_grid
             block={**block,**(proof or {'grid_verified':False,'structural_unresolved_reason':'native_grid_source_unverified'})}
             if proof and block.get('structural_unresolved_reason')=='native_grid_source_unverified':
                 block.pop('structural_unresolved_reason',None)
+            if proof is None:
+                block.pop('native_grid_proof',None)
         elif (candidate and block.get("native_cell_prose_provenance")!="independent_child_text_only"
               and not block.get("exclusion_reason")
               and (not block.get("structural_unresolved_reason")
@@ -595,6 +689,38 @@ def bind_native_source(blocks,pdf):
         output.append(block)
         if block.get("type")=="table" and block.get("structural_unresolved_reason")=="native_grid_source_unverified":
             raw_page=page_text(page)
+            # A one-column layout container may contain genuine typed source
+            # tables. Project only explicit nested table children with their own
+            # independent original PDF cell proof and original parent locator.
+            from .native_cell_splitting import propose_adjacent_native_cell_splits
+            for nested in nested_by_parent.get(str(block["id"]),()):
+                # A competing top-level or nested table is not resolved by
+                # source traversal order. Withhold both ambiguous candidates.
+                if any(other.get("page")==page and _overlaps(nested["bbox"],other["bbox"])
+                       for other in occupied_native) or any(
+                           other is not nested and other.get("page")==page and _overlaps(nested["bbox"],other["bbox"])
+                           for other in all_nested):
+                    continue
+                proof=verify_native_grid(nested,positions(page),raw_page)
+                if proof is None:
+                    normalized=flatten_direct_native_cell_lists(nested)
+                    if normalized is not None:
+                        proof=verify_native_grid(normalized,positions(page),raw_page)
+                        if proof is not None:
+                            nested=normalized
+                if proof is None:
+                    split=propose_adjacent_native_cell_splits(nested)
+                    if split is not None:
+                        proof=verify_native_grid(split,positions(page),raw_page)
+                        if proof is not None:
+                            nested=split
+                nested={**nested,**(proof or {"grid_verified":False,"structural_unresolved_reason":"native_grid_source_unverified"})}
+                recovered_nested[nested["id"]]=nested
+                if nested["id"] not in existing_ids:
+                    output.append(nested)
+                    existing_ids.add(nested["id"])
+                if proof is not None:
+                    occupied_native.append(nested)
             for child in recover_native_cell_prose(block,positions(page),raw_page,authored_items=authored_items()):
                 a,b=child["physical_page_text_offsets"]
                 child=_native_text_proof(child,child["content"],a,b,raw_page,source_sha256,
@@ -607,6 +733,13 @@ def bind_native_source(blocks,pdf):
     # same physical parent when the original PDF is supplied for revalidation.
     result=[]
     for block in output:
+        if block.get("native_nested_table_provenance")=="explicit_source_layout_cell_child_v1":
+            nested=recovered_nested.get(str(block["id"]))
+            if nested is None:
+                block={**block,"grid_verified":False,"structural_unresolved_reason":"native_nested_table_parent_unbound"}
+                block.pop("native_grid_proof",None)
+            else:
+                block=nested
         if block.get("native_cell_prose_provenance")=="independent_child_text_only":
             recovered=recovered_children.get(str(block["id"]))
             if recovered is None:

@@ -110,7 +110,9 @@ def test_ambiguous_or_nonisolated_pdf_structure_remains_unattested(tmp_path,case
 
 @pytest.mark.parametrize('lines',[['Additional authorization of sensitive documents is required except when'],
                                   ['to the relevant person responsible for reviewing each of these documents.'],
-                                  ['(Only a parenthetical description without a complete underlying sentence)']])
+                                  ['(Only a parenthetical description without a complete underlying sentence)'],
+                                  ['1. Review every approved record in the project before distributing copies;'],
+                                  ['1. a separate archive storing all authorized records for the team; and']])
 def test_authored_fragment_does_not_become_prose_proof(tmp_path,lines):
     r,text=make_pdf(tmp_path,lines)
     assert source_list_items(r,text)=={}

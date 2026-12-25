@@ -166,7 +166,8 @@ def verify_canonical_passage(part: EvidencePassage, canonical: dict[str, dict[st
     if part.proof_scope != block.get("proof_scope", "claim"):
         return False
     if citation.start is None and citation.end is None and citation.row_index is not None:
-        if not part.grid_verified or block.get("grid_verified") is not True or part.proof_scope != "claim":
+        if (block.get("native_header_role_unverified") is True or not part.grid_verified
+                or block.get("grid_verified") is not True or part.proof_scope != "claim"):
             return False
         cap_id = block.get("caption_id")
         caption = None
@@ -334,6 +335,11 @@ class CanonicalDocumentReader:
     def _table_passages(self, block: CanonicalBlock, evidence: EvidenceRef, input_text: str) -> list[EvidencePassage]:
         """Serialize verified table rows using typed_content without fabricating text offsets."""
         block_dict = block.model_dump(mode="python")
+        # Newly recovered physical source grids can participate in discovery,
+        # but physical occupancy does not prove their header or relation roles.
+        # Never hydrate a proof-capable passage from this unresolved schema.
+        if block_dict.get("native_header_role_unverified") is True:
+            return []
         cap_id = block_dict.get("caption_id")
         caption = None
         if cap_id is not None:

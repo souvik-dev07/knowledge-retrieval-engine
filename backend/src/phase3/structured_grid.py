@@ -190,6 +190,8 @@ def _extract_block_grid(
         return "unverified_table_block"
     if block_dict.get("grid_verified") is not True:
         return "table_grid_unverified"
+    if block_dict.get("native_header_role_unverified") is True:
+        return "native_table_header_role_unverified"
     if block_dict.get("grid_coverage", "complete") != "complete" or block_dict.get("grid_complete") is False:
         return "incomplete_table_grid"
     native_proof = block_dict.get("native_grid_proof") == "physical_cells_and_span_occupancy"
