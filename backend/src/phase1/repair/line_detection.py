@@ -178,17 +178,28 @@ def record_unaligned_figures(
             elif not native_figure.get("content"):
                 figures_to_repair.image_eligible.add(fig_id)
                 fig_bbox = native_figure.get("bbox")
+                page_info = source.physical_pages.get(pg) if pg is not None else None
                 if (
                     source.source_pdf is not None
-                    and pg is not None
-                    and pg in source.physical_pages
-                    and normalize_odl_bbox(fig_bbox, source.physical_pages[pg]) is not None
+                    and page_info is not None
+                    and isinstance(fig_bbox, (list, tuple))
+                    and len(fig_bbox) == 4
+                    and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in fig_bbox)
                 ):
-                    if fig_id not in figures_to_repair.source_figures:
-                        figures_to_repair.source_figures[fig_id] = SourceFigureTarget(pg, fig_bbox, [])
-                    figures_to_repair.source_figures[fig_id].issues.append(
-                        RepairIssue("image", None, pg, target_id=fig_id)
+                    mx0, my0, mx1, my1 = page_info.cropbox
+                    fx0, fy0, fx1, fy1 = (float(v) for v in fig_bbox)
+                    clamped = (max(mx0, fx0), max(my0, fy0), min(mx1, fx1), min(my1, fy1))
+                    resolved_bbox = (
+                        fig_bbox
+                        if normalize_odl_bbox(fig_bbox, page_info) is not None
+                        else (clamped if clamped[0] < clamped[2] and clamped[1] < clamped[3] else None)
                     )
-                else:
-                    changes.issues.append(RepairIssue("image", page=pg, target_id=fig_id,
-                                              reason="figure_not_aligned_to_markdown"))
+                    if resolved_bbox is not None:
+                        if fig_id not in figures_to_repair.source_figures:
+                            figures_to_repair.source_figures[fig_id] = SourceFigureTarget(pg, resolved_bbox, [])
+                        figures_to_repair.source_figures[fig_id].issues.append(
+                            RepairIssue("image", None, pg, target_id=fig_id)
+                        )
+                        continue
+                changes.issues.append(RepairIssue("image", page=pg, target_id=fig_id,
+                                          reason="figure_not_aligned_to_markdown"))

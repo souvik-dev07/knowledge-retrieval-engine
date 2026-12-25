@@ -231,3 +231,20 @@ def test_attested_table_without_source_grid_repairs_in_place(tmp_path: Path):
     assert result.markdown.index("| Alpha | 10 |") < result.markdown.index("This paragraph continues")
     assert runtime.calls == 1
     assert not any(issue.target_id == "table-3" for issue in result.unresolved)
+
+
+def test_overshooting_unaligned_figure_bbox_is_clamped_and_queued(tmp_path: Path):
+    """A figure whose ODL bbox overshoots the page box (e.g. IRS id=1481) is clamped instead of dropped."""
+    pdf_path = _make_pdf(tmp_path / "overshoot-fig.pdf", pages=1, size=(612, 792))
+    extraction = ODLExtractionResult(
+        "doc-fig",
+        "# Header\n\nBody text.\n",
+        [{"type": "image", "pdfua_tag": "Figure", "id": 1481, "page number": 1, "bounding box": [45.36, 186.33, 948.79, 788.55]}],
+        [],
+        {},
+        {"pages": [1]},
+    )
+    result = PDFRepair().repair(extraction, source_pdf=pdf_path, deterministic_only=True)
+    assert not any(issue.reason == "figure_not_aligned_to_markdown" for issue in result.unresolved)
+    assert any(t.get("target_id") == "1481" and t.get("page") == 1 for t in result.target_outcomes)
+
