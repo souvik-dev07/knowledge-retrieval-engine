@@ -215,7 +215,7 @@ class Slice2Retriever:
                     return make_result("unavailable", reason="authority_unavailable")
 
                 td0 = monotonic()
-                eligible, soft_by_req, missing_auth = discover_candidates(
+                eligible, _advisory_order, missing_auth = discover_candidates(
                     workspace, pointers, self.knowledge, self.boundary, plan
                 )
                 discovery_ms = (monotonic() - td0) * 1000.0
@@ -300,17 +300,10 @@ class Slice2Retriever:
                 active = [req for req in plan.requirements if can_discover(req)]
                 verified = {req.id: [] for req in active}
                 seen = {req.id: set() for req in active}
-                scoped = {req.id: {k: gen_map[k] for k in soft_by_req.get(req.id, ()) if k in gen_map}
-                          or gen_map for req in active}
-                hydrate_round(active, [search(req, scoped[req.id]) for req in active])
-
-                # A narrower discovery set can miss relevant evidence even when it contains a valid passage.
-                wider = [req for req in active if scoped[req.id] != gen_map]
-                if wider and not budget.exhausted:
-                    fallback_used = True
-                    hydrate_round(wider, [search(req, gen_map) for req in wider])
-                elif wider:
-                    budget_blocked.update(req.id for req in wider)
+                # Search all committed authorized generations once; metadata
+                # ranks never narrow the search space or consume a separate
+                # hydration allowance in an initial shortlist.
+                hydrate_round(active, [search(req, gen_map) for req in active])
 
                 claims = {
                     req.id: [claim for ev in verified[req.id]

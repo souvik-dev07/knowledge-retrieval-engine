@@ -286,7 +286,7 @@ def test_slice3_dense_paraphrase_adaptive_and_hybrid_dedup(tmp_path: Path):
         knowledge.close()
 
 
-def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_path: Path):
+def test_slice3_single_embedding_attempt_across_requirements_full_scope(tmp_path: Path):
     commits, knowledge, lexical, dense, cache_path, pipeline, boundary = _build_env(tmp_path)
     try:
         for i in range(1, 10):
@@ -306,7 +306,7 @@ def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_pa
                 vectors_by_substring={},
                 default_vec=_unit_vec(100 + i),
             )
-        # Target doc excluded by initial confident KMap narrowing to doc_01
+        # Relevant body in a document with weak metadata.
         _publish_pdf_with_dense(
             pipeline,
             tmp_path / "docs",
@@ -333,7 +333,7 @@ def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_pa
         embedder = TitanQueryEmbedder(titan, ledger=ledger, query_budget=budget)
         retriever = Slice3Retriever(commits, knowledge, lexical, boundary, dense=dense, embedder=embedder)
 
-        # Two narrative clauses + wider fallback -> still at most 1 Bedrock embed attempt!
+        # Two narrative clauses search the full scope with one shared embedding.
         res = retriever.execute(
             _auth("ws_1"),
             Slice3QueryRequest(
@@ -347,9 +347,9 @@ def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_pa
         assert res.telemetry.embedding_status == "ok"
         assert res.telemetry.input_tokens == 14
         assert Decimal(res.telemetry.cost_usd) > Decimal("0")
-        assert res.telemetry.fallback_used is True
-        assert any("z_target" in decision.wider_pass_document_ids and
-                   "z_target" not in decision.first_pass_document_ids
+        assert res.telemetry.fallback_used is False
+        assert all("z_target" in decision.first_pass_document_ids and
+                   not decision.wider_pass_document_ids
                    for decision in res.route_decisions)
         assert any(ev.document_id == "z_target" for ev in res.evidence)
     finally:

@@ -40,7 +40,7 @@ from .contracts import (
     Slice3QueryResult,
     Slice3Telemetry,
 )
-from .discovery import discover_candidates
+from .discovery import advisory_lexical_keys, boost_tied_hits, discover_candidates
 from .named_source import bind_named_source, section_input_ids
 from .embedding_seam import QueryEmbedder, QueryEmbeddingOutcome, TitanQueryEmbedder
 from .exact_evidence import CitationRef
@@ -67,6 +67,7 @@ class Slice3Retriever:
         dense_config: DenseIndexConfig | None = None,
         embedder: QueryEmbedder | None = None,
         disable_soft_discovery: bool = False,
+        enable_map_ranking: bool = False,
     ) -> None:
         self.commits = commits
         self.knowledge = knowledge
@@ -76,6 +77,7 @@ class Slice3Retriever:
         self.dense_config = dense_config or DenseIndexConfig()
         self.embedder = embedder
         self.disable_soft_discovery = disable_soft_discovery
+        self.enable_map_ranking = enable_map_ranking and not disable_soft_discovery
 
     def _access_revision(self, auth: TrustedAuthContext) -> int:
         workspace = self.boundary.get_workspace(auth.authorized_workspace_id)
@@ -246,7 +248,7 @@ class Slice3Retriever:
                     workspace, pointers, self.knowledge, self.boundary, plan
                 )
                 plan, current_discovery = bind_named_source(plan, current_discovery)
-                eligible, soft_by_req, missing_auth = current_discovery
+                eligible, _advisory_order, missing_auth = current_discovery
                 discovery_ms = (monotonic() - td0) * 1000.0
                 if missing_auth:
                     return make_result("unavailable", reason="authority_unavailable")
@@ -413,6 +415,10 @@ class Slice3Retriever:
                             budget_blocked.add(req.id)
                     hydration_ms += (monotonic() - started) * 1000.0
 
+                def maybe_boost(req: Requirement, hits):
+                    # A/B flag controls tie-breaking only, never eligibility.
+                    return boost_tied_hits(hits, req, eligible) if self.enable_map_ranking else list(hits)
+
                 def search_bm25(req: Requirement, scope_keys: Sequence[str]) -> list[LexicalSearchHit]:
                     nonlocal bm25_ms
                     generations = {k: gen_map[k] for k in scope_keys if k in gen_map}
@@ -423,13 +429,38 @@ class Slice3Retriever:
                     search_text = f"{req.text} {req.shared_entity}" if req.shared_entity else req.text
                     scope_filter = ({"allowed_input_ids": input_scope[req.id]}
                                     if input_scope[req.id] is not None else {})
-                    hits = self.lexical.search(
+                    def validated(hits):
+                        return [hit for hit in hits if valid_bm25_hit(hit) and hit.document in generations
+                                and (input_scope[req.id] is None or hit.input_id in input_scope[req.id])]
+                    hits = validated(self.lexical.search(
                         LexicalIndexConfig(), workspace, search_text, limit=12, generation_by_document=generations,
                         **scope_filter,
-                    )
+                    ))
+                    if self.enable_map_ranking and monotonic() < budget.deadline:
+                        # Search the complete scope above even if the map is
+                        # confident. Metadata may add an extra view of the
+                        # authorized evidence, never replace the global lane.
+                        map_keys = advisory_lexical_keys(req, {k: eligible[k] for k in generations})
+                        map_generations = {key: generations[key] for key in map_keys}
+                        if map_generations and set(map_generations) != set(generations):
+                            supplemental = validated(self.lexical.search(
+                                LexicalIndexConfig(), workspace, search_text,
+                                limit=12, generation_by_document=map_generations, **scope_filter,
+                            ))
+                            supplemental = [h for h in supplemental if h.document in map_generations]
+                            # Head of the global lane survives. Equal,
+                            # rank-based fusion avoids comparing BM25 scores
+                            # from two corpora, which are not calibrated.
+                            head = hits[:1]
+                            ordered = head + rrf_fuse(hits, supplemental, limit=12)
+                            by_key = {}
+                            for h in ordered:
+                                by_key.setdefault((h.document, h.input_id), h)
+                            hits = list(by_key.values())[:12]
+                        else:
+                            hits = maybe_boost(req, hits)
                     bm25_ms += (monotonic() - started) * 1000.0
-                    return [hit for hit in hits if valid_bm25_hit(hit)
-                            and (input_scope[req.id] is None or hit.input_id in input_scope[req.id])]
+                    return hits
 
                 def search_canonical(req: Requirement, scope_keys: Sequence[str]) -> list[LexicalSearchHit]:
                     if monotonic() >= budget.deadline:
@@ -489,7 +520,7 @@ class Slice3Retriever:
                                 )
                             )
                     candidates.sort(key=lambda h: h.score, reverse=True)
-                    return candidates[:12]
+                    return maybe_boost(req, candidates[:12])
 
                 def search_dense(req: Requirement, scope_keys: Sequence[str]) -> tuple[list[DenseIndexSearchHit], str | None]:
                     nonlocal dense_ms
@@ -519,7 +550,7 @@ class Slice3Retriever:
                              and (input_scope[req.id] is None or hit.input_id in input_scope[req.id])]
                     if not valid:
                         return [], "dense_insufficient" if hits else "dense_empty"
-                    return valid, "dense_insufficient" if len(generations) < len(scope_keys) else None
+                    return maybe_boost(req, valid), "dense_insufficient" if len(generations) < len(scope_keys) else None
 
                 def record_hits(req: Requirement, hits: Sequence[SearchHit]) -> None:
                     # An authoritative pass replaces the per-requirement rank,
@@ -689,51 +720,15 @@ class Slice3Retriever:
                                     lexical_fallback_reqs.add(req.id)
 
                 all_keys = sorted(eligible.keys(), key=lambda k: eligible[k][0].document_id)
-                scoped: dict[str, Sequence[str]] = {
-                    req.id: (
-                        all_keys
-                        if self.disable_soft_discovery
-                        else ([k for k in soft_by_req.get(req.id, ()) if k in eligible] or all_keys)
-                    )
-                    for req in active
-                }
+                # Search the complete pinned authorized scope on the first
+                # pass. An explicit named source or hard document_ids may
+                # legitimately restrict eligible, but topical metadata cannot.
+                scoped: dict[str, Sequence[str]] = {req.id: all_keys for req in active}
                 first_pass_document_ids.update({
                     rid: tuple(eligible[key][0].document_id for key in keys)
                     for rid, keys in scoped.items()
                 })
-                # Reserve half the global anchor allowance for an authorized
-                # wider pass, only when the map actually narrowed a requirement.
-                may_widen = any(set(keys) != set(all_keys) for keys in scoped.values())
-                run_pass(active, scoped, pass_limit=budget.limit // 2 if may_widen else None)
-
-                initial_claims = {
-                    req.id: [
-                        claim
-                        for ev in verified[req.id]
-                        if (claim := verify_claim(req, ev, workspace)) is not None
-                    ]
-                    for req in active
-                }
-                wider = [
-                    req
-                    for req in active
-                    if set(scoped[req.id]) != set(all_keys) and not initial_claims[req.id]
-                ]
-                if wider and not budget.exhausted:
-                    fallback_used = True
-                    wider_pass_document_ids.update({
-                        req.id: tuple(eligible[key][0].document_id for key in all_keys)
-                        for req in wider
-                    })
-                    run_pass(wider, {req.id: all_keys for req in wider})
-                elif wider:
-                    budget_blocked.update(req.id for req in wider)
-
-                # Spend unused reserved capacity only after widening has had
-                # its chance. Final ranking also controls the order supplied
-                # to deterministic and semantic evidence selection.
-                if may_widen and not budget.exhausted:
-                    hydrate_round(active, [final_hits.get(req.id, ()) for req in active])
+                run_pass(active, scoped)
                 rank_order = {key: index for index, key in enumerate(ranked)}
                 for req in active:
                     verified[req.id].sort(key=lambda ev: rank_order.get(

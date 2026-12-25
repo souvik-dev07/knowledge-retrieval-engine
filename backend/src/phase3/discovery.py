@@ -33,7 +33,7 @@ class DiscoveryTrace:
 def _metadata_match(term: str, value: str) -> bool:
     # Separators in filenames and IDs delimit words; arbitrary substrings
     # (e.g. "no" in "notes") must not create confident document scopes.
-    return bool(term and re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", value))
+    return bool(term and re.search(rf"(?<![^\W_]){re.escape(term)}(?![^\W_])", value))
 
 
 def _score_document_with_reasons(
@@ -58,24 +58,32 @@ def _score_document_with_reasons(
         score += 20 * filename_term_hits
         reasons.append("filename_term")
 
-    # Section title and heading hierarchy matches
+    # Only the best-matching section contributes. Repeating headings or
+    # adding many merely topical sections must not dominate body retrieval.
+    section_scores: list[tuple[int, tuple[str, ...]]] = []
     for sec in doc.sections:
+        section_score = 0
+        section_reasons: list[str] = []
         title_low = sec.title.casefold()
         if _metadata_match(title_low, req_low):
-            score += 40
-            reasons.append("section_title")
+            section_score += 40
+            section_reasons.append("section_title")
         else:
             hits = sum(1 for t in terms if _metadata_match(t, title_low))
             if hits:
-                score += 5 * hits
-                reasons.append("section_title_term")
+                section_score += 5 * hits
+                section_reasons.append("section_title_term")
         heading_path = getattr(sec, "heading_path", ()) or ()
         if heading_path:
             path_low = " ".join(str(p).casefold() for p in heading_path)
             path_hits = sum(1 for t in terms if _metadata_match(t, path_low))
             if path_hits:
-                score += 4 * path_hits
-                reasons.append("heading_path_term")
+                section_score += 4 * path_hits
+                section_reasons.append("heading_path_term")
+        section_scores.append((section_score, tuple(section_reasons)))
+    best_score, best_reasons = max(section_scores, key=lambda item: item[0], default=(0, ()))
+    score += best_score
+    reasons.extend(best_reasons)
 
     # Dataset sheet, column, and declared unit metadata matches
     for sheet in doc.sheets:
@@ -92,18 +100,19 @@ def _score_document_with_reasons(
                 if hits:
                     score += 4 * hits
                     reasons.append("column_term")
-            col_unit = str(getattr(col, "unit", "") or "").casefold()
-            if col_unit and (col_unit in req_low or col_unit in terms):
+            # ColumnRef stores a tuple of declared units, not a "unit"
+            # field. Count each column at most once.
+            if any(_metadata_match(str(unit).casefold(), req_low) for unit in col.units):
                 score += 10
                 reasons.append("unit_match")
 
     # Generalizable evidence type hints
-    if any(w in req_low for w in ("table", "row", "column", "cell")) and any(
+    if any(_metadata_match(w, req_low) for w in ("table", "row", "column", "cell")) and any(
         ev.type == "table" for ev in doc.evidence
     ):
         score += 5
         reasons.append("evidence_type:table")
-    if any(w in req_low for w in ("figure", "chart", "plot", "diagram", "graph", "caption")) and any(
+    if any(_metadata_match(w, req_low) for w in ("figure", "chart", "plot", "diagram", "graph", "caption")) and any(
         ev.type in {"figure", "caption"} for ev in doc.evidence
     ):
         score += 5
@@ -132,7 +141,7 @@ def discover_candidates_with_trace(
     bool,
     dict[str, DiscoveryTrace],
 ]:
-    """Discover eligible docs, soft candidates, missing authority flag, and trace."""
+    """Discover eligible docs, advisory rankings, missing authority flag, and trace."""
     hard_set = set(plan.hard_document_ids)
     eligible: dict[str, tuple[CommitPointer, DocumentMap]] = {}
 
@@ -178,38 +187,21 @@ def discover_candidates_with_trace(
         ]
         candidate_scores = {sk: meta[0] for meta, sk in scored}
         matched_metadata = {sk: meta[1] for meta, sk in scored if meta[1]}
-        confident = [item for item in scored if item[0][0] >= _MIN_SOFT_CONFIDENCE]
-        if confident:
-            confident.sort(key=lambda item: (-item[0][0], item[0][2]))
-            selected = [sk for _, sk in confident[:max_soft_candidates]]
-            selected_set = set(selected)
-            excluded = {
-                sk: "below_confidence_or_cap"
-                for sk in all_keys
-                if sk not in selected_set
-            }
-            soft_by_req[req.id] = selected
-            traces[req.id] = DiscoveryTrace(
-                requirement_id=req.id,
-                scope_mode="narrowed_kmap",
-                selected_keys=tuple(selected),
-                candidate_scores=candidate_scores,
-                matched_metadata=matched_metadata,
-                excluded_keys=excluded,
-                fallback_reason=None,
-            )
-        else:
-            # Weak or missing metadata: retain full authorized hard scope without truncation
-            soft_by_req[req.id] = list(all_keys)
-            traces[req.id] = DiscoveryTrace(
-                requirement_id=req.id,
-                scope_mode="full_authorized_scope",
-                selected_keys=tuple(all_keys),
-                candidate_scores=candidate_scores,
-                matched_metadata=matched_metadata,
-                excluded_keys={},
-                fallback_reason="insufficient_metadata_confidence",
-            )
+        # Metadata is advisory. Retain ALL authorized candidate keys even
+        # when one or more scores are highly confident. A cap on metadata
+        # ranking must never silently cap the search generation set.
+        ordered = sorted(all_keys, key=lambda sk: -candidate_scores[sk])
+        soft_by_req[req.id] = ordered
+        traces[req.id] = DiscoveryTrace(
+            requirement_id=req.id,
+            scope_mode="full_authorized_scope",
+            selected_keys=tuple(ordered),
+            candidate_scores=candidate_scores,
+            matched_metadata=matched_metadata,
+            excluded_keys={},
+            fallback_reason=(None if max(candidate_scores.values(), default=0) >= _MIN_SOFT_CONFIDENCE
+                             else "insufficient_metadata_confidence"),
+        )
 
     return eligible, soft_by_req, False, traces
 
@@ -223,7 +215,7 @@ def discover_candidates(
     *,
     max_soft_candidates: int = 8,
 ) -> tuple[dict[str, tuple[CommitPointer, DocumentMap]], dict[str, list[str]], bool]:
-    """Discover hard-scoped eligible docs and per-requirement soft candidate search keys.
+    """Discover hard-scoped eligible docs and per-requirement advisory rank of the full eligible set.
 
     Returns (eligible_by_search_key, soft_keys_by_req_id, missing_authority).
     """
@@ -236,3 +228,27 @@ def discover_candidates(
         max_soft_candidates=max_soft_candidates,
     )
     return eligible, soft_by_req, missing_authority
+
+
+def boost_tied_hits(hits, req: Requirement, eligible):
+    """Optional conservative rerank: only reorder already-returned exact ties.
+
+    Metadata cannot admit new evidence, displace a better body score, change
+    search generations, or authorize a source. The caller validates hits.
+    """
+    scores = {
+        hit.document: _score_document(eligible[hit.document][1], req)[0]
+        for hit in hits
+    }
+    return sorted(hits, key=lambda h: (-h.score, -scores[h.document]))
+
+
+def advisory_lexical_keys(req, eligible, *, limit: int = 8) -> tuple[str, ...]:
+    """Optional supplemental lexical lane, never the primary search scope.
+
+    Bounded confidence scoring here controls a second search only. The global
+    lane must independently search all pinned authorized generations first.
+    """
+    scored = sorted(((-_score_document(doc, req)[0], key)
+                     for key, (_, doc) in eligible.items()))
+    return tuple(key for negative_score, key in scored if -negative_score >= _MIN_SOFT_CONFIDENCE)[:limit]

@@ -9,7 +9,7 @@ from test_slice3_retrieval import _auth, _build_env, _publish_pdf_with_dense, _u
 
 
 @pytest.mark.parametrize("disable_soft_discovery", [True, False])
-def test_dense_decoys_do_not_crowd_out_lexical_rank_one_or_widened_source(tmp_path, disable_soft_discovery):
+def test_dense_decoys_do_not_crowd_out_lexical_rank_one_in_authorized_scope(tmp_path, disable_soft_discovery):
     commits, knowledge, lexical, dense, cache, pipeline, boundary = _build_env(tmp_path)
     query = "When did the regional observatory open?"
     try:
@@ -57,12 +57,9 @@ def test_dense_decoys_do_not_crowd_out_lexical_rank_one_or_widened_source(tmp_pa
         assert "dense_claim_support_missing" in decision.fallback_reasons
         assert result.telemetry.hydrated_anchors <= 24
         assert result.telemetry.embedding_attempts == 0
-        if disable_soft_discovery:
-            assert decision.wider_pass_document_ids == ()
-        else:
-            assert "z-answer" not in decision.first_pass_document_ids
-            assert "z-answer" in decision.wider_pass_document_ids
-            assert result.telemetry.fallback_used
+        assert decision.wider_pass_document_ids == ()
+        assert "z-answer" in decision.first_pass_document_ids
+        assert not result.telemetry.fallback_used
 
         # The same fallback cannot widen past an explicit user scope.
         scoped = retriever.execute(
