@@ -42,6 +42,7 @@ class PdfPageInfo:
 class CropRequest:
     target_id: str
     bbox: Sequence[float] | None = None
+    padding_px: int = _CROP_PADDING_PX
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +216,7 @@ def render_page_crops(
             raise ValueError(f"Rendered page {page} exceeds temporary disk limit")
         results: dict[str, RenderedCrop] = {}
         full_page_cache: tuple[bytes, int, int] | None = None
+        crop_cache: dict[tuple[tuple[float, float, float, float], int], tuple[bytes, int, int]] = {}
 
         with Image.open(png_path) as full_img:
             img_w, img_h = full_img.size
@@ -225,15 +227,30 @@ def render_page_crops(
             for req in requests:
                 norm = normalize_odl_bbox(req.bbox, page_info) if req.bbox is not None else None
                 if norm is not None:
-                    px0 = max(0, int(math.floor(norm[0] * img_w)) - _CROP_PADDING_PX)
-                    py0 = max(0, int(math.floor(norm[1] * img_h)) - _CROP_PADDING_PX)
-                    px1 = min(img_w, int(math.ceil(norm[2] * img_w)) + _CROP_PADDING_PX)
-                    py1 = min(img_h, int(math.ceil(norm[3] * img_h)) + _CROP_PADDING_PX)
+                    pad = max(0, req.padding_px)
+                    cache_key = (norm, pad)
+                    cached = crop_cache.get(cache_key)
+                    if cached is not None:
+                        raw, cw, ch = cached
+                        results[req.target_id] = RenderedCrop(
+                            target_id=req.target_id,
+                            page=page,
+                            image_bytes=raw,
+                            used_full_page=False,
+                            width=cw,
+                            height=ch,
+                        )
+                        continue
+                    px0 = max(0, int(math.floor(norm[0] * img_w)) - pad)
+                    py0 = max(0, int(math.floor(norm[1] * img_h)) - pad)
+                    px1 = min(img_w, int(math.ceil(norm[2] * img_w)) + pad)
+                    py1 = min(img_h, int(math.ceil(norm[3] * img_h)) + pad)
                     if px1 > px0 and py1 > py0:
                         with full_img.crop((px0, py0, px1, py1)) as cropped:
                             raw, cw, ch = _encode_bounded_png(
                                 cropped, max_bytes=max_image_bytes, max_pixels=max_decoded_pixels
                             )
+                        crop_cache[cache_key] = (raw, cw, ch)
                         results[req.target_id] = RenderedCrop(
                             target_id=req.target_id,
                             page=page,

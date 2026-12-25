@@ -150,8 +150,9 @@ class PDFRepair:
                 ledger = UsageLedger()
             ledger.configure(scope, budget)
         available = available_image_requests(ledger, scope)
-        if image_allocation is not None:
-            available = image_allocation if available is None else min(available, image_allocation)
+        # Global ledger cost, token, call, retry, and deadline bounds govern image dispatch.
+        # Keep image_allocation accepted for CLI signature compatibility without imposing a fixed per-doc cap.
+        _ = image_allocation
         pending = select_pending_targets(
             source, plan, figures, changes, max_pending_tasks, deterministic_only,
             image_capacity=available,

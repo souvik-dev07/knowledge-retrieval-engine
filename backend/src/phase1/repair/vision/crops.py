@@ -50,10 +50,11 @@ def render_repair_crops(
     if not deterministic_only and source_pdf is not None:
         by_page: dict[int, list[CropRequest]] = defaultdict(list)
         for reg in pending_regions:
-            # A caption box does not include the source table grid.
-            crop_bbox = None if reg.kind == "table" and reg.target_id.startswith("table-") else reg.bbox
             assert reg.page is not None
-            by_page[reg.page].append(CropRequest(reg.target_id, crop_bbox))
+            # Prefer localized coordinates for tables and formulas; render_page_crops falls back
+            # to the full page only when bbox is missing or fails normalization.
+            padding_px = 20 if reg.kind == "table" else 8
+            by_page[reg.page].append(CropRequest(reg.target_id, reg.bbox, padding_px=padding_px))
         for fig_id in pending_source_figures:
             figure = source_figures[fig_id]
             pg, bbox = figure.page, figure.bbox

@@ -148,9 +148,14 @@ def review_structure(
                 published_regions[reg.target_id] = replacement
                 continue
             if reg.kind == "table":
-                assert grid is not None  # Dispatch requires a matching source table.
-                changes.local_tables[reg.target_id] = grid
-                replacement = grid.markdown() + "\n"
+                grid = plan.local_table_candidates.get(reg.target_id)
+                if grid is not None:
+                    changes.local_tables[reg.target_id] = grid
+                    replacement = grid.markdown() + "\n"
+                elif reg.target_id in plan.verified_regions:
+                    replacement = replacement.strip() + "\n"
+                else:
+                    raise AssertionError(f"Table repair {reg.target_id} accepted without source grid or attestation")
             if reg.target_id in plan.formula_source:
                 replacement = display_equations(plan.formula_source[reg.target_id])
             if reg.kind == "ocr":

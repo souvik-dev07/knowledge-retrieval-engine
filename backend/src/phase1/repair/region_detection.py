@@ -305,6 +305,7 @@ def add_missing_pages(source: RepairSource, plan: RepairPlan) -> None:
 def add_damaged_blocks(
     source: RepairSource, plan: RepairPlan, changes: RepairChanges,
 ) -> None:
+    existing_by_id = {reg.target_id: idx for idx, reg in enumerate(plan.damaged_regions)}
     for blk_idx, (blk, pg) in enumerate(source.damaged_odl_blocks):
         btype = blk.get("type")
         kind: Literal["table", "formula", "key_value"] = (
@@ -313,13 +314,39 @@ def add_damaged_blocks(
         tid = str(blk.get("id") or f"{kind}-{blk_idx}")
         suspect = str(blk.get("content") or "")
         if pg is None or (source.physical_pages and pg not in source.physical_pages):
-            changes.issues.append(RepairIssue(kind, page=pg, target_id=tid, reason="invalid_or_missing_page"))
+            if tid not in existing_by_id:
+                changes.issues.append(RepairIssue(kind, page=pg, target_id=tid, reason="invalid_or_missing_page"))
             continue
+        if tid in existing_by_id:
+            # Backfill missing page/bbox from the real ODL block while keeping original line span.
+            pos = existing_by_id[tid]
+            cur = plan.damaged_regions[pos]
+            if cur.page is None or cur.bbox is None:
+                plan.damaged_regions[pos] = _DamagedRegion(
+                    target_id=cur.target_id,
+                    kind=cur.kind,
+                    start_line=cur.start_line,
+                    end_line=cur.end_line,
+                    suspect_text=cur.suspect_text or suspect,
+                    page=cur.page if cur.page is not None else pg,
+                    bbox=cur.bbox if cur.bbox is not None else blk.get("bounding box"),
+                )
+            continue
+        existing_by_id[tid] = len(plan.damaged_regions)
+        # Prefer the original block line position instead of appending to EOF.
+        start_line = len(source.lines)
+        end_line = len(source.lines)
+        for line_idx, ordinal in source.matched_blocks.items():
+            matched_blk, matched_pg = source.source_blocks[ordinal]
+            if matched_pg == pg and str(matched_blk.get("id") or "") == tid:
+                start_line = line_idx
+                end_line = line_idx + 1
+                break
         plan.damaged_regions.append(_DamagedRegion(
             target_id=tid,
             kind=kind,
-            start_line=len(source.lines),
-            end_line=len(source.lines),
+            start_line=start_line,
+            end_line=end_line,
             suspect_text=suspect,
             page=pg,
             bbox=blk.get("bounding box"),

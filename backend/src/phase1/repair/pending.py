@@ -121,9 +121,10 @@ def select_pending_targets(
                 reason = "ambiguous_or_missing_page"
             elif reg.kind == "table":
                 grid = plan.local_table_candidates.get(reg.target_id)
-                if grid is None:
+                has_attestation = reg.target_id in plan.attestations
+                if grid is None and not has_attestation:
                     reason = "insufficient_source_table_grid"
-                elif reg.start_line < reg.end_line and not grid.matches_extraction(
+                elif grid is not None and reg.start_line < reg.end_line and not grid.matches_extraction(
                     "".join(source.lines[reg.start_line:reg.end_line])
                 ):
                     reason = "table_source_span_unverified"
