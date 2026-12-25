@@ -5,7 +5,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
-from threading import Event, Lock
+from _thread import LockType
+from threading import Event
 
 import requests
 from aws.bedrock import (
@@ -69,7 +70,7 @@ class FigureDescription:
         *,
         image_cache: dict[str, tuple[str | None, str | None]] | None = None,
         image_inflight: dict[str, Event] | None = None,
-        image_cache_lock: Lock | None = None,
+        image_cache_lock: LockType | None = None,
     ) -> GeneratedDescription | None:
         try:
             raw = self._load_image(asset.url)
@@ -90,7 +91,7 @@ class FigureDescription:
         *,
         image_cache: dict[str, tuple[str | None, str | None]] | None = None,
         image_inflight: dict[str, Event] | None = None,
-        image_cache_lock: Lock | None = None,
+        image_cache_lock: LockType | None = None,
     ) -> GeneratedDescription | None:
         if is_blank_or_uniform_image(raw):
             adapter.record_reason(target_ids, "blank_or_uniform_image")

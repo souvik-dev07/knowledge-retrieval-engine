@@ -252,6 +252,7 @@ class BM25LexicalIndexStore:
         document: str | None = None,
         evidence_type: str | None = None,
         generation_by_document: dict[str, str] | None = None,
+        allowed_input_ids: frozenset[str] | None = None,
     ) -> list[LexicalSearchHit]:
         """Run deterministic workspace-isolated BM25Plus search over active or committed generations."""
         if not workspace_id:
@@ -289,6 +290,8 @@ class BM25LexicalIndexStore:
         scores = bm25.get_scores(q_unique)
         scored: list[tuple[float, str, str, LexicalIndexRecord, tuple[str, ...]]] = []
         for idx, rec in enumerate(records):
+            if allowed_input_ids is not None and rec.input_id not in allowed_input_ids:
+                continue
             if document is not None and rec.document != document:
                 continue
             if evidence_type is not None and rec.evidence_type != evidence_type:

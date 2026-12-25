@@ -114,7 +114,7 @@ def test_canary_score_rejects_forbidden_attribution_and_missing_citation():
     }
     bad_res = SimpleNamespace(
         status="answered",
-        answer="For ERR-4012 drain active connections; ERR-4021 wait 60 seconds.",
+        rendered_answer="For ERR-4012 drain active connections; ERR-4021 wait 60 seconds.",
         claims=(),
         citations=(SimpleNamespace(document_id="other_doc", line_start=1, line_end=1),),
         structured_results=(),
@@ -172,7 +172,7 @@ def test_canary_ingests_via_production_service_validates_readiness_and_persists_
     class _AlwaysAbstain:
         def execute(self, auth, request, query_id=None):
             return SimpleNamespace(
-                status="insufficient_evidence", answer="", claims=(), citations=(),
+                status="insufficient_evidence", rendered_answer="", claims=(), citations=(),
                 structured_results=(),
                 telemetry=SimpleNamespace(retrieval_telemetry=SimpleNamespace(effective_routes={})),
             )
@@ -183,3 +183,93 @@ def test_canary_ingests_via_production_service_validates_readiness_and_persists_
     )
     assert fail_report["qualification_passed"] is False
     assert "all_answerable_abstained" in fail_report["failure_reasons"]
+
+
+def _count_case():
+    return dict(case_id="T03", category="csv_aggregation", answerable=True,
+                expected_doc="metrics_csv", exact_expected_values=["14811"],
+                expected_operation="count")
+
+
+def _count_result(**overrides):
+    values = dict(
+        status="answered", rendered_answer="The count is 14811.", claims=(), citations=(),
+        structured_results=(SimpleNamespace(
+            document_id="metrics_csv", lineage=(SimpleNamespace(document_id="metrics_csv"),),
+            operation="count", status="supported", complete=True,
+        ),),
+        telemetry=SimpleNamespace(retrieval_telemetry=SimpleNamespace(effective_routes={})),
+    )
+    return SimpleNamespace(**(values | overrides))
+
+
+def test_canary_scores_real_rendered_answer():
+    assert score_canary_case(_count_case(), _count_result(), {"metrics_csv"})["passed"]
+
+
+def test_canary_does_not_accept_hidden_claim_or_foreign_structured_lineage():
+    bad = _count_result(
+        rendered_answer="The count is incorrect.",
+        claims=(SimpleNamespace(text="14811"),),
+        structured_results=(SimpleNamespace(
+            document_id="metrics_csv",
+            lineage=(SimpleNamespace(document_id="metrics_csv"), SimpleNamespace(document_id="foreign")),
+            operation="sum", status="supported", complete=True,
+        ),),
+    )
+    errors = score_canary_case(_count_case(), bad, {"metrics_csv"})["errors"]
+    assert "missing_expected_value:14811" in errors
+    assert any("foreign_citation" in error for error in errors)
+    assert "missing_expected_operation:count" in errors
+
+
+def test_canary_rejects_numeric_substrings_and_incomplete_operation():
+    bad = _count_result(
+        rendered_answer="The count is 148110.",
+        structured_results=(SimpleNamespace(
+            document_id="metrics_csv", lineage=(SimpleNamespace(document_id="metrics_csv"),),
+            operation="count", status="supported", complete=False,
+        ),),
+    )
+    errors = score_canary_case(_count_case(), bad, {"metrics_csv"})["errors"]
+    assert "missing_expected_value:14811" in errors
+    assert "missing_expected_operation:count" in errors
+
+
+@pytest.mark.parametrize("status", ["partial", "unavailable"])
+def test_canary_unanswerable_control_requires_real_abstention(status):
+    case = dict(case_id="T04", category="unanswerable", answerable=False)
+    assert not score_canary_case(case, _count_result(status=status, structured_results=()), {"metrics_csv"})["passed"]
+
+
+def test_canary_default_offline_publisher_does_not_import_legacy_api(tmp_path, monkeypatch):
+    monkeypatch.setenv("PHASE3_ENABLE_LIVE_TITAN", "false")
+    monkeypatch.setenv("PHASE3_USE_ODL", "false")
+    m_path, src_dir, out_dir = _mini_manifest(tmp_path)
+    report = run_execute(m_path, src_dir, out_dir, text_dir=src_dir, require_dense=False)
+    assert report["readiness"]["app_log"]["ready"]
+    assert report["readiness"]["metrics_csv"]["row_count"] == 2
+
+
+def test_canary_preflight_validates_actual_source_hashes(tmp_path):
+    manifest, sources, out = _mini_manifest(tmp_path)
+    report = run_dry_run(manifest, out, sources_dir=sources, text_dir=sources)
+    assert report["sources_ready"]
+    assert len(report["source_checks"]) == 2
+    (sources / "app.log").write_text("tampered", encoding="utf-8")
+    (sources / "metrics.csv").unlink()
+    report = run_dry_run(manifest, out, sources_dir=sources, text_dir=sources)
+    assert not report["sources_ready"]
+    assert report["source_checks"]["app_log"]["status"] == "hash_mismatch"
+    assert report["source_checks"]["metrics_csv"]["status"] == "missing"
+    assert report["paid_calls"] == 0
+
+
+def test_canary_uses_physical_page_field():
+    case = dict(case_id="P", category="pdf_narrative", answerable=True, expected_doc="paper",
+                exact_expected_values=["Apache 2.0"], source_locator={"page": 2})
+    result = _count_result(rendered_answer="Apache 2.0", structured_results=(),
+                           citations=(SimpleNamespace(document_id="paper", page=2),))
+    assert score_canary_case(case, result, {"paper"})["passed"]
+    result.citations[0].page = 3
+    assert not score_canary_case(case, result, {"paper"})["passed"]

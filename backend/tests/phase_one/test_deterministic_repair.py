@@ -1,6 +1,7 @@
 """Unit tests for deterministic-first repair rules (R01-R14) and Phase 1 verification gates."""
 
 import json
+import pytest
 from unittest.mock import MagicMock
 
 from pypdf import PdfWriter
@@ -275,7 +276,8 @@ def test_pseudocode_restores_source_line_breaks_and_indent():
     assert report.retired_block_ids == {"body"}
 
 
-def test_figure_grid_and_axis_labels_publish_once_without_rendering(tmp_path, monkeypatch):
+@pytest.mark.parametrize("print_caption", [True, False], ids=["printed-caption", "missing-caption"])
+def test_figure_grid_and_axis_labels_publish_once_without_rendering(tmp_path, monkeypatch, print_caption):
     from phase1.repair.structure.layout import PageLayout, SourceText
 
     source = tmp_path / "source.pdf"
@@ -283,6 +285,14 @@ def test_figure_grid_and_axis_labels_publish_once_without_rendering(tmp_path, mo
     writer.add_blank_page(612, 792)
     writer.write(source)
     caption = "Figure 3: Frequency by time."
+    prose = "An observation about the experiment"
+    from tests.phase_one.synthetic_pdf_source import add_printed_text, source_box
+    placements = [(prose, 70, 690, 12)]
+    if print_caption:
+        placements.append((caption, 70, 604, 12))
+    add_printed_text(source, {1: placements})
+    prose_box = source_box(source, 1, prose)
+    caption_box = [70, 602, 410, 614]
     url = "https://example.com/plot.png"
     layout = PageLayout(792, (
         (SourceText("Time", 120, 124, 30, 10),),
@@ -294,14 +304,13 @@ def test_figure_grid_and_axis_labels_publish_once_without_rendering(tmp_path, mo
     monkeypatch.setattr("phase1.repair.reconcile.read_positioned_words", lambda *_: layout.rows[1])
     render = MagicMock(side_effect=AssertionError("Source-confirmed figure must bypass rendering"))
     monkeypatch.setattr("phase1.repair.service.render_page_crops", render)
-    prose = "An observation about the experiment"
     elements = [
-        {"id": "prose", "type": "paragraph", "page number": 1, "bounding box": [70, 686, 308, 698],
+        {"id": "prose", "type": "paragraph", "page number": 1, "bounding box": prose_box,
          "content": prose},
         {"id": "panel", "type": "image", "page number": 1, "source": url, "bounding box": [100, 650, 300, 684]},
         {"id": "grid", "type": "table", "page number": 1, "bounding box": [110, 648, 340, 670], "rows": [[""]]},
         {"id": "axis", "type": "paragraph", "page number": 1, "bounding box": [120, 635, 200, 648], "content": "0 +1"},
-        {"id": "cap", "type": "caption", "page number": 1, "bounding box": [70, 602, 410, 614], "content": caption},
+        {"id": "cap", "type": "caption", "page number": 1, "bounding box": caption_box, "content": caption},
     ]
     extraction = ODLExtractionResult(
         "paper", f"{prose}\n\n![]({url})\n\n| Time |\n| --- |\n| |\n\n0 +1\n\n- {caption}\n",
@@ -311,6 +320,14 @@ def test_figure_grid_and_axis_labels_publish_once_without_rendering(tmp_path, mo
     result = PDFRepair(factory).repair(extraction, source_pdf=source)
     factory.assert_not_called()
     render.assert_not_called()
+    # The same mock/extraction geometry must not authorize a caption that
+    # does not exist on the original source page.
+    if not print_caption:
+        assert result.document_status == "PARTIAL"
+        cap = next(block for block in result.blocks if block["id"] == "cap")
+        assert cap["status"] == "unresolved"
+        assert "physical_page_text_offsets" not in cap
+        return
     assert result.markdown == prose + "\n\n" + caption + "\n\n> Figure labels: Time\n"
     assert result.document_status == "COMPLETE"
     by_id = {b["id"]: b for b in result.blocks}
@@ -320,6 +337,10 @@ def test_figure_grid_and_axis_labels_publish_once_without_rendering(tmp_path, mo
     assert by_id["panel"]["source_block_ids"] == ["panel", "grid", "axis"]
     assert by_id["panel"]["source_fragments"][0]["source"] == url
     assert by_id["panel"]["caption_id"] == "cap"
+    from pypdf import PdfReader
+    a, b = by_id["cap"]["physical_page_text_offsets"]
+    assert by_id["cap"]["status"] == "evidence"
+    assert PdfReader(source).pages[0].extract_text()[a:b] == by_id["cap"]["content"] == caption
     assert by_id["grid"]["status"] == by_id["axis"]["status"] == "excluded"
     run = result.write_run(tmp_path / "runs", extraction.markdown)
     assert (run / "published.md").read_text() == result.markdown
@@ -498,16 +519,26 @@ def test_source_typography_splits_unnumbered_merged_heading_without_bedrock(tmp_
     writer = PdfWriter()
     writer.add_blank_page(612, 792)
     writer.write(source)
+    from tests.phase_one.synthetic_pdf_source import add_printed_text, source_box
+    add_printed_text(source,{1:[("Paper",72,760,18),("Methods",72,700,16),
+                                ("We ran the experiment twice.",72,680,10)]})
+    title_box=source_box(source,1,"Paper")
+    heading_box=source_box(source,1,"Methods")
+    body_box=source_box(source,1,"We ran the experiment twice.")
+    def positioned_label(text,box):
+        return SourceText(text,box[0],792-box[3],box[2]-box[0],box[3]-box[1])
     layout = PageLayout(792, (
-        (SourceText("Methods", 72, 80, 54, 16),),
-        (SourceText("We ran the experiment twice.", 72, 100, 150, 10),),
+        (positioned_label("Methods",heading_box),),
+        (positioned_label("We ran the experiment twice.",body_box),),
     ))
+    joined_box=[min(heading_box[0],body_box[0]),min(heading_box[1],body_box[1]),
+                max(heading_box[2],body_box[2]),max(heading_box[3],body_box[3])]
     monkeypatch.setattr("phase1.repair.source.read_page_layout", lambda *_: layout)
     text = "Methods We ran the experiment twice."
     extraction = ODLExtractionResult("paper", f"# Paper\n\n## {text}\n", [
-        {"id": "title", "type": "heading", "content": "Paper", "page number": 1},
+        {"id": "title", "type": "heading", "content": "Paper", "page number": 1, "bounding box": title_box},
         {"id": "methods", "type": "heading", "content": text, "page number": 1,
-         "bounding box": [72, 680, 225, 714]},
+         "bounding box": joined_box},
     ], [], {}, {})
     result = PDFRepair(lambda: pytest.fail("Verified split called Bedrock")).repair(extraction, source_pdf=source)
     assert result.markdown == "# Paper\n\n## Methods\n\nWe ran the experiment twice.\n"
@@ -657,6 +688,9 @@ def test_geometric_panels_publish_as_one_figure_through_chunking(tmp_path, monke
     writer.write(source)
     caption = "Figure 2: Two panels."
     prose = "The next section explains the results."
+    from tests.phase_one.synthetic_pdf_source import add_printed_text, source_box
+    add_printed_text(source,{1:[(prose,100,319,12)]})
+    prose_box=source_box(source,1,prose)
     layout = PageLayout(792, (
         (SourceText("Input", 128, 305, 20, 10), SourceText("Output", 329, 305, 30, 10)),
         (SourceText(caption, 100, 411, 100, 10),),
@@ -670,7 +704,7 @@ def test_geometric_panels_publish_as_one_figure_through_chunking(tmp_path, monke
             ("input", "paragraph", [128, 477, 148, 488], {"content": "Input"}),
             ("output", "paragraph", [329, 477, 359, 488], {"content": "Output"}),
             ("cap", "paragraph", [100, 370, 400, 382], {"content": caption}),
-            ("prose", "paragraph", [100, 315, 400, 330], {"content": prose}),
+            ("prose", "paragraph", prose_box, {"content": prose}),
         ]
     ]
     extraction = ODLExtractionResult("panels", f"![](left.png)\n\n![](right.png)\n\nInput\n\nOutput\n\n{caption}\n\n{prose}\n",

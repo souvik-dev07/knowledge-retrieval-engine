@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import lru_cache
 import logging
 import os
 from threading import RLock
@@ -22,6 +23,7 @@ class AWSService(StrEnum):
     S3 = "s3"
     BEDROCK_RUNTIME = "bedrock-runtime"
     LAMBDA = "lambda"
+    ELASTICACHE = "elasticache"
 
 
 @dataclass
@@ -138,6 +140,31 @@ class AWSClient:
     def lambda_client(self) -> Any:
         """Return a cached AWS Lambda client."""
         return self._get_client(AWSService.LAMBDA)
+
+
+    def dynamodb_resource(self) -> Any:
+        """Return a DynamoDB resource using this factory's configured session."""
+        kwargs = {"config": self._config_for(AWSService.DYNAMODB)}
+        if self.endpoint_url:
+            kwargs["endpoint_url"] = self.endpoint_url
+        return self.session.resource(AWSService.DYNAMODB.value, **kwargs)
+
+
+@lru_cache(maxsize=32)
+def _legacy_factory(region_name: str | None, config: Config | None) -> AWSClient:
+    return AWSClient(region_name=region_name, config=config)
+
+
+def get_client(service: str, region_name: str | None = None, config: Config | None = None) -> Any:
+    """Compatibility entry point for legacy callers; use the unified factory."""
+    return _legacy_factory(region_name, config)._get_client(AWSService(service))
+
+
+def get_resource(service: str) -> Any:
+    """Compatibility entry point for legacy DynamoDB repositories."""
+    if service != AWSService.DYNAMODB:
+        raise ValueError(f"Unsupported AWS resource: {service}")
+    return _legacy_factory(None, None).dynamodb_resource()
 
 
 AWSClinet = AWSClient

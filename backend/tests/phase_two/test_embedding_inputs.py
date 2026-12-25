@@ -105,3 +105,14 @@ def test_retains_verified_figure_labels_and_asset():
     figure = next(item for item in build_embedding_inputs(doc)["inputs"] if item["type"] == "figure")
     assert "−5 Ω" in figure["text"] and "Figure 7: Resistance" in figure["text"]
     assert figure["source"]["asset_refs"] == ["s3://private/fig-7"]
+
+def test_valid_caption_remains_indexable_when_its_figure_is_unresolved():
+    doc=canonical(
+        {"id":"cap","type":"caption","content":"Figure 9: Flow through the cooling loop",
+         "caption_provenance":"source_caption_geometry","bbox":[10,10,90,25]},
+        {"id":"image","type":"image","caption_id":"cap","source":"s3://example/fig.png"},
+    )
+    rows={r["source"]["anchor_id"]:r for r in build_embedding_inputs(doc)["inputs"]}
+    assert rows["cap"]["status"]=="eligible"
+    assert "Flow through the cooling loop" in rows["cap"]["text"]
+    assert rows["image"]["status"]=="excluded"

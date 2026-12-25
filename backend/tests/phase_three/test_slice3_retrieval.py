@@ -286,7 +286,7 @@ def test_slice3_dense_paraphrase_adaptive_and_hybrid_dedup(tmp_path: Path):
         knowledge.close()
 
 
-def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_path: Path):
+def test_slice3_single_embedding_attempt_across_requirements_full_scope(tmp_path: Path):
     commits, knowledge, lexical, dense, cache_path, pipeline, boundary = _build_env(tmp_path)
     try:
         for i in range(1, 10):
@@ -306,7 +306,7 @@ def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_pa
                 vectors_by_substring={},
                 default_vec=_unit_vec(100 + i),
             )
-        # Target doc excluded by initial confident KMap narrowing to doc_01
+        # Relevant body in a document with weak metadata.
         _publish_pdf_with_dense(
             pipeline,
             tmp_path / "docs",
@@ -333,7 +333,7 @@ def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_pa
         embedder = TitanQueryEmbedder(titan, ledger=ledger, query_budget=budget)
         retriever = Slice3Retriever(commits, knowledge, lexical, boundary, dense=dense, embedder=embedder)
 
-        # Two narrative clauses + wider fallback -> still at most 1 Bedrock embed attempt!
+        # Two narrative clauses search the full scope with one shared embedding.
         res = retriever.execute(
             _auth("ws_1"),
             Slice3QueryRequest(
@@ -347,7 +347,10 @@ def test_slice3_single_embedding_attempt_across_requirements_and_fallback(tmp_pa
         assert res.telemetry.embedding_status == "ok"
         assert res.telemetry.input_tokens == 14
         assert Decimal(res.telemetry.cost_usd) > Decimal("0")
-        assert res.telemetry.fallback_used is True
+        assert res.telemetry.fallback_used is False
+        assert all("z_target" in decision.first_pass_document_ids and
+                   not decision.wider_pass_document_ids
+                   for decision in res.route_decisions)
         assert any(ev.document_id == "z_target" for ev in res.evidence)
     finally:
         commits.close()
@@ -556,6 +559,8 @@ def test_dense_search_falls_back_within_hard_scope(tmp_path, monkeypatch, failur
         assert {hit.document_id for hit in result.candidate_hits} == {"pump"}
         assert result.route_decisions[0].effective_route == "bm25"
         assert result.route_decisions[0].fallback_reason == f"dense_{failure}"
+        assert result.route_decisions[0].first_pass_document_ids == ("pump",)
+        assert result.route_decisions[0].wider_pass_document_ids == ()
         assert result.telemetry.lexical_fallback_used
         assert result.telemetry.embedding_attempts == 0
         assert len(lexical_calls) == 1
@@ -600,6 +605,7 @@ def test_dense_valid_but_missing_required_literal_uses_bm25(tmp_path, monkeypatc
         decision = result.route_decisions[0]
         assert decision.effective_route == "dense_with_bm25_fallback"
         assert "dense_insufficient" in decision.fallback_reasons
+        assert "dense_claim_support_missing" in decision.fallback_reasons
         assert decision.dense_searched and decision.bm25_searched
 
         from scripts.benchmark_phase3_slice3 import _audit_passages
@@ -640,3 +646,18 @@ def test_slice3_replay_distinguishes_type_content_and_complete_oracle():
     assert not _oracle_abstention({"unanswerable": True}, [True, True], "insufficient_evidence")
     assert not _oracle_abstention({"unanswerable": False}, [True, True], "unavailable")
     assert _oracle_abstention({"unanswerable": False}, [True, True], "insufficient_evidence")
+
+def test_dataset_schema_discovery_is_ranked_without_exposing_rows(tmp_path):
+    commits,knowledge,lexical,dense,cache,pipeline,boundary=_build_env(tmp_path)
+    try:
+        source=tmp_path/"metrics.csv";source.write_text("Sensor,FlowRate\nprivate-row-777,314159\n")
+        result=pipeline.publish_dataset(workspace_id="ws_1",document_id="meter_data",source_path=source,
+            artifact_output_root=tmp_path/"datasets",header_policy="first_row")
+        assert result.commit_pointer
+        engine=Slice3Retriever(commits,knowledge,lexical,boundary)
+        resp=engine.execute(_auth("ws_1"),Slice3QueryRequest(query="meter data Sensor FlowRate",route="bm25"))
+        assert resp.candidate_hits and {h.document_id for h in resp.candidate_hits}=={"meter_data"}
+        assert not resp.evidence and not resp.citations and resp.status!="answered"
+        assert "private-row-777" not in str(resp.model_dump()) and "314159" not in str(resp.model_dump())
+    finally:
+        dense.close();commits.close();knowledge.close()

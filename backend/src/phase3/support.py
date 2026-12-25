@@ -1,401 +1,102 @@
-"""Evidence checks and bounded typed fact binding for deterministic statement forms."""
+"""Canonical evidence verification and compatibility exports."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
-from decimal import Decimal
-from hashlib import sha256
-import json
-import re
-from unicodedata import normalize
+from .contracts import EvidencePassage, HydratedEvidence, Requirement
 
 from phase2.contracts import EvidenceType
+from .support_question_guards import explicit_question_constraints_match
 
-from .contracts import EvidencePassage, HydratedEvidence, Requirement
-from .exact_evidence import CitationRef
+import re
 
-_REFERENCE = re.compile(r"^(table|figure|chart)\s+(\d+[a-z]?(?:\.\d+)*)\b", re.I)
-_QUOTE = re.compile(r"^(?:find|show|quote)(?:\s+the\s+(?:passage|text))?\s+", re.I)
-_MEASUREMENT = re.compile(
-    r"(?P<subject>[^:\n]+):\s*(?P<metric>[^=\n]+?)\s*=\s*"
-    r"(?P<value>[-+]?\d+(?:\.\d+)?)\s*(?P<unit>[^\s]+(?:\s+points)?)\s+in\s+(?P<period>\d{4})[.]?",
-    re.I,
+from .support_text import (
+    _BACKWARD_CAUSAL_RE,
+    _CAUSAL_FILLER,
+    _CLAUSE_SPLIT,
+    _CROSS_REF_RE,
+    _FORWARD_CAUSAL_RE,
+    _META_DISCUSSION_RE,
+    _MODAL_OCCUR_RE,
+    _NEG_EXISTENTIAL_RE,
+    _NEG_WORDS,
+    _NL_PREFIX,
+    _NL_STOP,
+    _QUALIFIER_SYNONYMS,
+    _QUOTE,
+    _REFERENCE,
+    _SENTENCE_SPLIT,
+    _STRICT_CODE_RE,
+    _entity_present,
+    _noun_phrase,
+    _qualifier_present,
+    _sentence_spans,
+    _stem_match,
+    _subspan_passage,
+    literal_present,
+    literal_excerpt_request,
+    normalized,
+    reference_description,
+    requested_phrase,
+    requested_reference,
 )
-_NL_PREFIX = re.compile(
-    r"^(?:why|how|what|when|where|who|does|did|do|is|are|was|were|which|can|could|describe|explain|under\s+what)\b",
-    re.I,
+
+from .support_facts import (
+    BoundFact,
+    Measurement,
+    _ACTION_VERB_RE,
+    _CODE_ENTRY_RE,
+    _ENTITY_NUMERIC_RE,
+    _ENTITY_POLICY_RE,
+    _MEASUREMENT,
+    _NUMERIC_VAL_RE,
+    _RELEASE_LICENSE_RE,
+    _clause_spans,
+    _extract_facts,
+    _match_fact,
+    _requested_metric,
+    _split_subclauses,
+    measurement,
 )
-_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Za-z0-9“\"\[])")
-_CLAUSE_SPLIT = re.compile(r"\s*;\s*|,\s+(?:whereas|while|but)\s+|,\s+and\s+(?=[A-Za-z0-9_-]+[:\s])", re.I)
-_STRICT_CODE_RE = re.compile(r"\b([a-z]{2,}[_-][a-z0-9_-]*\d+[a-z0-9_-]*|[a-z]{2,}\d+[a-z0-9_-]*)\b", re.I)
 
-_CODE_ENTRY_RE = re.compile(r"^(?P<entity>[a-z]{2,}[_-][a-z0-9_-]+|[a-z]{2,}\d+[a-z0-9_-]*)\s*:\s*(?P<body>.+)$", re.I)
-_ACTION_VERB_RE = re.compile(
-    r"\b(?:do not|don't|never|refresh|retry|drain|rotate|restart|check|verify|use|avoid|"
-    r"should|must|recommend|recommends|recommended|need to|required|fix|reduce|mitigate|retest)\b",
-    re.I,
+from .support_policy import (
+    _ANAPHORIC_ROLE_RE,
+    _CARDINAL,
+    _COUNT_DECL,
+    _COUNT_QUESTION,
+    _ENCODING_QUESTION,
+    _POLAR_QUESTION_RE,
+    _POLICY_MODAL_RE,
+    _PRIORITY_QUESTION,
+    _bound_anaphoric_policy,
+    _cardinality_passage, bind_cardinality, cardinality_request,
+    _conditional_priority,
+    _location_present,
+    _mandatory_encoding,
 )
-_ENTITY_NUMERIC_RE = re.compile(
-    r"^(?:the\s+)?(?:average\s+)?(?P<entity>[a-z0-9_.-]+(?:\s+[a-z0-9_.-]+){0,3}?)\s+"
-    r"(?P<metric>timeout|latency|duration|delay|interval|ttl|rate|level|concentration|budget|window|size)"
-    r"\s+(?:is|are|equals|=)\s+(?:estimated\s+to\s+be\s+(?:about\s+)?)?"
-    r"(?P<rhs>[^.;]+)$",
-    re.I,
+
+from .support_concepts import (
+    _CONCEPT_HOW,
+    _DIRECT_DEFINITION,
+    _PROCESS_QUESTION,
+    _PROCESS_VERBS,
+    _PURPOSE_QUESTION,
+    _direct_label_definition,
+    _explicit_process_passage,
+    _explicit_gerund_mechanism,
+    _instrumental_explanation,
+    _instrumental_subject,
+    _labelled_definition,
+    _non_circular_causal_explanation,
+    definition_focus,
 )
-_ENTITY_POLICY_RE = re.compile(
-    r"^(?P<entity>[a-z]{2,}[_-][a-z0-9_-]+|[a-z]{2,}\d+[a-z0-9_-]*)\s+"
-    r"(?:(?P<neg>never|does\s+not|do\s+not|cannot)\s+)?(?P<verb>[a-z]+)\s+(?P<obj>.+)$",
-    re.I,
+
+from .support_tables import (
+    _SYMBOL_MAPPING_QUESTION,
+    _TABLE_INTERVAL_QUESTION,
+    _TABLE_ROW_QUESTION,
+    _symbol_mapping_caption,
+    table_row_fact,
 )
-_RELEASE_LICENSE_RE = re.compile(
-    r"^(?P<entity>.+?)\s+is\s+released\s+under\s+(?:the\s+)?(?P<value>.+?)\s+license\b",
-    re.I,
-)
-_NUMERIC_VAL_RE = re.compile(r"(?P<val>[-+]?\d+(?:\.\d+)?)\s*(?P<unit>ms|s|sec|seconds|min|minutes|pCi/L|%|percent|tokens)?", re.I)
-_NEG_EXISTENTIAL_RE = re.compile(r"\b(?:no|not|never|none|unset|disabled|unknown|without|lacks?)\b", re.I)
-_QUALIFIER_SYNONYMS = {"outdoor": ("outdoor", "outside"), "indoor": ("indoor", "inside")}
-_NEG_WORDS = frozenset({"not", "never", "no", "without", "cannot", "can't", "don't", "doesn't", "isn't"})
-
-
-def normalized(text: str) -> str:
-    return " ".join(normalize("NFKC", text).casefold().split())
-
-
-def literal_present(phrase: str, text: str) -> bool:
-    needle = normalized(phrase)
-    return bool(needle and re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", normalized(text)))
-
-
-def requested_phrase(req: Requirement) -> str:
-    return _QUOTE.sub("", req.text).strip().strip('“”"').rstrip("?.;").strip()
-
-
-def requested_reference(text: str) -> tuple[str, str] | None:
-    match = _REFERENCE.match(text)
-    if match:
-        kind, label = match.groups()
-        return ("figure" if kind.casefold() == "chart" else kind.casefold(), label.casefold())
-    return None
-
-
-def reference_description(text: str) -> str:
-    """Read the literal description after a verified object label."""
-    match = _REFERENCE.match(text)
-    return text[match.end():].lstrip(" :.-") if match else ""
-
-
-@dataclass(frozen=True, slots=True)
-class Measurement:
-    subject: str
-    metric: str
-    period: str
-    value: Decimal
-    unit: str
-
-    @property
-    def identity(self) -> tuple[str, str, str]:
-        return self.subject, self.metric, self.period
-
-
-@dataclass(frozen=True, slots=True)
-class BoundFact:
-    kind: str  # "event_cause" | "action" | "numeric" | "policy" | "license"
-    entity: str
-    predicate: str
-    value: str
-    unit: str | None
-    qualifiers: tuple[str, ...]
-    polarity: str  # "affirmative" | "negative"
-    start: int
-    end: int
-    context_span: tuple[int, int] | None = None
-
-
-def measurement(text: str) -> Measurement | None:
-    match = _MEASUREMENT.fullmatch(normalized(text))
-    if match is None:
-        return None
-    unit = match["unit"]
-    return Measurement(match["subject"], match["metric"], match["period"], Decimal(match["value"]),
-                       "%" if unit == "percent" else unit)
-
-
-def _entity_present(entity: str, text_low: str) -> bool:
-    return bool(re.search(rf"(?<![a-z0-9_-]){re.escape(entity)}(?![a-z0-9_-])", text_low))
-
-
-def _qualifier_present(qualifier: str, text_low: str) -> bool:
-    if qualifier in _NEG_WORDS:
-        return True
-    synonyms = _QUALIFIER_SYNONYMS.get(qualifier, (qualifier,))
-    return any(_entity_present(syn, text_low) for syn in synonyms)
-
-
-def _clause_spans(text: str) -> list[tuple[int, int, str, bool]]:
-    """Split text into (start, end, clause_text, is_new_sentence) preserving exact offsets."""
-    clauses: list[tuple[int, int, str, bool]] = []
-    s_pos = 0
-    for sm in _SENTENCE_SPLIT.finditer(text):
-        s_end = sm.start()
-        _split_subclauses(text, s_pos, s_end, clauses)
-        s_pos = sm.end()
-    _split_subclauses(text, s_pos, len(text), clauses)
-    return clauses or [(0, len(text), text, True)]
-
-
-def _split_subclauses(text: str, start: int, end: int, out: list[tuple[int, int, str, bool]]) -> None:
-    c_pos = start
-    first = True
-    for cm in _CLAUSE_SPLIT.finditer(text, start, end):
-        chunk = text[c_pos:cm.start()].strip()
-        if chunk:
-            rel = text.index(chunk, c_pos)
-            out.append((rel, rel + len(chunk), chunk, first))
-            first = False
-        c_pos = cm.end()
-    tail = text[c_pos:end].strip()
-    if tail:
-        rel = text.index(tail, c_pos)
-        out.append((rel, rel + len(tail), tail, first))
-
-
-def _extract_facts(part_text: str) -> list[BoundFact]:
-    """Parse canonical text into bounded, clause-level typed facts."""
-    facts: list[BoundFact] = []
-    active_entity: str | None = None
-    active_span: tuple[int, int] | None = None
-
-    for c_start, c_end, clause, is_new_sentence in _clause_spans(part_text):
-        clause_low = normalized(clause)
-        codes = [m.group(1).casefold() for m in _STRICT_CODE_RE.finditer(clause)]
-
-        if m_code := _CODE_ENTRY_RE.match(clause):
-            ent = m_code.group("entity").casefold()
-            body = m_code.group("body").strip()
-            active_entity = ent
-            active_span = (c_start, c_end)
-            kind = "action" if _ACTION_VERB_RE.search(body) and len(body.split()) <= 8 else "event_cause"
-            facts.append(BoundFact(kind, ent, "event_cause" if kind == "event_cause" else "action",
-                                   body, None, (), "affirmative", c_start, c_end))
-            continue
-
-        if codes:
-            active_entity = codes[0] if len(set(codes)) == 1 else None
-            active_span = (c_start, c_end) if active_entity else None
-        elif not is_new_sentence:
-            # A sub-clause in the same sentence without an explicit code does not inherit across ';' or ', whereas'
-            active_entity = None
-            active_span = None
-
-        if m_num := _ENTITY_NUMERIC_RE.match(clause.rstrip(".")):
-            ent_raw = m_num.group("entity").strip().casefold()
-            metric = m_num.group("metric").strip().casefold()
-            rhs = m_num.group("rhs").strip()
-            # Separate qualifier tokens inside entity prefix (e.g. "default", "indoor")
-            quals = tuple(q for q in ("default", "production", "indoor", "inside", "outdoor", "outside")
-                          if _entity_present(q, clause_low))
-            ent = re.sub(r"^(?:default|production|indoor|inside|outdoor|outside)\s+", "", ent_raw).strip()
-            if _NEG_EXISTENTIAL_RE.search(rhs):
-                facts.append(BoundFact("numeric", ent, metric, "", None, quals, "negative", c_start, c_end))
-            elif nv := _NUMERIC_VAL_RE.search(rhs):
-                unit = nv.group("unit").casefold() if nv.group("unit") else None
-                facts.append(BoundFact("numeric", ent, metric, nv.group("val"), unit, quals, "affirmative", c_start, c_end))
-            continue
-
-        if m_lic := _RELEASE_LICENSE_RE.match(clause.rstrip(".")):
-            ent = m_lic.group("entity").strip().casefold()
-            val = m_lic.group("value").strip()
-            facts.append(BoundFact("license", ent, "license", val, None, (), "affirmative", c_start, c_end))
-            continue
-
-        if m_pol := _ENTITY_POLICY_RE.match(clause.rstrip(".")):
-            ent = m_pol.group("entity").casefold()
-            pol = "negative" if m_pol.group("neg") else "affirmative"
-            pred = f"{m_pol.group('verb').casefold()} {m_pol.group('obj').casefold()}"
-            if _NEG_EXISTENTIAL_RE.search(m_pol.group("obj")) and m_pol.group("verb").casefold() in {"has", "have"}:
-                pol = "negative"
-                facts.append(BoundFact("numeric", ent, m_pol.group("obj").casefold(), "", None, (), pol, c_start, c_end))
-            else:
-                facts.append(BoundFact("policy", ent, pred, clause, None, (), pol, c_start, c_end))
-            continue
-
-        if is_new_sentence and active_entity and (not codes or set(codes) == {active_entity}) and _ACTION_VERB_RE.search(clause_low):
-            facts.append(BoundFact("action", active_entity, "action", clause, None, (),
-                                   "affirmative", c_start, c_end,
-                                   context_span=None if codes else active_span))
-
-    return facts
-
-
-def _requested_metric(req: Requirement) -> str | None:
-    m = re.search(r"\b(timeout|latency|duration|delay|interval|ttl|rate|level|concentration|budget|window|size)\b",
-                  req.text, re.I)
-    return m.group(1).casefold() if m else None
-
-
-def _stem_match(token: str, text_low: str) -> bool:
-    if re.search(rf"(?<!\w){re.escape(token)}(?!\w)", text_low):
-        return True
-    if len(token) >= 3 and re.search(rf"(?<!\w){re.escape(token)}(?:s|es|ed|ing|d)?(?!\w)", text_low):
-        return True
-    if token.endswith("y") and len(token) >= 4:
-        if re.search(rf"(?<!\w){re.escape(token[:-1])}ie[sd](?!\w)", text_low):
-            return True
-    for suffix in ("ing", "ed", "es", "s"):
-        if token.endswith(suffix) and len(token) - len(suffix) >= 3:
-            stem = token[: -len(suffix)]
-            if re.search(rf"(?<!\w){re.escape(stem)}[a-z]*(?!\w)", text_low):
-                return True
-    return False
-
-
-def _match_fact(req: Requirement, fact: BoundFact) -> bool:
-    entities = tuple(e.casefold() for e in req.entity_constraints)
-    if entities and not any(_entity_present(e, fact.entity) for e in entities):
-        return False
-    if not all(_qualifier_present(q, " ".join((fact.entity, fact.predicate, *fact.qualifiers))) for q in req.qualifiers):
-        return False
-
-    req_is_question = bool(_NL_PREFIX.match(req.text.strip()))
-    if not req_is_question:
-        req_pol = "negative" if any(t in _NEG_WORDS for t in req.terms) else "affirmative"
-        if req_pol != fact.polarity:
-            return False
-
-    if req.intent == "action":
-        return fact.kind == "action" and bool(entities)
-    if req.intent == "cause":
-        return fact.kind == "event_cause" and bool(entities)
-    if req.intent == "numeric":
-        if fact.kind != "numeric" or fact.polarity != "affirmative":
-            return False
-        metric = _requested_metric(req)
-        if metric and metric != fact.predicate:
-            return False
-        if not entities:
-            entity_terms = [t for t in req.terms if t not in req.qualifiers and t not in {metric, "average"} and len(t) >= 3]
-            if not entity_terms or not any(_entity_present(t, fact.entity) for t in entity_terms):
-                return False
-        return True
-    if req.intent in {"definition", "lookup", "list"}:
-        if fact.kind == "license" and "license" in req.terms:
-            return True
-        if fact.kind == "policy" and entities:
-            entity_tokens = {tok for e in entities for tok in e.split()}
-            substantive = [t for t in req.terms if t not in entity_tokens and t not in {"specification", "say", "about"} and len(t) >= 3]
-            return bool(substantive) and all(_stem_match(t, fact.predicate) for t in substantive)
-    return False
-
-
-def _subspan_passage(part: EvidencePassage, rel_start: int, rel_end: int, role: str, workspace_id: str | None) -> EvidencePassage:
-    if (rel_start == 0 and rel_end == len(part.text) and role == part.role) or workspace_id is None:
-        return part
-    c = part.citation
-    if c.start is None or c.end is None:
-        return part
-    span_text = part.text[rel_start:rel_end]
-    loc = {
-        "document_id": c.document_id, "publication_id": c.publication_id,
-        "source_version": c.source_version, "published_version": c.published_version,
-        "artifact_sha256": c.artifact_sha256, "page": c.page, "block_id": c.block_id,
-        "start": c.start + rel_start, "end": c.start + rel_end,
-        "line_start": c.line_start, "line_end": c.line_end,
-        "offset_start": c.offset_start, "offset_end": c.offset_end,
-        "row_index": c.row_index, "col_index": c.col_index,
-        "cell_coordinates": c.cell_coordinates,
-        "passage_sha256": sha256(span_text.encode()).hexdigest(),
-    }
-    cit_id = sha256(json.dumps([workspace_id, loc], sort_keys=True).encode()).hexdigest()
-    return EvidencePassage(text=span_text, role=role, grid_verified=part.grid_verified,
-                           citation=CitationRef(citation_id=cit_id, **loc))
-
-
-_NL_STOP = frozenset({
-    "what", "how", "why", "when", "where", "which", "who", "does", "did", "can", "could",
-    "would", "should", "represent", "represents", "describe", "explain", "mean", "means",
-    "example", "given", "say", "about", "there", "that", "this", "into", "very", "used",
-    "using", "have", "has", "been", "being", "their", "them", "they", "with", "from",
-})
-
-
-def _sentence_spans(text: str) -> list[tuple[int, int, str]]:
-    spans: list[tuple[int, int, str]] = []
-    pos = 0
-    for sm in _SENTENCE_SPLIT.finditer(text):
-        chunk = text[pos:sm.start()].strip()
-        if chunk:
-            rel = text.index(chunk, pos)
-            spans.append((rel, rel + len(chunk), chunk))
-        pos = sm.end()
-    tail = text[pos:].strip()
-    if tail:
-        rel = text.index(tail, pos)
-        spans.append((rel, rel + len(tail), tail))
-    return spans
-
-
-_CROSS_REF_RE = re.compile(
-    r"\b(?:see|refer\s+to|consult|check|described\s+in|detailed\s+in|listed\s+in|found\s+in|documented\s+in|turn\s+to)\s+"
-    r"(?:the\s+|an\s+|a\s+)?(?:[a-z0-9_-]+\s+){0,2}"
-    r"(?:appendix|manual|guide|handbook|section|chapter|table|figure|documentation|docs|playbook|runbook)\b",
-    re.I,
-)
-_META_DISCUSSION_RE = re.compile(
-    r"\b(?:is|are|remains?)\s+(?:discussed|described|covered|documented|detailed|listed|mentioned|outlined|noted|addressed|"
-    r"(?:a|the)\s+(?:topic|subject|matter)\s+of|under\s+(?:discussion|review|investigation))\b",
-    re.I,
-)
-_BACKWARD_CAUSAL_RE = re.compile(
-    r"\b(?:because(?:\s+of)?|due\s+to|caused\s+by|results?\s+from|triggered\s+by|arises?\s+from|when)\b",
-    re.I,
-)
-_FORWARD_CAUSAL_RE = re.compile(
-    r"\b(?:causes?|triggers?|leads?\s+to)\b",
-    re.I,
-)
-_MODAL_OCCUR_RE = re.compile(
-    r"\b(?:may|might|can|could)\s+(?:occur|happen|appear|arise|fail|be\s+triggered)\b",
-    re.I,
-)
-_CAUSAL_FILLER = frozenset({
-    "failure", "failures", "fail", "fails", "failed", "error", "errors", "issue", "issues",
-    "problem", "problems", "encounter", "encounters", "encountered", "experience", "experiences",
-    "occur", "occurs", "occurred", "happen", "happens", "happened", "event", "events",
-    "the", "and", "for", "with", "that", "this", "its", "their", "into", "from", "been",
-    "being", "have", "has", "had", "become", "becomes", "became",
-})
-
-
-def _non_circular_causal_explanation(
-    sent: str,
-    req_terms: tuple[str, ...],
-    *,
-    effect_terms: tuple[str, ...] = (),
-) -> bool:
-    """Verify causal direction (cause vs consequence), effect-predicate match, and reject circular restatements."""
-    if re.match(r"^\s*(?:when|if|whenever|after|before|while|during)\b[^,]+,", sent, re.I):
-        if not re.search(r"\b(?:because(?:\s+of)?|due\s+to|caused\s+by|results?\s+from|triggered\s+by|arises?\s+from)\b", sent, re.I):
-            return False
-    m_back = _BACKWARD_CAUSAL_RE.search(sent)
-    m_fwd = _FORWARD_CAUSAL_RE.search(sent)
-    if m_back:
-        effect_part = sent[:m_back.start()]
-        cause_part = sent[m_back.end():]
-    elif m_fwd:
-        cause_part = sent[:m_fwd.start()]
-        effect_part = sent[m_fwd.end():]
-    else:
-        return False
-
-    effect_low = normalized(effect_part)
-    if effect_terms and not all(_stem_match(t, effect_low) for t in effect_terms):
-        return False
-    effect_tokens = {t for t in re.findall(r"[a-z0-9]{3,}", effect_low)}
-    cause_tokens = {t for t in re.findall(r"[a-z0-9]{3,}", normalized(cause_part))}
-    novel_cause = cause_tokens - effect_tokens - set(req_terms) - _NL_STOP - _CAUSAL_FILLER
-    return len(novel_cause) >= 2
-
 
 def _sentence_level_support(
     req: Requirement,
@@ -406,6 +107,14 @@ def _sentence_level_support(
     """Bounded single-sentence semantic alignment for explanatory/definition/lookup NL questions."""
     if req.intent not in {"definition", "lookup", "cause", "narrative", "list"}:
         return None
+    if _PROCESS_QUESTION.fullmatch(req.text.strip()):
+        return _explicit_process_passage(req,part,candidate,workspace_id)
+    if _PURPOSE_QUESTION.fullmatch(req.text.strip()) and _labelled_definition(req,part.text,candidate):
+        return part
+    if req.intent=="cause" and _instrumental_explanation(req,part.text,_instrumental_subject(req)):
+        return part
+    if _direct_label_definition(req,part,candidate):
+        return part
     if candidate.evidence_type not in {EvidenceType.NARRATIVE, EvidenceType.CAPTION}:
         return None
     content_terms = [t for t in req.terms if len(t) >= 3 and t not in _NL_STOP]
@@ -420,6 +129,9 @@ def _sentence_level_support(
     compound_terms = [m.group(0).casefold() for m in re.finditer(r"\b[a-z]+-[a-z]+\b", req.text, re.I)]
 
     for s_start, s_end, sent in _sentence_spans(part.text):
+        if _ANAPHORIC_ROLE_RE.match(sent) and _POLICY_MODAL_RE.search(sent):
+            # Do not deliver an unbound policy as a complete answer.
+            continue
         words = sent.split()
         if len(words) < 6:
             continue
@@ -428,7 +140,16 @@ def _sentence_level_support(
         if req.intent == "cause":
             asks_causal = bool(re.search(r"\b(?:why|causes?|caused|reason\s+for)\b", req.text, re.I))
             if asks_causal:
-                has_log_event = bool(req_strict_codes and re.search(r"\b[A-Z]{2,}-\d+(?:-\d+)?\s*:\s*\S+", sent))
+                has_log_event = bool(
+                    req_strict_codes
+                    and part.citation.block_id.startswith("log-")
+                    and part.citation.line_start is not None
+                    and part.citation.line_end is not None
+                    and part.citation.line_end >= part.citation.line_start
+                    and any(re.search(r"(?<!\w)"+re.escape(code)+r"\s*:\s*\S+", part.text.splitlines()[0],re.I) for code in req_strict_codes)
+                    and re.search(r"\b[A-Z]{2,}-\d+(?:-\d+)?\s*:\s*\S+", sent)
+                    and not re.search(r"\b(?:TBD|unknown|not determined|pending investigation|unavailable)\b", sent,re.I)
+                )
                 effect_terms = tuple(
                     t for t in content_terms
                     if t not in {"cause", "causes", "caused", "reason"}
@@ -457,28 +178,70 @@ def _sentence_level_support(
             non_causal_terms = [t for t in content_terms if t not in {"cause", "causes", "caused", "reason"}]
             if non_causal_terms and all(_stem_match(t, sent_low) for t in non_causal_terms):
                 matched = needed
-        if matched >= needed:
-            # Ensure the sentence provides new answer-bearing content beyond echoing the question
-            sent_tokens = {tok for tok in re.findall(r"[a-z0-9]{3,}", sent_low)}
-            req_tokens = set(req.terms) | _NL_STOP
-            if len(sent_tokens - req_tokens) >= 2:
-                return _subspan_passage(part, s_start, s_end, "primary", workspace_id)
+        if matched >= needed and req.intent=="cause":
+            # A causal request needs an explicit, directional source
+            # relation or a single exact event code record, not token overlap.
+            # This preserves genuinely bound log and causal facts.
+            if asks_causal and (has_log_event or _non_circular_causal_explanation(sent,req.terms,effect_terms=effect_terms)):
+                return _subspan_passage(part,s_start,s_end,"primary",workspace_id)
+            if _explicit_gerund_mechanism(req,sent):
+                return _subspan_passage(part,s_start,s_end,"primary",workspace_id)
+        # All remaining lexical coverage is retrieval relevance only.
     return None
-
 
 def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: str | None = None) -> HydratedEvidence | None:
     """Accept only an exact or bounded typed fact form. Related context is never a free standing claim."""
-    if req.planning_reason:
+    if req.planning_reason or req.value_slots:
         return None
+    # A literal-only source fragment is independently bound but is not a
+    # proposition. Do not pass it into table, numeric, sentence or context
+    # inference. Return a single exact source quotation on explicit request.
+    if any(p.proof_scope == "literal_only" for p in candidate.passages):
+        if not literal_excerpt_request(req) or candidate.evidence_type != EvidenceType.NARRATIVE:
+            return None
+        for p in candidate.passages:
+            if (p.proof_scope == "literal_only" and p.role == "primary"
+                    and literal_present(requested_phrase(req), p.text)):
+                return candidate.model_copy(update={
+                    "pages": (p.citation.page,) if p.citation.page is not None else (),
+                    "text": p.text, "citations": (p.citation,), "passages": (p,),
+                    "hydrated_from": ("canonical_hit",),
+                })
+        return None
+    if cardinality_request(req) is not None:
+        proof,_=bind_cardinality(req,candidate,workspace_id)
+        return proof
+    if candidate.evidence_type == EvidenceType.TABLE and (
+            _TABLE_ROW_QUESTION.fullmatch(req.text.strip()) or _TABLE_INTERVAL_QUESTION.fullmatch(req.text.strip())):
+        matched=tuple(p for p in candidate.passages if p.role=="primary" and table_row_fact(req,p) is not None)
+        if not matched:
+            return None
+        return candidate.model_copy(update={"text":"\n".join(p.text for p in matched),
+            "pages":tuple(sorted({p.citation.page for p in matched if p.citation.page is not None})),
+            "citations":tuple(p.citation for p in matched),"passages":matched})
     phrase = requested_phrase(req)
     target = requested_reference(phrase)
+    figure_description = re.fullmatch(
+        r"what does (figure|chart)\s+([A-Z]?\d+(?:\.\d+)*[a-z]?)"
+        r"(?:\s+(?:in|from)\s+.+?)?\s+(?:illustrate|show|depict)",phrase,re.I)
     operand = measurement(phrase)
     for part in candidate.passages:
         if part.role != "primary":
             continue
         related: tuple[EvidencePassage, ...] = ()
         selected_part = part
-        if operand:
+        if _SYMBOL_MAPPING_QUESTION.fullmatch(req.text.strip()):
+            supports=candidate.evidence_type==EvidenceType.CAPTION and _symbol_mapping_caption(req,part)
+        elif figure_description:
+            described=("figure",figure_description[2].casefold())
+            # Only the already verified caption is used. This does not
+            # authorize unverified visual descriptions or inferred trends.
+            supports=(candidate.evidence_type == EvidenceType.CAPTION
+                      and requested_reference(normalized(part.text))==described
+                      and len(re.findall(r"[A-Za-z]{3,}",reference_description(part.text)))>=3
+                      and (not re.search(r"\b(?:in|from)\b", figure_description[0],re.I)
+                           or bool(req.document_hints)))
+        elif operand:
             value = measurement(part.text)
             supports = (candidate.evidence_type == EvidenceType.NARRATIVE
                         and value is not None and value.identity == operand.identity)
@@ -494,8 +257,30 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
                 and (not description or literal_present(description, reference_description(part.text)))
             )
         else:
-            supports = literal_present(phrase, part.text)
-            if not supports:
+            # A single canonical log record can explicitly bind an event code
+            # and its labelled action across sentence boundaries on the same line.
+            action_query = re.fullmatch(
+                r"what action is required for ([a-z]{2,}-\d+(?:-\d+)?)\??",
+                req.text.strip(), re.I,
+            )
+            if action_query and part.citation.block_id.startswith("log-"):
+                codes = {m.group(1).casefold() for m in _STRICT_CODE_RE.finditer(part.text)}
+                action_labels = tuple(re.finditer(r"\bAction:\s*\S", part.text, re.I))
+                supports = (
+                    part.citation.line_start is not None
+                    and part.citation.line_start == part.citation.line_end
+                    and codes == {action_query[1].casefold()}
+                    and len(action_labels) == 1
+                    and re.search(re.escape(action_query[1]) + r"\s*:", part.text[:action_labels[0].start()], re.I) is not None
+                )
+                if not supports:
+                    continue
+            else:
+                # A literal quotation/lookup can return a literal source span.
+                # Finding the question in a FAQ is not proof of its answer.
+                direct_literal_request = not (_NL_PREFIX.match(req.text.strip()) or req.shared_entity is not None)
+                supports = direct_literal_request and literal_present(phrase, part.text)
+            if not supports and not (_NL_PREFIX.match(req.text.strip()) or req.shared_entity is not None):
                 for context in candidate.passages:
                     heading = normalized(context.text)
                     sought = normalized(phrase)
@@ -505,6 +290,11 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
                         related = (context,)
                         supports = True
                         break
+            if not supports:
+                policy_part=_mandatory_encoding(req,part,workspace_id) or _conditional_priority(req,part,workspace_id)
+                if policy_part is not None:
+                    supports=True
+                    selected_part=policy_part
             if not supports and (_NL_PREFIX.match(req.text.strip()) or req.shared_entity is not None):
                 for fact in _extract_facts(part.text):
                     if _match_fact(req, fact):
@@ -515,16 +305,23 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
                             related = (ctx,)
                         break
             if not supports and (_NL_PREFIX.match(req.text.strip()) or req.shared_entity is not None):
+                if (bound_policy := _bound_anaphoric_policy(req, candidate, part, workspace_id)) is not None:
+                    related, selected_part = bound_policy
+                    supports = True
+            if not supports and (_NL_PREFIX.match(req.text.strip()) or req.shared_entity is not None):
                 if (sent_part := _sentence_level_support(req, part, candidate, workspace_id)) is not None:
                     supports = True
                     selected_part = sent_part
         if supports:
+            if not explicit_question_constraints_match(req.text, "\n".join(p.text for p in (*related, selected_part))):
+                continue
             passages = (*related, selected_part)
             return candidate.model_copy(update={
                 "pages": (selected_part.citation.page,) if selected_part.citation.page is not None else (),
                 "text": "\n".join(p.text for p in passages),
                 "citations": tuple(p.citation for p in passages),
-                "hydrated_from": ("canonical_hit", "parent_section") if related else ("canonical_hit",),
+                "hydrated_from": ("canonical_hit", "parent_section" if any(p.role == "parent_section" for p in related)
+                                  else "adjacent_primary") if related else ("canonical_hit",),
                 "passages": passages,
             })
     return None

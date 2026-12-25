@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -17,9 +17,10 @@ from aws.provider_deadline import ProviderDeadlineExceeded, ProviderNotDispatche
 from phase1.audit.pricing import lookup_rate
 from token_count import proven_token_upper_bound
 
-from .contracts import HydratedEvidence, QueryPlan, RequirementCoverage
-from .structured_contracts import ArithmeticPlan, StructuredExecutionResult
+from .contracts import HydratedEvidence, QueryPlan, RequirementCoverage, CitationRef
+from .structured_contracts import ArithmeticPlan, StructuredExecutionResult, StructuredPlan
 from .support import measurement
+from .support_text import literal_excerpt_request, literal_present, requested_phrase
 from .synthesis_contracts import (
     MAX_SYNTHESIS_OUTPUT_TOKENS, MAX_SYNTHESIS_PROMPT_TOKENS, ContextPacket, SynthesisAttemptStatus, SynthesizedClaim,
 )
@@ -96,8 +97,19 @@ def _structured_text(result: StructuredExecutionResult) -> str:
     if result.operation == "select":
         rows = "\n".join(json.dumps(row, ensure_ascii=False) for row in result.rows)
         page = f"{label}. {counts} Showing {len(result.rows)} rows on this page."
+        plan=result.execution_plan
+        if isinstance(plan, StructuredPlan) and plan.predicates and result.rows and plan.select_columns:
+            # Include the actual server-executed row criteria, not just the
+            # projected value. This preserves the subject in scalar lookups.
+            criteria=[{"column":p.column,"operation":p.op,"value":p.value} for p in plan.predicates]
+            page += " Selection criteria: "+json.dumps(criteria,ensure_ascii=False)+"."
         if result.has_more:
             page += " More rows are available via the returned cursor."
+        if result.source_kind == "pdf_table" and result.row_citations:
+            locations="; ".join(f"page {ref.page}, row {ref.row_number}, column(s) "
+                                 + ", ".join(str(c[1]) for c in ref.cell_coordinates)
+                                 for ref in result.row_citations)
+            page += f" Source: {source}, {locations}."
         return f"{page}\n{_literal_block(rows)}" if rows else page
     if result.operation == "group_by":
         groups = result.groups[:50]
@@ -116,6 +128,7 @@ def build_claim_atoms(
     claim_evidence: Sequence[HydratedEvidence],
     structured_results: Sequence[StructuredExecutionResult],
     coverage: Sequence[RequirementCoverage],
+    *, structured_citations: Mapping[str, tuple[CitationRef, ...]] | None = None,
 ) -> tuple[SynthesizedClaim, ...]:
     """Only verified, complete support enters a server-owned atom."""
     by_requirement: dict[str, dict[str, HydratedEvidence]] = {}
@@ -136,6 +149,12 @@ def build_claim_atoms(
                     or (result.operation == "select" and len(result.rows) != len(result.row_citations))
                     or result.has_more != bool(result.next_cursor)):
                 continue
+            if (structured_citations is not None and result.source_kind=="pdf_table"
+                    and result.operation=="select" and result.rows):
+                refs=structured_citations.get(req.id,())
+                if len(refs)!=len(result.rows):
+                    continue
+                citation_ids=tuple(c.citation_id for c in refs)
             text = _structured_text(result)
             kind = "selection" if result.operation in ("select", "group_by", "schema") else "calculation"
             digests = (result.result_digest,)
@@ -160,6 +179,10 @@ def build_claim_atoms(
             evidence_keys = tuple(f"{ev.document_id}:{ev.evidence_id}" for ev in evs)
             if not evs or evidence_keys != entry.evidence_ids:
                 continue
+            literal_parts = [p for ev in evs for p in ev.passages if p.proof_scope == "literal_only"]
+            if literal_parts and (not literal_excerpt_request(req)
+                                  or any(not literal_present(requested_phrase(req), p.text) for p in literal_parts)):
+                continue
             excerpts: list[str] = []
             for ev in evs:
                 for part in ev.passages:
@@ -173,7 +196,8 @@ def build_claim_atoms(
                     )
                     excerpts.append(_literal_block(f"Source {citation.document_id}, {loc_label}\n{part.text}"))
             citation_ids = tuple(dict.fromkeys(c.citation_id for ev in evs for c in ev.citations))
-            text = prefix + "Verified source excerpts\n" + "\n".join(excerpts)
+            heading = "Literal source fragments (quotation only)" if literal_parts else "Verified source excerpts"
+            text = prefix + heading + "\n" + "\n".join(excerpts)
         encoded = json.dumps((plan.query_id, req.id, kind, evidence_keys, citation_ids, digests, text), ensure_ascii=True)
         atoms.append(SynthesizedClaim(
             claim_id=sha256(encoded.encode()).hexdigest(), requirement_id=req.id, text=text, kind=kind,

@@ -9,6 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
+from phase1.publication.heading_text import heading_navigation_text
 from phase1.publication.coverage import source_text_issue
 from phase2.contracts import (
     CanonicalArtifact,
@@ -88,7 +89,7 @@ def _assemble(doc, *, max_input_tokens, artifact_sha256, integrity) -> Embedding
         "document_id": doc["document_id"], "source_version": doc["source_version"],
         "published_version": doc["published_version"], "filename": doc["filename"],
     }
-    title = next((b["content"] for b in blocks.values()
+    title = next((heading_navigation_text(b) for b in blocks.values()
                   if b["status"] == "evidence" and b["type"] == "heading" and b.get("level") == 1
                   and str(b["id"]) not in unsafe | invalid), doc["filename"])
     ordered = sorted(blocks.values(), key=lambda block: (block.get("sequence", 0), str(block["id"])))
@@ -109,7 +110,6 @@ def _assemble(doc, *, max_input_tokens, artifact_sha256, integrity) -> Embedding
         return block.get("caption")
 
     reference_index = EvidenceReferences(blocks, memberships, caption_for, unsafe | invalid)
-    bound_captions = {str(b.get("caption_id")) for b in ordered if b.get("caption_id") is not None}
     chunks_by_id = {chunk["id"]: chunk for chunk in doc["chunks"]}
 
     def record(
@@ -122,7 +122,7 @@ def _assemble(doc, *, max_input_tokens, artifact_sha256, integrity) -> Embedding
         content_hash = digest(text.encode()) if text is not None else None
         source: EmbeddingSource = {
             **identity, "title": title, "anchor_id": anchor, "part": part, "heading_ids": heading_ids,
-            "heading_path": [blocks[str(ref)]["content"] for ref in heading_ids],
+            "heading_path": [heading_navigation_text(blocks[str(ref)]) for ref in heading_ids],
             "page_refs": sorted(pages), "block_ids": list(dict.fromkeys(ref for ref in refs if str(ref) in blocks)),
             "source_lineage_ids": list(dict.fromkeys(refs)), "spans": list(spans),
             "asset_refs": list(assets),
@@ -138,8 +138,37 @@ def _assemble(doc, *, max_input_tokens, artifact_sha256, integrity) -> Embedding
         })
 
     def context(heading_ids, extras=()):
-        names = [title, *(blocks[str(ref)]["content"] for ref in heading_ids), *extras]
+        names = [title, *(heading_navigation_text(blocks[str(ref)]) for ref in heading_ids), *extras]
         return "\n".join(dict.fromkeys(name.strip() for name in names if name and name.strip())) + "\n\n"
+
+    # A caption is redundant only when a usable typed owner actually
+    # carries it into at least one admissible input. An unresolved image
+    # must never make an independently verified caption disappear.
+    bound_captions = set()
+    for owner in ordered:
+        cid = owner.get("caption_id")
+        key = str(owner["id"])
+        if cid is None:
+            continue
+        linked=blocks.get(str(cid),{})
+        independently_verified = (
+            linked.get("caption_provenance") == "source_caption_geometry"
+            and linked.get("page") is not None and len(linked.get("bbox") or ()) == 4
+            and str(cid) not in invalid | unsafe
+        )
+        if owner["status"] != "evidence" or key in invalid | unsafe:
+            if not independently_verified:
+                bound_captions.add(str(cid))
+            continue
+        linked_caption = caption_for(owner)
+        kind, extras, units, reason = typed_content(owner, doc["filename"], linked_caption)
+        if reason or not linked_caption or linked_caption not in extras:
+            if not independently_verified:
+                bound_captions.add(str(cid))
+            continue
+        prefix=context(memberships.get(key, []),extras)
+        if not independently_verified or any(unit.strip() and byte_count(unit)+byte_count(prefix)<=max_input_tokens for unit in units):
+            bound_captions.add(str(cid))
 
     def explicit_links(text: str, anchor: SourceId, heading_ids) -> Iterable[RelationshipLink]:
         for target in sorted(reference_index.resolve(text, anchor, heading_ids)):

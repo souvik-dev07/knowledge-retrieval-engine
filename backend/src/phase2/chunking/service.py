@@ -7,7 +7,9 @@ from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 
+from phase1.extraction.offline_prose import physical_canonical_prose
 from phase1.publication import HEADING, active_lines, reconcile_markdown
+from phase1.publication.heading_text import heading_navigation_text
 from phase1.publication.coverage import classify_block
 from phase1.publication.replay import recover_legacy
 from phase2.chunking.narrative import build_narrative_chunks
@@ -87,7 +89,7 @@ class ContextAwareChunker:
             if run:
                 chunks.extend(build_narrative_chunks(
                     run, identity=identity, heading_ids=[section["id"] for section in section_stack],
-                    heading_path=[blocks[str(section["id"])]["content"] for section in section_stack],
+                    heading_path=[heading_navigation_text(blocks[str(section["id"])]) for section in section_stack],
                     max_tokens=self.max_tokens, overlap_tokens=self.overlap_tokens,
                 ))
                 run.clear()
@@ -113,6 +115,11 @@ class ContextAwareChunker:
                 block, data.get("figures") or {}, identity[1], attach_description=True,
                 source_sha256=data.get("source_sha256"),
             )
+            if status == "evidence" and block.get("line_group_provenance") == "positioned_contiguous_text_lines":
+                try:
+                    block = physical_canonical_prose(block)
+                except (TypeError, ValueError, AttributeError):
+                    status, reason = "unresolved", "positioned_prose_source_mismatch"
             block["status"] = status
             if reason:
                 block["reason"] = reason
@@ -143,7 +150,16 @@ class ContextAwareChunker:
                         section["page_refs"].append(block["page"])
 
             if status == "evidence" and block["type"] in _NARRATIVE:
-                run.append(block)
+                if (block.get("native_cell_prose_provenance") == "independent_child_text_only"
+                        or block.get("native_recovery_origin") == "original_positioned_words"
+                        or block.get("proof_scope") == "literal_only"):
+                    # Never concatenate independent rich-text table cells as if
+                    # they were one paragraph or a verified row relationship.
+                    flush()
+                    run.append(block)
+                    flush()
+                else:
+                    run.append(block)
             elif status != "container":
                 flush()
                 if status == "evidence" and block["type"] != "heading":

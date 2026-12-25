@@ -15,7 +15,7 @@ from typing import Any, Literal
 from aws.infra import AWSClient
 from aws.payroll import BudgetExceeded, Pricing, Scope, Usage, UsageLedger
 from aws.provider_deadline import ProviderDeadlineExceeded, ProviderNotDispatched, call_before, has_single_sdk_attempt
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, PartialCredentialsError
 from config import settings
 from phase1.audit.pricing import lookup_rate
 from token_count import proven_token_upper_bound
@@ -292,6 +292,11 @@ class TitanEmbeddingClient:
                     )
                     outcome = "ok"
                     self._record_success()
+                except (NoCredentialsError, PartialCredentialsError) as exc:
+                    # Botocore cannot sign a request without credentials; it
+                    # fails before transport. Never classify this as billed.
+                    outcome = "not_dispatched"
+                    raise TitanEmbeddingError("Embedding credentials unavailable before dispatch") from exc
                 except ProviderNotDispatched as exc:
                     outcome = "not_dispatched"
                     raise TitanEmbeddingError("Embedding transport unavailable") from exc

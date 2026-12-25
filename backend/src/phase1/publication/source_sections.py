@@ -134,9 +134,12 @@ def restore_source_sections(blocks, page_layout):
         if body and _glyphs(body) != _glyphs("".join(span.text for row in remainder for span in row)):
             continue
         level = 2 if appendix else min(6, 2 + numbered[1].count("."))
+        header_spans=[span for row in selected for span in row]
         result[-1] = {
             **block, "type": "heading", "level": level, "content": title,
             "heading_provenance": "source_positioned_text",
+            "bbox": [min(span.x for span in header_spans),layout.height-max(span.y+span.height for span in header_spans),
+                     max(span.right for span in header_spans),layout.height-min(span.y for span in header_spans)],
         }
         if body:
             spans = [span for row in remainder for span in row]

@@ -40,6 +40,7 @@ class StructuredPlan(BaseModel, frozen=True):
     continuation_block_ids: tuple[str, ...] = ()
     operation: StructuredOp
     select_columns: tuple[str | int, ...] = ()
+    unique_selection: bool = False
     target_column: str | int | None = None
     group_by_columns: tuple[str | int, ...] = ()
     predicates: tuple[ColumnPredicate, ...] = ()

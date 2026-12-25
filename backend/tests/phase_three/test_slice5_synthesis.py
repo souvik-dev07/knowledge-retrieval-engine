@@ -681,3 +681,23 @@ def test_slice5_known_usage_survives_settlement_failure_and_percentage_scale_is_
         commits.close()
         kmap.close()
         datasets.close()
+
+def test_pdf_selection_delivers_actual_physical_row_citation(tmp_path):
+    commits,kmap,lex,datasets,provider,boundary,pipeline=_setup(tmp_path)
+    try:
+        blocks=[
+            {"id":"h","type":"heading","level":1,"page":2,"status":"evidence","content":"Pump measurements"},
+            {"id":"t","type":"table","page":2,"status":"evidence","grid_verified":True,
+             "headers":["Pump","Output"],"rows":[[{"text":"A"},{"text":"47"}],[{"text":"B"},{"text":"52"}]]},
+        ]
+        _publish_pdf(pipeline,tmp_path/"docs",doc_id="measurements",md="# Pump measurements\n",blocks=blocks)
+        engine=Slice5Retriever(commits,kmap,lex,boundary,dataset_provider=provider)
+        result=engine.execute(_auth("ws_1"),Slice5QueryRequest(query="Select Output from measurements table t where Pump equals B"))
+        assert result.status=="answered" and result.structured_results[0].rows==({"Output":"52"},)
+        assert len(result.citations)==1 and result.citations[0].page==2 and result.citations[0].row_index==2
+        assert result.claims[0].citation_ids==(result.citations[0].citation_id,)
+        assert "page 2, row 2, column(s) 2" in result.rendered_answer
+        assert '"value": "B"' in result.rendered_answer
+        assert result.structured_results[0].row_citations[0].cell_coordinates==((2,2,2),)
+    finally:
+        commits.close();kmap.close()

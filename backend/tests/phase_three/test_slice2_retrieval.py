@@ -539,6 +539,7 @@ def test_verified_table_rows_hydrate_without_fabricated_offsets_and_reject_unver
             {
                 "id": "tbl_verified",
                 "type": "table",
+                "grid_verified": True,
                 "page": 3,
                 "status": "evidence",
                 "content": None,
@@ -603,6 +604,7 @@ def test_multipage_table_cell_coordinates_and_tamper_rejection(tmp_path: Path) -
             {
                 "id": "tbl_mp",
                 "type": "table",
+                "grid_verified": True,
                 "page": 3,
                 "status": "evidence",
                 "content": None,

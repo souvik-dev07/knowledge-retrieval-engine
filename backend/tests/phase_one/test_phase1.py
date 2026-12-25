@@ -19,13 +19,26 @@ def test_missing_first_page_and_damaged_middle_page_produce_page_report(tmp_path
     from tests.phase_one.test_phase1_comprehensive import _attest_page
 
     pdf_path = _make_pdf_from_quadrant_image(tmp_path / "three_pages.pdf", pages=3, ocr_texts={1: "Recovered first page."})
+    from tests.phase_one.synthetic_pdf_source import add_printed_text, source_box
+    original_formula="PE(pos,2i) = sin(pos/100002i/d)"
+    # A truly printed exponent has a smaller raised span; the flattened
+    # ODL form deliberately loses its mathematical grouping.
+    add_printed_text(pdf_path,{2:[("Page 2",8,92,8),("PE(pos,2i) = sin(pos/10000",8,52,5),
+                                 ("2i/d",69,55,3),(")",75,52,5)],
+                              3:[("Page 3",8,92,8),("Clean.",8,78,8)]})
+    page2_box=source_box(pdf_path,2,"Page 2")
+    formula_box=[4,40,95,65]
+    from phase1.repair.structure.layout import read_page_layout
+    from phase1.repair.structure.formulas import source_equations,extracted_equations
+    assert source_equations(read_page_layout(pdf_path,2),formula_box)==extracted_equations(original_formula)
+    page3_box=source_box(pdf_path,3,"Page 3")
     extraction = ODLExtractionResult(
         document_id="doc-3p",
         markdown="# Page 2\n\n###### PE(pos,2i) = sin(pos/100002i/d)\n\n# Page 3\n\nClean.\n",
         elements=[
-            {"type": "heading", "content": "Page 2", "page number": 2},
-            {"type": "heading", "content": "PE(pos,2i) = sin(pos/100002i/d)", "page number": 2, "bounding box": [10, 20, 90, 80]},
-            {"type": "heading", "content": "Page 3", "page number": 3},
+            {"type": "heading", "content": "Page 2", "page number": 2, "bounding box": page2_box},
+            {"type": "heading", "content": original_formula, "page number": 2, "bounding box": formula_box},
+            {"type": "heading", "content": "Page 3", "page number": 3, "bounding box": page3_box},
         ],
         image_s3_keys=[],
         raw_json={},
@@ -65,12 +78,15 @@ def test_missing_first_page_and_damaged_middle_page_produce_page_report(tmp_path
     assert res.source_sha256 is not None
     assert len(res.page_report) == 3
     assert res.page_report[0].scope == "full_page"  # Page 1 missing
-    assert res.page_report[1].scope == "localized_crop"  # Page 2 formula
+    # The real superscript layout proves the equation without a paid formula
+    # crop. The damaged extraction is repaired before the page audit.
+    assert res.page_report[1].scope == "healthy"
+    assert res.telemetry.calls_attempted == 1  # Missing-page image OCR only
     assert res.page_report[2].scope == "healthy"  # Page 3 clean
     assert res.document_status == "COMPLETE"
     assert "Recovered first page." in res.markdown
     assert any(b.get("evidence_origin") == "independent_source_crop" for b in res.blocks)
-    assert "$$PE_{(pos,2i)}" in res.markdown
+    assert r"$$PE_{(pos,2i)}=\sin(pos/10000^{2i/d})$$" in "".join(res.markdown.split())
 
 
 def test_short_line_trigger_boundary_10_vs_11_and_page_reset():
@@ -257,6 +273,8 @@ def test_repeated_diagram_headings_route_fragments_to_their_own_pdf_pages(tmp_pa
         markdown.append(f"- {caption}\n")
         expected[page] = panels
 
+    # Intentionally retain the image-only/no-printed-heading fixture. This
+    # exercises page-local fragment routing independently of source proof.
     seen = {}
 
     class Runtime:
@@ -285,7 +303,12 @@ def test_repeated_diagram_headings_route_fragments_to_their_own_pdf_pages(tmp_pa
     assert "\n-\n" not in result.markdown
     assert "\nFigure 1: Attention heads in the upper diagram." in result.markdown
     assert "\nFigure 2: Attention heads in the lower diagram." in result.markdown
-    assert result.document_status == "COMPLETE"
+    # Mocked extraction/repair routing alone does not prove unprinted native
+    # headings/captions in this image-only PDF. The physical-source contract
+    # requires PARTIAL, while the original routing assertions above remain.
+    assert result.document_status == "PARTIAL"
+    unproved=[block for block in result.blocks if block.get("proof_scope")=="discovery_only"]
+    assert unproved and all(block["status"]=="unresolved" for block in unproved)
     assert result.telemetry is not None and result.telemetry.calls_attempted == 2
 
 

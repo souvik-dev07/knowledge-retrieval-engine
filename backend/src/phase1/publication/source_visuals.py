@@ -2,6 +2,8 @@
 
 import re
 from collections import defaultdict
+from difflib import SequenceMatcher
+from statistics import median
 
 from phase1.publication.alignment import FIGURE_TYPES
 from phase1.repair.structure.layout import text_rows_in_box
@@ -86,6 +88,78 @@ def _axis_fragments(blocks, panel):
     return [*(vertical if len(vertical) >= 3 else []), *horizontal]
 
 
+
+def _glyphs(text):
+    return "".join(text.split())
+
+
+def _positioned_caption_match(expected, rows):
+    """Exact glyph equivalence; permit only printed typography additions.
+
+    Native extraction can omit line-end discretionary hyphens or a small
+    superscript/subscript glyph. Those glyphs are ACCEPTED into the recovered
+    source text, never silently dropped. Missing native text and ordinary
+    added words remain mismatches.
+    """
+    source = []
+    optional = set()
+    offset = 0
+    for i, row in enumerate(rows):
+        typical_height = median(span.height for span in row)
+        for j, span in enumerate(row):
+            part = _glyphs(span.text)
+            start = offset
+            offset += len(part)
+            source.append(part)
+            if (j == len(row)-1 and i+1 < len(rows) and len(part) >= 2
+                    and part.endswith("-") and part[-2].isalpha()
+                    and _glyphs(rows[i+1][0].text)[:1].isalpha()):
+                optional.add(offset-1)
+            if (part.isdigit() and len(part) <= 2 and span.height < .85*typical_height
+                    and j > 0 and row[j-1].right + 3 >= span.x):
+                optional.update(range(start, offset))
+    actual = "".join(source)
+    if actual == expected:
+        return True
+    for tag, a, b, c, d in SequenceMatcher(None, expected, actual, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        if tag != "insert" or any(k not in optional for k in range(c,d)):
+            return False
+    return True
+
+
+def _complete_caption(block, layout):
+    """Match the complete native caption in a small, bounded physical box.
+
+    A label prefix is not proof of the text that follows it. Poppler spans can
+    extend fractions of a point beyond a native bounding box. Recover only
+    when the entire original glyph sequence is present, with no added text.
+    """
+    original = block.get("native_caption") or block.get("content") or ""
+    if not isinstance(original, str) or not _CAPTION.match(original):
+        return None
+    expected = _glyphs(original)
+    if not expected:
+        return None
+    box = block["bbox"]
+    for margin in (0, 4):
+        expanded = [box[0]-margin, box[1]-margin, box[2]+margin, box[3]+margin]
+        positioned = text_rows_in_box(layout, expanded)
+        spans = [span for row in positioned for span in row]
+        source_text = " ".join(span.text for span in spans)
+        if not spans or not _positioned_caption_match(expected, positioned):
+            continue
+        measured = [min(w.x for w in spans), layout.height-max(w.y+w.height for w in spans),
+                    max(w.right for w in spans), layout.height-min(w.y for w in spans)]
+        if any(measured[i] < box[i]-4 for i in (0, 1)) or any(
+                measured[i] > box[i]+4 for i in (2, 3)):
+            continue
+        corrected = [min(box[0], measured[0]), min(box[1], measured[1]),
+                     max(box[2], measured[2]), max(box[3], measured[3])]
+        return (original if _glyphs(source_text) == expected else source_text), corrected, source_text
+    return None
+
 def bind_source_figures(blocks, page_layout):
     by_page = defaultdict(list)
     for block in blocks:
@@ -98,13 +172,27 @@ def bind_source_figures(blocks, page_layout):
         for block in rows:
             if block["type"] not in {"caption", "paragraph", "text block"}:
                 continue
-            if (match := _CAPTION.match(block.get("content") or "")) is None:
+            if _CAPTION.match(block.get("native_caption") or block.get("content") or "") is None:
                 continue
-            positioned = text_rows_in_box(page_layout(page), block["bbox"])
-            source_prefix = " ".join(span.text for row in positioned for span in row)
-            source_label = _CAPTION.match(source_prefix)
-            if source_label and source_label[1].casefold() == match[1].casefold():
-                captions.append((block, source_prefix))
+            verified = _complete_caption(block, page_layout(page))
+            if verified:
+                original, bounds, layout_label = verified
+                if bounds != block["bbox"]:
+                    block.setdefault("native_caption_bbox", block["bbox"])
+                    block["bbox"] = bounds
+                if block["content"] != original and _glyphs(block["content"]) != _glyphs(original):
+                    block.setdefault("native_caption", block["content"])
+                    block["content"] = original
+                # The stable layout label is for linkage/navigation; the
+                # caption's actual content undergoes independent raw proof.
+                captions.append((block, layout_label))
+            elif block["type"] == "caption" or block.get("caption_provenance") == "source_caption_geometry":
+                # A stale geometry label must not keep incomplete text
+                # claimable after the source has been independently checked.
+                block.pop("caption_provenance", None)
+                block["caption_native_proof_required"] = True
+                block["structural_unresolved_reason"] = "native_text_source_caption_incomplete"
+                block["proof_scope"] = "discovery_only"
         if not captions:
             continue
         groups = defaultdict(list)
@@ -120,10 +208,14 @@ def bind_source_figures(blocks, page_layout):
                 groups[str(caption["id"])].append((item, caption, source_text, raster))
         for members in groups.values():
             _, caption, source_text, _ = members[0]
-            if caption["content"] != source_text:
-                caption.setdefault("native_caption", caption["content"])
-            caption["content"] = source_text
+            # Preserve the independently matched full native glyph sequence.
+            # The native PDF proof pass will recover actual printed whitespace,
+            # source bytes and offsets from the original page.
             caption["type"] = "caption"
+            caption["caption_provenance"] = "source_caption_geometry"
+            caption["caption_native_proof_required"] = True
+            # Derived panel labels are navigation text only. The underlying
+            # caption is the evidence; no unverified figure content is added.
             panels = _PANELS.findall(source_text)
             disjoint_pair = len(members) == 2 and _area(_overlap(members[0][0]["bbox"], members[1][0]["bbox"])) == 0
             panel_labels = [text.strip() for _, text in panels] if disjoint_pair and len(panels) == 2 else []

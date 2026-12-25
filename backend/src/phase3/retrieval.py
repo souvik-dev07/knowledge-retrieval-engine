@@ -36,7 +36,7 @@ from .discovery import discover_candidates
 from .exact_evidence import CitationRef
 from .hydration import CanonicalDocumentReader, HydrationBudget
 from .planner import can_discover, decompose_query
-from .support import measurement, requested_phrase, verify_claim
+from .support import table_row_fact, measurement, requested_phrase, verify_claim
 
 logger = logging.getLogger(__name__)
 
@@ -56,11 +56,35 @@ def _coverage(
 _NUM_UNIT_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*(ms|pCi/L|%|tokens|s)\b", re.I)
 
 
-def _operand_coverage(req, found, missing):
+def _operand_coverage(req, found, missing, *, candidate_evidence=()):
+    from .support_policy import cardinality_request,cardinality_pool
+    if cardinality_request(req) is not None:
+        observed,reason=cardinality_pool(req,tuple(candidate_evidence) or tuple(found))
+        if reason:
+            return _coverage(req,"unavailable",reason),()
+        values={}
+        for proof,ev in observed:
+            values.setdefault(proof.value,ev)
+        if len(values)>1:
+            conflicting=tuple(values.values())
+            return _coverage(req,"conflicting","cardinality_relation_conflicting",conflicting),conflicting
+        if not found:
+            return _coverage(req,*missing),()
+        selected=tuple(found[:1])
+        return _coverage(req,"supported",evidence=selected),selected
     asked = measurement(requested_phrase(req))
     if not found:
         return _coverage(req, *missing), ()
     if asked is None:
+        table_values={}
+        for ev in found:
+            for part in ev.passages:
+                if fact:=table_row_fact(req,part):
+                    table_values.setdefault(fact,ev)
+        if len(table_values)>1:
+            # Distinct source table cells answering the same exact request
+            # must not be silently overridden by ranking.
+            return _coverage(req,"conflicting","conflicting_table_values",tuple(table_values.values())),tuple(table_values.values())
         if req.intent == "numeric" and len(found) > 1:
             by_val: dict[tuple[str, str], HydratedEvidence] = {}
             for ev in found:
@@ -90,6 +114,9 @@ def _comparison_coverage(req, coverage, evidence):
         return _coverage(req, "conflicting", "conflicting_comparison_operand")
     if any(coverage[dep].status != "supported" for dep in req.dependencies):
         return _coverage(req, "missing", "missing_comparison_operand")
+    if any(part.proof_scope != "claim" for dep in req.dependencies
+           for ev in evidence.get(dep, ()) for part in ev.passages):
+        return _coverage(req, "unsupported", "literal_fragment_comparison_operand")
     operands = [measurement(evidence[dep][0].text) for dep in req.dependencies]
     if any(value is None for value in operands):
         return _coverage(req, "ambiguous", "comparison_operand_not_typed")
@@ -203,7 +230,7 @@ class Slice2Retriever:
                     return make_result("unavailable", reason="authority_unavailable")
 
                 td0 = monotonic()
-                eligible, soft_by_req, missing_auth = discover_candidates(
+                eligible, _advisory_order, missing_auth = discover_candidates(
                     workspace, pointers, self.knowledge, self.boundary, plan
                 )
                 discovery_ms = (monotonic() - td0) * 1000.0
@@ -288,17 +315,10 @@ class Slice2Retriever:
                 active = [req for req in plan.requirements if can_discover(req)]
                 verified = {req.id: [] for req in active}
                 seen = {req.id: set() for req in active}
-                scoped = {req.id: {k: gen_map[k] for k in soft_by_req.get(req.id, ()) if k in gen_map}
-                          or gen_map for req in active}
-                hydrate_round(active, [search(req, scoped[req.id]) for req in active])
-
-                # A narrower discovery set can miss relevant evidence even when it contains a valid passage.
-                wider = [req for req in active if scoped[req.id] != gen_map]
-                if wider and not budget.exhausted:
-                    fallback_used = True
-                    hydrate_round(wider, [search(req, gen_map) for req in wider])
-                elif wider:
-                    budget_blocked.update(req.id for req in wider)
+                # Search all committed authorized generations once; metadata
+                # ranks never narrow the search space or consume a separate
+                # hydration allowance in an initial shortlist.
+                hydrate_round(active, [search(req, gen_map) for req in active])
 
                 claims = {
                     req.id: [claim for ev in verified[req.id]
@@ -322,7 +342,7 @@ class Slice2Retriever:
                             missing = ("over_budget", "hydration_budget_exceeded")
                         elif not pdfs and eligible:
                             missing = ("unsupported", "dataset_schema_discovery_only")
-                        rc, evidence_by_id[rid] = _operand_coverage(req, claims.get(rid, []), missing)
+                        rc, evidence_by_id[rid] = _operand_coverage(req, claims.get(rid, []), missing, candidate_evidence=verified.get(rid, ()))
                     ids = tuple(dict.fromkeys(
                         f"{ev.document_id}:{ev.evidence_id}" for ev in verified.get(rid, ())
                     ))

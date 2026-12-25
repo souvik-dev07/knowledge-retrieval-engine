@@ -32,6 +32,9 @@ def tokenize_lexical(text: str) -> list[str]:
     if not text or not text.strip():
         return []
     normalized = unicodedata.normalize("NFKC", text).lower()
+    # Rejoin the printed hyphen when a line wraps; canonical citations retain
+    # the source whitespace and original offsets.
+    normalized = re.sub(r"(?<=[a-z0-9]-)\n(?=[a-z0-9])", "", normalized)
     tokens: list[str] = []
     for match in _COMPOUND_RE.findall(normalized):
         if not match:

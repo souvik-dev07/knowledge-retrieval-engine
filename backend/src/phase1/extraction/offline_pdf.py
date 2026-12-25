@@ -9,12 +9,14 @@ from statistics import median
 from xml.etree import ElementTree
 
 from phase1.publication.identity import publication_version
+from phase1.extraction.offline_prose import merge_prose_fragments
 from phase1.repair.structure.layout import read_page_layout, text_rows_in_box
 
 _NS = {"pdf": "http://www.w3.org/1999/xhtml"}
 _PROSE = re.compile(r"[^\W\d_]{3,}")
 _HEADING = re.compile(r"^(\d+(?:\.\d+)*)\.? +[A-Z][^.!?\n]{2,85}$")
 _CAPTION = re.compile(r"^\s*(?:fig(?:ure)?\.?|table)\s+[A-Z]?\d[\w.]*\s*[:.]", re.IGNORECASE)
+_LINK_LINE = re.compile(r"^(?:[A-Za-z][A-Za-z ]{0,30}:\s*)?https?://\S+$", re.I)
 _INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
@@ -23,7 +25,7 @@ def _continuous_prose(lines):
         bool(lines) and not _CAPTION.match(lines[0])
         and all(len(_PROSE.findall(line)) >= 5 for line in lines[:-1])
         and sum(len(_PROSE.findall(line)) for line in lines) >= 8
-        and bool(re.search(r"""[.!?]["'”’)\]]*\s*$""", lines[-1]))
+        and bool(re.search(r"""[.!?]["'”’)\]]*(?:\s*(?:\[[^\]\n]{1,80}\]|:\d+(?:[-–]\d+)*))*\s*$""", lines[-1]))
         and all("\ufffd" not in line for line in lines)
     )
 
@@ -39,18 +41,40 @@ def _paragraphs(page, number):
     height = float(page.attrib["height"])
     for flow_index, flow in enumerate(page.findall("pdf:flow", _NS), 1):
         for block_index, source in enumerate(flow.findall("pdf:block", _NS), 1):
-            lines = [" ".join(word.text or "" for word in line.findall("pdf:word", _NS)).strip()
-                     for line in source.findall("pdf:line", _NS)]
-            lines = [line for line in lines if line]
-            text = "\n".join(lines)
-            if not text:
+            positioned = [
+                (" ".join(word.text or "" for word in line.findall("pdf:word", _NS)).strip(), line)
+                for line in source.findall("pdf:line", _NS)
+            ]
+            positioned = [(text, element) for text, element in positioned if text]
+            lines = [text for text, _ in positioned]
+            if not lines:
                 continue
             block = {
                 "id": f"local-{number}-{flow_index}-{block_index}", "page": number, "type": "paragraph",
-                "content": text, "bbox": _bbox(source, height),
+                "content": "\n".join(lines), "bbox": _bbox(source, height),
                 "locator": {"page": number, "flow": flow_index, "block": block_index},
                 "text_provenance": "pdf_text_layer",
+                "source_line_fragments": [{"text": text, "bbox": _bbox(element, height),
+                                           "line": i} for i, (text, element) in enumerate(positioned, 1)],
             }
+            # Poppler may combine a complete paragraph with trailing standalone
+            # resource links. Separate their source boxes instead of declaring
+            # the whole paragraph unresolved or accepting links as prose.
+            split = len(lines)
+            while split and _LINK_LINE.fullmatch(lines[split - 1]):
+                split -= 1
+            if 0 < split < len(lines) and _continuous_prose(lines[:split]):
+                for start, end, suffix in ((0, split, ""), (split, len(lines), "-links")):
+                    boxes = [_bbox(element, height) for _, element in positioned[start:end]]
+                    part = {**block, "id": block["id"] + suffix, "content": "\n".join(lines[start:end]),
+                            "bbox": [min(b[0] for b in boxes), min(b[1] for b in boxes),
+                                     max(b[2] for b in boxes), max(b[3] for b in boxes)],
+                            "locator": {**block["locator"], "line_start": start + 1, "line_end": end},
+                            "source_line_fragments": block["source_line_fragments"][start:end]}
+                    if suffix:
+                        part["structural_unresolved_reason"] = "offline_text_requires_layout_review"
+                    yield part
+                continue
             if not _continuous_prose(lines):
                 block["structural_unresolved_reason"] = "offline_text_requires_layout_review"
             yield block
@@ -163,6 +187,7 @@ def extract_positioned_pdf(pdf: Path):
     for number, page in enumerate(pages, 1):
         extracted = list(_paragraphs(page, number))
         page_blocks = _column_order(extracted, float(page.attrib["width"]))
+        page_blocks = merge_prose_fragments(page_blocks, _continuous_prose)
         if page_blocks:
             _promote_headings(page_blocks, pdf, number)
         if not page_blocks:

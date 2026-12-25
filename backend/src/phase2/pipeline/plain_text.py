@@ -7,6 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from phase1.extraction.plain_text import extract_plain_text_or_log
+from phase1.publication.identity import publication_version
 from phase2.chunking.service import ContextAwareChunker
 from phase2.embedding.preparation.builder import build_embedding_inputs, encode_manifest
 from phase2.pipeline.contracts import PipelineResult
@@ -20,8 +21,8 @@ def prepare_plain_text_document_dir(
     filename: str,
     text: str | None = None,
     raw_bytes: bytes | None = None,
-    source_version: str = "sv-1",
-    published_version: str = "pv-1",
+    source_version: str | None = None,
+    published_version: str | None = None,
 ) -> Path:
     """Materialize a raw .txt or .log payload into Phase 2 canonical document artifacts."""
     if raw_bytes is None:
@@ -29,6 +30,8 @@ def prepare_plain_text_document_dir(
             raise ValueError("Either raw_bytes or text must be supplied")
         raw_bytes = text.encode("utf-8")
 
+    source_sha = sha256(raw_bytes).hexdigest()
+    source_version = source_version or source_sha
     ext = Path(filename).suffix.lower()
     if ext not in {".txt", ".log", ".md"}:
         ext = ".txt"
@@ -52,20 +55,22 @@ def prepare_plain_text_document_dir(
     for blk in extracted_blocks:
         canonical_blk = {
             **blk,
-            "type": "paragraph",
+            "type": "heading" if blk["type"] == "heading" else "paragraph",
             "source_type": blk["type"],
             "page": None,
             "status": "evidence",
         }
         blocks.append(canonical_blk)
-        md_parts.append(str(blk["content"]))
+        md_parts.append(f"{'#' * blk['level']} {blk['content']}" if blk["type"] == "heading" else str(blk["content"]))
     md = "\n\n".join(md_parts) + "\n"
+    published_version = published_version or publication_version(document_id, source_version, md, blocks, {})
     (doc_dir / "repaired.md").write_text(md, encoding="utf-8")
     blocks_payload = {
         "schema_version": "2.0",
         "document_id": document_id,
         "filename": filename,
         "source_version": source_version,
+        "source_sha256": source_sha,
         "published_version": published_version,
         "status": "COMPLETE",
         "blocks": blocks,
@@ -93,8 +98,8 @@ def publish_plain_text_document(
     filename: str,
     text: str | None = None,
     raw_bytes: bytes | None = None,
-    source_version: str = "sv-1",
-    published_version: str = "pv-1",
+    source_version: str | None = None,
+    published_version: str | None = None,
 ) -> PipelineResult:
     """Publish raw .txt or .log content through the standard Phase 2 baseline pipeline."""
     doc_dir = prepare_plain_text_document_dir(

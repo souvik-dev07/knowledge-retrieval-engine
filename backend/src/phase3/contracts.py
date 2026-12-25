@@ -37,6 +37,7 @@ class Requirement(BaseModel, frozen=True):
     kind: RequirementKind
     terms: tuple[str, ...]
     document_hints: tuple[str, ...] = ()
+    section_hint: str | None = None
     expected_roles: tuple[str, ...] = ()
     dependencies: tuple[str, ...] = ()
     required: bool = True
@@ -46,6 +47,8 @@ class Requirement(BaseModel, frozen=True):
     requested_predicate: str | None = None
     qualifiers: tuple[str, ...] = ()
     shared_entity: str | None = None
+    # Two requested value slots can be filled by one canonical proposition.
+    value_slots: tuple[str, ...] = ()
 
 
 class QueryPlan(BaseModel, frozen=True):
@@ -69,6 +72,28 @@ class EvidencePassage(BaseModel, frozen=True):
     citation: CitationRef
     role: Literal["primary", "parent_section", "caption", "continuation"] = "primary"
     grid_verified: bool = False
+    proof_scope: Literal["claim", "literal_only"] = "claim"
+    # Canonical-block sentence boundaries relative to this passage. None is
+    # retained for legacy/manual passages; an empty tuple is a clipped span.
+    source_sentence_ranges: tuple[tuple[int, int], ...] | None = None
+
+
+class SourceLocalAnchor(BaseModel, frozen=True):
+    """Exact canonical raw subspan and physical lineage; never model-authored text."""
+    role: Literal["subject", "predicate", "value", "qualifier", "proposition", "antecedent"]
+    text: str
+    citation: CitationRef
+
+
+class SourceLocalProof(BaseModel, frozen=True):
+    version: Literal["source-local-v1"] = "source-local-v1"
+    family: Literal["temporal", "spatial"]
+    subject: SourceLocalAnchor
+    predicate: SourceLocalAnchor
+    value: SourceLocalAnchor
+    qualifiers: tuple[SourceLocalAnchor, ...] = ()
+    proposition: SourceLocalAnchor
+    antecedent: SourceLocalAnchor | None = None
 
 
 class HydratedEvidence(BaseModel, frozen=True):
@@ -83,6 +108,7 @@ class HydratedEvidence(BaseModel, frozen=True):
     citations: tuple[CitationRef, ...]
     hydrated_from: tuple[str, ...] = ("canonical_hit",)
     passages: tuple[EvidencePassage, ...] = ()
+    source_local_proof: SourceLocalProof | None = None
 
 
 class RequirementCoverage(BaseModel, frozen=True):
@@ -129,6 +155,8 @@ class RouteDecision(BaseModel, frozen=True):
     fallback_reasons: tuple[str, ...] = ()
     bm25_searched: bool = False
     dense_searched: bool = False
+    first_pass_document_ids: tuple[str, ...] = ()
+    wider_pass_document_ids: tuple[str, ...] = ()
 
 
 class Slice3QueryRequest(BaseModel):

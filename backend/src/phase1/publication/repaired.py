@@ -11,13 +11,15 @@ from phase1.publication import (
 )
 from phase1.publication.coverage import annotate_blocks
 from phase1.publication.grounding import ground_source_blocks
+from phase1.publication.native_source_binding import bind_native_source, glyphs
+from phase1.publication.source_column_order import restore_verified_column_order
 from phase1.repair.structure.panel_tables import recover_panel_tables
 from phase1.publication.identity import canonical_headings
 from phase1.repair.contracts import FigureDescriptionRecord, RepairIssue, _DamagedRegion
 from phase1.repair.deterministic.service import DeterministicRepairReport
 from phase1.repair.markdown_patterns import _HEADING, _IMAGE
 from phase1.repair.structure.fragments import FragmentFigure
-from phase1.repair.structure.layout import PageLayout, SourceTable
+from phase1.repair.structure.layout import PageLayout, SourceTable, text_rows_in_box
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,9 +65,28 @@ def project_repair(
             **({"level": len(heading[1])} if heading else {}),
         }]
         if body:
+            body_bbox=None
+            if page_layout is not None and block.get("bbox") and block.get("page"):
+                layout=page_layout(block["page"])
+                rows=text_rows_in_box(layout,block["bbox"])
+                if layout is not None and rows:
+                    partitions=[]
+                    for cut in range(1,len(rows)):
+                        left=[span for row in rows[:cut] for span in row]
+                        right=[span for row in rows[cut:] for span in row]
+                        if (glyphs("".join(span.text for span in left))==glyphs(heading[2] if heading else title)
+                                and glyphs("".join(span.text for span in right))==glyphs(body)):
+                            partitions.append((left,right))
+                    if len(partitions)==1:
+                        def box(spans):
+                            return [min(span.x for span in spans),layout.height-max(span.y+span.height for span in spans),
+                                    max(span.right for span in spans),layout.height-min(span.y for span in spans)]
+                        left,right=partitions[0]
+                        block_updates[ordinal][0]["bbox"]=box(left)
+                        body_bbox=box(right)
             block_updates[ordinal].append({
                 "id": f"h-{index + 1}-body", "type": "paragraph", "page": block["page"],
-                "bbox": None, "content": body, "source_block_ids": [block["id"]],
+                "bbox": body_bbox, "content": body, "source_block_ids": [block["id"]],
                 "locator": block["locator"], "parent_id": block["parent_id"],
                 "markdown_line": region_origins[index] + 2,
             })
@@ -174,6 +195,8 @@ def project_repair(
     if page_layout is not None:
         blocks = ground_source_blocks(blocks, page_layout)
         blocks = recover_panel_tables(blocks, page_layout, source_pdf)
+        blocks = restore_verified_column_order(blocks, source_pdf)
+        blocks = bind_native_source(blocks, source_pdf)
         group_lines = {b.get("markdown_line") for b in blocks if b.get("structural_role") == "table_group_label"}
         if group_lines:
             final_markdown = "".join(

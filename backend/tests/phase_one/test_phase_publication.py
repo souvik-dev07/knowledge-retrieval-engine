@@ -83,7 +83,7 @@ def test_source_replay_binds_caption_and_recovers_numbered_displays(tmp_path, se
     assert (again / "blocks.json").read_bytes() == (destination / "blocks.json").read_bytes()
 
 
-def test_only_positioned_caption_text_receives_source_provenance():
+def test_mismatched_authored_caption_must_not_receive_source_provenance():
     from phase1.publication.source_visuals import bind_source_figures
     from phase1.repair.structure.layout import PageLayout, SourceText
 
@@ -94,9 +94,10 @@ def test_only_positioned_caption_text_receives_source_provenance():
          "content": "Figure 1: Fabricated conclusions"},
     ]
     resolved = bind_source_figures(blocks, lambda page: layout)
-    assert resolved[0]["caption"] == "Figure 1: Observed changes"
-    assert resolved[1]["content"] == "Figure 1: Observed changes"
-    assert resolved[1]["native_caption"] == "Figure 1: Fabricated conclusions"
+    assert "caption" not in resolved[0]
+    assert resolved[1]["content"] == "Figure 1: Fabricated conclusions"
+    assert resolved[1]["proof_scope"] == "discovery_only"
+    assert resolved[1]["structural_unresolved_reason"] == "native_text_source_caption_incomplete"
 
 
 def repair(markdown, elements, **kwargs):
@@ -308,7 +309,7 @@ def test_orchestrator_fresh_output_reaches_chunking_with_missing_page(tmp_path, 
 
         def extract_pdf(self, **_options):
             return ODLExtractionResult("fixture", "First page.\n", [
-                {"id": 1, "type": "paragraph", "content": "First page.", "page number": 1},
+                {"id": 1, "type": "paragraph", "content": "First page.", "page number": 1, "bounding box": fixture_bbox},
             ], [], {}, {"reported_page_count": 2}, incomplete=True,
                 incomplete_reasons=("incomplete_page_coverage",))
 
@@ -322,6 +323,9 @@ def test_orchestrator_fresh_output_reaches_chunking_with_missing_page(tmp_path, 
     writer = PdfWriter()
     writer.add_blank_page(612, 792)
     writer.write(source)
+    from tests.phase_one.synthetic_pdf_source import add_printed_text, source_box
+    add_printed_text(source,{1:[("First page.",72,720,12)]})
+    fixture_bbox=source_box(source,1,"First page.")
     result = orchestration.process_document(
         source, output_dir=tmp_path / "output", workspace_id="fixture",
         aws_client=None, upload_service=None, bedrock_factory=no_cloud, budget=budget,

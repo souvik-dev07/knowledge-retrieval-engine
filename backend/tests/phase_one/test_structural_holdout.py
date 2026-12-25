@@ -35,9 +35,20 @@ def test_frozen_holdout_repair_and_chunking(tmp_path, monkeypatch):
                for call in result.telemetry.call_records)
     assert group["id"] not in chunks["typed_evidence_ids"]
     appendix = chunks["blocks"]["353"]
-    assert (appendix["type"], appendix["level"], appendix["content"]) == ("heading", 2, "A APPENDIX")
+    # The section label retains its verified logical heading. The cited text
+    # must instead keep the physical PDF's actual typographic whitespace.
+    assert (appendix["type"], appendix["level"], appendix["logical_heading"]) == ("heading", 2, "A APPENDIX")
+    proof = appendix["native_text_source_proof"]
+    from hashlib import sha256
+    assert proof["text_sha256"] == sha256(appendix["content"].encode()).hexdigest()
+    assert proof["end"]-proof["start"] == len(appendix["content"])
+    assert "".join(appendix["content"].split()) == "".join(appendix["logical_heading"].split())
     heading = chunks["blocks"]["blk-263"]
-    assert (heading["type"], heading["level"], heading["content"]) == ("heading", 3, "A.1 MODEL SPECS")
+    assert (heading["type"], heading["level"], heading["logical_heading"]) == ("heading", 3, "A.1 MODEL SPECS")
+    heading_proof=heading["native_text_source_proof"]
+    assert heading_proof["text_sha256"]==sha256(heading["content"].encode()).hexdigest()
+    assert heading_proof["end"]-heading_proof["start"]==len(heading["content"])
+    assert "".join(heading["content"].split())=="".join(heading["logical_heading"].split())
     prose = next(row for row in chunks["blocks"].values()
                  if row.get("content") == "We choose four different transformer-based architectures:")
     assert prose["source_block_ids"] == ["blk-263"]

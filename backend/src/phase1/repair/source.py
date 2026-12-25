@@ -108,7 +108,11 @@ def read_source(extraction: ODLExtractionResult, source_pdf: Path | None) -> Rep
             _reader = _PdfReader(str(source_pdf), strict=False)
             for p_idx, p_obj in enumerate(_reader.pages, start=1):
                 strokes, proof_visitor = proof_stroke_collector(proof_boxes[p_idx]) if p_idx in proof_boxes else ((), None)
-                rules, visit = rule_collector(float(p_obj.mediabox.top), min_width=3, extra_visitor=proof_visitor)
+                rules, visit = rule_collector(
+                    float(p_obj.mediabox.height), page_width=float(p_obj.mediabox.width),
+                    rotation=p_obj.rotation, origin=(float(p_obj.mediabox.left), float(p_obj.mediabox.bottom)),
+                    min_width=3, extra_visitor=proof_visitor,
+                )
                 independent_page_texts[p_idx] = p_obj.extract_text(visitor_operand_before=visit) or ""
                 boxes = native_image_boxes.get(p_idx, ())
                 crop = physical_pages[p_idx].cropbox

@@ -5,6 +5,7 @@ from collections import defaultdict
 from dataclasses import replace
 from pathlib import Path
 
+from phase1.publication.heading_text import heading_navigation_text
 from phase2.contracts import CanonicalArtifact, EvidenceType, RelationshipKind
 from phase2.datasets.contracts import DatasetProvider, redact_sheet_profile
 from phase2.datasets.discovery import build_dataset_embedding_inputs
@@ -57,7 +58,8 @@ def _sections(document: CanonicalArtifact) -> tuple[SectionRef, ...]:
     by_id = {str(row.id): row for row in document.sections}
     sections = []
     for row in document.sections:
-        title = document.blocks[str(row.id)].content
+        block=document.blocks[str(row.id)]
+        title = heading_navigation_text(block.model_dump(mode="python"))
         if title is None:
             raise ValueError("Canonical heading has no title")
         headings = [title]
@@ -65,7 +67,8 @@ def _sections(document: CanonicalArtifact) -> tuple[SectionRef, ...]:
         ancestor = parent_id
         while ancestor is not None:
             parent = by_id[ancestor]
-            headings.append(document.blocks[ancestor].content or "")
+            ancestor_block=document.blocks[ancestor]
+            headings.append(heading_navigation_text(ancestor_block.model_dump(mode="python")) or "")
             ancestor = str(parent.parent_id) if parent.parent_id is not None else None
         sections.append(SectionRef(id=str(row.id), title=title, heading_path=tuple(reversed(headings)),
                                    level=row.level, parent_id=parent_id, child_ids=tuple(map(str, row.child_ids)),

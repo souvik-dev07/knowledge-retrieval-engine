@@ -1,6 +1,7 @@
 """Shared publication states for structured source evidence."""
 
 import re
+from math import isfinite
 from hashlib import sha256
 from unicodedata import category
 
@@ -61,6 +62,48 @@ def source_text_issue(block):
     return None
 
 
+def _native_text_proof_valid(block, source_sha256):
+    proof=block.get("native_text_source_proof")
+    content=block.get("content")
+    if not (
+        isinstance(proof,dict) and isinstance(content,str)
+        and proof.get("kind") in {"unique_native_page_text","unique_native_child_text",
+                                  "unique_native_positioned_row","identical_native_page_occurrences",
+                                  "recovered_positioned_page_text"}
+        and isinstance(digest:=proof.get("pdf_sha256"),str) and re.fullmatch(r"[0-9a-f]{64}",digest)
+        and (source_sha256 is None or source_sha256==digest)
+        and isinstance(page_hash:=proof.get("page_text_sha256"),str) and re.fullmatch(r"[0-9a-f]{64}",page_hash)
+        and type(proof.get("page")) is int and proof["page"]==block.get("page")
+        and isinstance(box:=block.get("bbox"),(list,tuple)) and len(box)==4
+        and all(type(v) in (int,float) and isfinite(v) for v in box)
+        and box[0]<box[2] and box[1]<box[3] and proof.get("bbox")==list(box)
+        and proof.get("text_sha256")==sha256(content.encode("utf-8")).hexdigest()
+        and block.get("native_search_text")==" ".join(content.split())
+        and ("logical_heading" not in block or (block.get("type")=="heading"
+             and isinstance(label:=block["logical_heading"],str)
+             and "".join(label.split())=="".join(content.split())))
+    ):
+        return False
+    if proof["kind"]=="identical_native_page_occurrences":
+        offsets=proof.get("candidate_offsets")
+        if (not isinstance(offsets,list) or not 2<=len(offsets)<=64
+                or offsets!=block.get("physical_page_text_offset_candidates")
+                or "physical_page_text_offsets" in block or "start" in proof or "end" in proof):
+            return False
+        previous=0
+        for offset in offsets:
+            if (not isinstance(offset,list) or len(offset)!=2
+                    or any(type(v) is not int for v in offset)):
+                return False
+            a,b=offset
+            if not previous<=a<b or b-a!=len(content):return False
+            previous=b
+        return True
+    a,b=proof.get("start"),proof.get("end")
+    return (type(a) is int and type(b) is int and 0<=a<b and b-a==len(content)
+            and block.get("physical_page_text_offsets")==[a,b])
+
+
 def classify_block(block, figures, source_version, *, attach_description=False, source_sha256=None):
     kind = block.get("type")
     content = block.get("content")
@@ -69,6 +112,10 @@ def classify_block(block, figures, source_version, *, attach_description=False, 
         return "excluded", block["exclusion_reason"]
     if reason := block.get("structural_unresolved_reason"):
         return "unresolved", reason
+    if block.get("proof_scope")=="discovery_only" or block.get("native_text_source_proof_status")=="unverified":
+        return "unresolved", "native_text_source_unverified"
+    if ("native_text_source_proof" in block or block.get("native_text_source_proof_status")=="verified") and not _native_text_proof_valid(block,source_sha256):
+        return "unresolved", "native_text_source_proof_mismatch"
     if reason := source_text_issue(block):
         return "unresolved", reason
     if block.get("figure_axis_ticks"):
