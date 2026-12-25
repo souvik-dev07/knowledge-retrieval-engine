@@ -83,7 +83,7 @@ def test_source_replay_binds_caption_and_recovers_numbered_displays(tmp_path, se
     assert (again / "blocks.json").read_bytes() == (destination / "blocks.json").read_bytes()
 
 
-def test_only_positioned_caption_text_receives_source_provenance():
+def test_mismatched_authored_caption_must_not_receive_source_provenance():
     from phase1.publication.source_visuals import bind_source_figures
     from phase1.repair.structure.layout import PageLayout, SourceText
 
@@ -94,9 +94,10 @@ def test_only_positioned_caption_text_receives_source_provenance():
          "content": "Figure 1: Fabricated conclusions"},
     ]
     resolved = bind_source_figures(blocks, lambda page: layout)
-    assert resolved[0]["caption"] == "Figure 1: Observed changes"
-    assert resolved[1]["content"] == "Figure 1: Observed changes"
-    assert resolved[1]["native_caption"] == "Figure 1: Fabricated conclusions"
+    assert "caption" not in resolved[0]
+    assert resolved[1]["content"] == "Figure 1: Fabricated conclusions"
+    assert resolved[1]["proof_scope"] == "discovery_only"
+    assert resolved[1]["structural_unresolved_reason"] == "native_text_source_caption_incomplete"
 
 
 def repair(markdown, elements, **kwargs):

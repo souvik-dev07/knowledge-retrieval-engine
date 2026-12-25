@@ -290,6 +290,7 @@ def _native_text_candidate(block):
             and (isinstance(block.get("locator"), list)
                  or block.get("text_binding_provenance") == "unique_physical_page_and_bbox"
                  or block.get("native_cell_prose_provenance") == "independent_child_text_only"
+                 or block.get("caption_native_proof_required") is True
                  or "native_text_source_proof" in block)
             and isinstance(block.get("content"), str) and bool(block["content"].strip()))
 
@@ -303,7 +304,8 @@ def _independent_text_proof(block):
          and bool(re.fullmatch(r"[0-9a-f]{64}",digest)))
         or (block.get("text_provenance") == "pdf_text_layer" and bool(block.get("source_line_fragments")))
         or block.get("line_group_provenance") == "positioned_contiguous_text_lines"
-        or block.get("caption_provenance") == "source_caption_geometry"
+        or (block.get("caption_provenance") == "source_caption_geometry"
+            and block.get("caption_native_proof_required") is not True)
     )
 
 
@@ -445,6 +447,9 @@ def _bind_printed_wrap(block, positioned, page_text, source_sha256):
 
 
 def _bind_native_text(block, positioned, page_text, source_sha256):
+    if (block.get("caption_native_proof_required") is True
+            and block.get("caption_provenance") != "source_caption_geometry"):
+        return _unproved_native_text(block, "native_text_source_caption_incomplete")
     if positioned is None:
         return _unproved_native_text(block,"native_text_source_geometry_unavailable")
     width,height,words=positioned
@@ -467,6 +472,8 @@ def _bind_native_text(block, positioned, page_text, source_sha256):
     match=physical_text(block["content"],page_text,min_glyphs=1)
     if match is None:
         occurrences=_physical_occurrences(block["content"],page_text)
+        if block.get("caption_native_proof_required") is True and len(occurrences)>1:
+            return _unproved_native_text(block,"native_text_source_glyphs_unbound_or_ambiguous")
         if len(occurrences)==1:
             match=occurrences[0]
         elif (len(occurrences)>1 and len({raw for raw,_,_ in occurrences})==1
