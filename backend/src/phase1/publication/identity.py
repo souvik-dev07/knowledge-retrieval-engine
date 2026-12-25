@@ -3,6 +3,7 @@ import json
 from hashlib import sha256
 
 from phase1.publication.alignment import FIGURE_TYPES, HEADING, active_lines
+from phase1.publication.heading_text import heading_navigation_text
 
 
 def publication_version(document_id, source_version, markdown, blocks, figures):
@@ -29,7 +30,7 @@ def canonical_headings(markdown, blocks, source_version, version):
     titles = {(row["text"], row["level"]) for row in headings}
     for block in blocks:
         if block.get("heading_provenance") == "source_positioned_text":
-            title = (block["content"], block["level"])
+            title = (heading_navigation_text(block), block["level"])
             if title in titles:
                 continue
             headings.append({

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+import re
 
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.knowledge_map.contracts import DocumentMap
@@ -29,6 +30,12 @@ class DiscoveryTrace:
     fallback_reason: str | None = None
 
 
+def _metadata_match(term: str, value: str) -> bool:
+    # Separators in filenames and IDs delimit words; arbitrary substrings
+    # (e.g. "no" in "notes") must not create confident document scopes.
+    return bool(term and re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", value))
+
+
 def _score_document_with_reasons(
     doc: DocumentMap,
     req: Requirement,
@@ -43,10 +50,10 @@ def _score_document_with_reasons(
 
     # Exact document ID or filename stem mention ranks highest
     stem = file_low.rsplit(".", 1)[0]
-    if doc_name_low in req_low or (stem and stem in req_low):
+    if _metadata_match(doc_name_low, req_low) or _metadata_match(stem, req_low):
         score += 100
         reasons.append("document_id_or_filename")
-    filename_term_hits = sum(1 for t in terms if t in doc_name_low or t in file_low)
+    filename_term_hits = sum(1 for t in terms if _metadata_match(t, doc_name_low) or _metadata_match(t, file_low))
     if filename_term_hits:
         score += 20 * filename_term_hits
         reasons.append("filename_term")
@@ -54,34 +61,34 @@ def _score_document_with_reasons(
     # Section title and heading hierarchy matches
     for sec in doc.sections:
         title_low = sec.title.casefold()
-        if title_low and title_low in req_low:
+        if _metadata_match(title_low, req_low):
             score += 40
             reasons.append("section_title")
         else:
-            hits = sum(1 for t in terms if t in title_low)
+            hits = sum(1 for t in terms if _metadata_match(t, title_low))
             if hits:
                 score += 5 * hits
                 reasons.append("section_title_term")
         heading_path = getattr(sec, "heading_path", ()) or ()
         if heading_path:
             path_low = " ".join(str(p).casefold() for p in heading_path)
-            path_hits = sum(1 for t in terms if t in path_low)
+            path_hits = sum(1 for t in terms if _metadata_match(t, path_low))
             if path_hits:
                 score += 4 * path_hits
                 reasons.append("heading_path_term")
 
     # Dataset sheet, column, and declared unit metadata matches
     for sheet in doc.sheets:
-        if sheet.name.casefold() in req_low:
+        if _metadata_match(sheet.name.casefold(), req_low):
             score += 25
             reasons.append("sheet_name")
         for col in sheet.columns:
             col_low = col.name.casefold()
-            if col_low and col_low in req_low:
+            if _metadata_match(col_low, req_low):
                 score += 25
                 reasons.append("column_name")
             else:
-                hits = sum(1 for t in terms if t in col_low)
+                hits = sum(1 for t in terms if _metadata_match(t, col_low))
                 if hits:
                     score += 4 * hits
                     reasons.append("column_term")

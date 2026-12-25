@@ -2,137 +2,92 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from pathlib import PurePath
-import re
-
-from phase2.knowledge_map.contracts import DocumentMap
-from phase2.pipeline import PublicationCommitStore
-from phase2.pipeline.contracts import CommitPointer
-
 from .contracts import Requirement
+
 from .structured_contracts import ArithmeticPlan, ColumnPredicate, SortKey, StructuredPlan
 
+from phase2.pipeline import PublicationCommitStore
+
+import re
+from time import monotonic
+
+from .structured_executor import StructuredBudget, _to_decimal
+from .structured_selector_anchors import SelectorRequest
+
+from .structured_binding_sources import (
+    Source,
+    _BindingError,
+    _column_key,
+    _columns,
+    _header_aliases,
+    _hierarchical_row_lookup,
+    _matches_column,
+    _name,
+    _source_name,
+    _unique,
+)
+
 Plan = StructuredPlan | ArithmeticPlan
-Source = tuple[CommitPointer, DocumentMap]
 
 _AGGREGATES = {"count": "count", "sum": "sum", "total": "sum", "average": "avg", "avg": "avg",
                "minimum": "min", "min": "min", "maximum": "max", "max": "max"}
+
 _START = re.compile(r"^(?:what is the |what's the |calculate (?:the )?|give me the )?", re.I)
+
 _OPERATION = re.compile(r"^(count|sum|total|average|avg|minimum|min|maximum|max|select|list|show)\b\s*(?:of\s+)?", re.I)
+
 _SOURCE = re.compile(r"\s+(?:from|in)\s+", re.I)
+
 _TAIL = re.compile(r"\s+(where|group by|order by|sorted by|sort by)\s+", re.I)
+
 _PREDICATE = re.compile(
     r"^(.+?)\s+(is not null|is null|is not|is|equals|contains|"
     r"at least|at most|greater than|less than|>=|<=|!=|=|>|<)(?:\s+(.*))?$", re.I,
 )
+
 _FILTERS = {"is": "eq", "equals": "eq", "=": "eq", "is not": "ne", "!=": "ne",
             "at least": "gte", ">=": "gte", "at most": "lte", "<=": "lte",
             "greater than": "gt", ">": "gt", "less than": "lt", "<": "lt",
             "contains": "contains", "is null": "is_null", "is not null": "is_not_null"}
 
-
-class _BindingError(ValueError):
-    pass
-
-
-def _name(value: str) -> str:
-    return " ".join(re.sub(r"[_-]", " ", value.strip().strip("\042'")).casefold().split())
-
-
-def _unique(items: Iterable, absent: str, ambiguous: str):
-    matches = tuple(items)
-    if len(matches) != 1:
-        raise _BindingError(ambiguous if matches else absent)
-    return matches[0]
-
-
-def _source_name(value: str) -> str:
-    stripped = re.sub(r"^the\s+", "", value.strip(), flags=re.I)
-    return _name(re.sub(r"\s+(?:csv\s+dataset|csv|dataset|pdf|workbook)$", "", stripped, flags=re.I))
-
-
-def _columns(source: str, sources: tuple[Source, ...], commits: PublicationCommitStore, hard_scoped: bool,
-             *, explicit_structured: bool = False):
-    table = re.search(r"\s+table(?:\s+(.+))?$", source, re.I)
-    sheet = re.search(r"\s+sheet\s+(.+)$", source, re.I)
-    part = table or sheet
-    doc_name = _source_name(source[:part.start()] if part else source)
-    matches = tuple(
-        (p, d) for p, d in sources if doc_name in {
-            _name(p.document_id), _name(PurePath(d.filename).stem), _name(d.filename),
-        } or (not doc_name and hard_scoped and len(sources) == 1)
-    )
-    if not matches and not explicit_structured and not part:
-        return None, ()
-    pointer, doc = _unique(matches, "structured_source_unavailable", "ambiguous_structured_source")
-    if pointer.kind == "dataset" and not table:
-        if not doc.dataset or doc.dataset.artifact_id != pointer.dataset_artifact_id:
-            raise _BindingError("structured_source_unavailable")
-        choice = _unique(
-            (s for s in doc.sheets if not sheet or _name(sheet[1]) in {_name(s.name), _name(s.id)}),
-            "structured_sheet_unavailable", "ambiguous_structured_sheet",
-        )
-        return (
-            {"source_kind": "dataset", "document_id": pointer.document_id, "sheet_id": choice.id},
-            tuple((c.name, c.id, c.types) for c in choice.columns),
-        )
-    if pointer.kind != "document" or sheet or not table:
-        raise _BindingError("explicit_table_required")
-    # Block IDs and physical pages are committed locators. A visible table label
-    # can only identify a table through its committed caption or label.
-    from phase2.contracts import CanonicalArtifact
-
-    retained = commits.canonical_publication(pointer)
-    if retained is None or retained.digest != pointer.canonical_digest:
-        raise _BindingError("canonical_artifact_unavailable")
-    artifact = CanonicalArtifact.model_validate_json(retained.chunked)
-    locator = _name(table[1] or "")
-    page = re.fullmatch(r"(?:on )?page (\d+)", locator)
-
-    def matches(ref):
-        block = artifact.blocks.get(ref.id)
-        if ref.type != "table" or ref.status != "evidence" or block is None or block.status != "evidence":
-            return False
-        if page:
-            return ref.page == int(page[1])
-        extra = block.model_extra or {}
-        if locator == _name(ref.id) or locator == _name(str(extra.get("table_number", ""))):
-            return True
-        caption = artifact.blocks.get(str(extra.get("caption_id", "")))
-        label = re.match(r"^table\s+([\w.-]+)", caption.content or "", re.I) if caption and caption.status == "evidence" else None
-        return bool(label and locator == _name(label[1].rstrip(".")))
-
-    ref = _unique(filter(matches, doc.blocks), "structured_table_unavailable", "ambiguous_structured_table")
-    block = artifact.blocks[ref.id]
-    headers = (block.model_extra or {}).get("headers") or ()
-    chain: list[str] = []
-    previous = ref.id
-    while True:
-        next_ids = [
-            edge.source.id for edge in doc.edges
-            if edge.kind == "continues_block_id" and edge.strength == "explicit" and edge.target.id == previous
-            and edge.source.kind in {"block", "evidence"} and edge.target.kind in {"block", "evidence"}
-        ]
-        if not next_ids:
-            break
-        if len(next_ids) != 1 or next_ids[0] in {ref.id, *chain}:
-            raise _BindingError("ambiguous_table_continuation")
-        previous = next_ids[0]
-        chain.append(previous)
-    return (
-        {"source_kind": "pdf_table", "document_id": pointer.document_id, "block_id": ref.id,
-         "continuation_block_ids": tuple(chain)},
-        tuple((str(name), idx, ()) for idx, name in enumerate(headers, 1)),
-    )
-
-
 def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: PublicationCommitStore,
                  hard_scoped: bool) -> StructuredPlan | None:
-    text = _START.sub("", text.strip().rstrip("?")).strip()
+    # Explicit natural-language projection is equivalent to SELECT only when
+    # both a named source and a structured WHERE clause are supplied.
+    raw = text.strip().rstrip("?")
+    # Natural exact lookup: the source table, projected column, and record
+    # label must be explicit. A complete scan later proves unique row identity.
+    row_lookup = re.fullmatch(
+        r"(?:according to|in|from)\s+table\s+([\w.-]+)\s+of\s+([^,]+),\s*"
+        r"what is (?:the )?(.+?)\s+for (?:row |record )?(.+)", raw, re.I)
+    quantity_lookup = re.fullmatch(
+        r"(?:according to|in|from)\s+table\s+([\w.-]+)\s+of\s+([^,]+),\s*"
+        r"how many (.+?) does (.+?) have", raw, re.I)
+    if row_lookup or quantity_lookup:
+        label, source, target, value = (row_lookup or quantity_lookup).groups()
+        identity, columns = _columns(f"{source} table {label}", sources, commits, hard_scoped,
+                                     explicit_structured=True)
+        direct=tuple(c for c in columns if _matches_column(c,target,quantity=quantity_lookup is not None))
+        if not direct and quantity_lookup is None:
+            hierarchical=_hierarchical_row_lookup(target,value,columns,identity,sources,commits)
+            if hierarchical:
+                selected,value=hierarchical
+            else:
+                raise _BindingError("unknown_column")
+        else:
+            selected=_unique(direct,"unknown_column","ambiguous_column")
+        if not columns or not value.strip() or re.search(r"\b(?:and|or)\b",value,re.I):
+            raise _BindingError("ambiguous_row_label")
+        return StructuredPlan(plan_id=plan_id,operation="select",select_columns=(selected[1],),
+            predicates=(ColumnPredicate(column=columns[0][1],op="eq",value=value.strip().strip('"')), ),
+            unique_selection=True,**identity)
+    lookup = re.fullmatch(r"what (?:is|are) (?:the )?(.+?)\s+(?:in|from)\s+(.+?)\s+where\s+(.+)", raw, re.I)
+    if lookup and not _OPERATION.match(lookup[1]):
+        raw = f"select {lookup[1]} from {lookup[2]} where {lookup[3]}"
+    text = _START.sub("", raw).strip()
     if leading_src := re.match(r"^(?:in|from)\s+([^,]+?),\s*(.+)$", text, re.I):
         src_part, rest_part = leading_src[1].strip(), _START.sub("", leading_src[2].strip()).strip()
-        if re.match(r"^(?:group\s+by\b|" + _OPERATION.pattern[1:], rest_part, re.I):
+        if _OPERATION.match(rest_part) or re.match(r"^group\s+by\b", rest_part, re.I):
             text = f"{rest_part} from {src_part}"
     if schema_q := re.fullmatch(
         r"(?:which|what)\s+(?:columns|fields|headers)(?:\s+(?:are|exist))?\s+(?:in|of|on)\s+(.+)"
@@ -141,7 +96,20 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
         re.I,
     ):
         src_text = (schema_q[1] or schema_q[2]).strip()
-        identity, columns = _columns(src_text, sources, commits, hard_scoped, explicit_structured=True)
+        # "Fields" can describe scientific disciplines, professions, or
+        # physical fields, not just dataset attributes. Only commit to a
+        # structured schema route when there is an authorized source binding
+        # or an explicit structured locator. A missing explicit dataset still
+        # fails closed instead of being answered from unrelated prose.
+        ambiguous_fields = bool(re.match(r"^(?:(?:which|what)\s+|list\s+(?:the\s+)?)fields\b", text, re.I))
+        explicit_locator = bool(re.search(r"\b(?:dataset|csv|workbook|spreadsheet|table|sheet)\b|\.(?:csv|xlsx|tsv)\b", src_text, re.I))
+        try:
+            identity, columns = _columns(src_text, sources, commits, hard_scoped,
+                                         explicit_structured=not ambiguous_fields or explicit_locator)
+        except _BindingError as exc:
+            if ambiguous_fields and not explicit_locator and str(exc) == "explicit_table_required":
+                return None
+            raise
         if identity is None:
             return None
         return StructuredPlan(
@@ -160,6 +128,8 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
     count_question = re.fullmatch(r"how many (?:data )?(rows|records) (?:are there |are )?(in|from) (.+)", text, re.I)
     if count_question:
         text = f"count {count_question[1]} {count_question[2]} {count_question[3]}"
+    if row_count := re.fullmatch(r"(?:row|record) count (?:in|from|of) (.+)", text, re.I):
+        text = f"count rows in {row_count[1]}"
     operation = _OPERATION.match(text)
     if not operation:
         return None
@@ -185,7 +155,7 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
 
     def column(name: str):
         return _unique(
-            (c for c in columns if _name(name) == _name(c[0]) or str(c[1]) == name.strip()),
+            (c for c in columns if _matches_column(c,name)),
             "unknown_column", "ambiguous_column",
         )
 
@@ -222,7 +192,7 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
             match = _PREDICATE.fullmatch(clause)
             if not match:
                 raise _BindingError("unsupported_structured_predicate")
-            _, cid, types = column(match[1])
+            _, cid, types, *_ = column(match[1])
             token = match[3]
             pred_op = _FILTERS[match[2].casefold()]
             if token:
@@ -238,9 +208,171 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
         options["predicates"] = tuple(predicates)
     return StructuredPlan(plan_id=plan_id, operation=op, **identity, **options)
 
+def _source_scoped_table_lookup(requirement, sources, commits, hard_scoped, *, budget, dependencies):
+    """Select an exact field/record across the entire bounded authorized scope.
+
+    A candidate header or high-ranked row does not establish uniqueness. Only
+    an independently loaded complete canonical grid may bind the selector.
+    Explicit source syntax is handled first by the ordinary structured binder.
+    """
+    match = re.fullmatch(r"what is (?:the )?(.+?)\s+for (?:row |record )?(.+)",
+                         requirement.text.strip().rstrip("?"),re.I)
+    selector=SelectorRequest.from_requirement(requirement)
+    if requirement.section_hint or requirement.planning_reason or (not match and selector is None):
+        return None
+    target_key=value=None
+    if match:
+        target,value = match.groups()
+        value = " ".join(value.strip().strip('"').split())
+        target_key = _column_key(target)
+        if not target_key or not value or re.search(r"\b(?:and|or|where)\b",value,re.I):
+            return None
+    # Preserve direct exact field syntax. For other orders, enumerate only
+    # literal field anchors actually present in the question.
+    def matching_columns(block):
+        headers = (block.model_extra or {}).get("headers") or []
+        if not isinstance(headers,(list,tuple)) or any(not isinstance(h,str) for h in headers):
+            raise _BindingError("invalid_table_headers")
+        columns = tuple((str(n),i,(),a) for i,(n,a) in enumerate(
+            zip(headers,_header_aliases(block,headers),strict=True),1))
+        if target_key is not None:
+            return [c for c in columns if any(_column_key(alias)==target_key for alias in (c[0],*c[3]))]
+        return [c for c in columns if c[1]>1 and selector.field_spans(c)]
+    from phase2.contracts import CanonicalArtifact
+    from .structured_grid import load_verified_pdf_grid, verified_pdf_data_rows
+    found = []
+    known = []
+    blocked = []
+    partial_selector = False
+    # Uniqueness depends on the eligible PDF publications, including ones
+    # whose committed map says they have no tables. The delivery fence must
+    # revalidate every such dependency, not just the selected source.
+    for pointer,doc in sources:
+        if pointer.kind != "document":
+            continue
+        if monotonic() >= budget.deadline:
+            raise _BindingError("query_deadline_exceeded")
+        dependencies.add(pointer.document_id)
+        refs = {ref.id:ref for ref in doc.blocks if ref.type=="table"}
+        if not refs:
+            continue
+        retained = commits.canonical_publication(pointer)
+        if retained is None or retained.digest != pointer.canonical_digest or not retained.matches(
+                (pointer.document_id,pointer.source_version,pointer.published_version)):
+            raise _BindingError("canonical_artifact_unavailable")
+        budget.bytes_left -= len(retained.chunked) + len(retained.manifest)
+        if budget.bytes_left < 0:
+            raise _BindingError("structured_lookup_scan_budget_exceeded")
+        artifact = CanonicalArtifact.model_validate_json(retained.chunked)
+        if set(refs) != {key for key,blk in artifact.blocks.items() if blk.type=="table"}:
+            raise _BindingError("canonical_artifact_unavailable")
+        scanned = set()
+        for ref_id,ref in refs.items():
+            if monotonic() >= budget.deadline:
+                raise _BindingError("query_deadline_exceeded")
+            block = artifact.blocks.get(ref_id)
+            if block is None or block.status != ref.status:
+                raise _BindingError("canonical_artifact_unavailable")
+            if not matching_columns(block):
+                continue
+            # Resolve actual continuations through the existing committed
+            # chain, never infer a missing header or flatten a neighboring row.
+            root_id = ref_id
+            seen = set()
+            while previous := (artifact.blocks[root_id].model_extra or {}).get("continues_block_id"):
+                previous = str(previous)
+                if previous in seen or previous==root_id or previous not in refs:
+                    raise _BindingError("incomplete_table_continuation")
+                seen.add(root_id)
+                root_id = previous
+            if root_id in scanned:
+                continue
+            root = artifact.blocks[root_id]
+            selected = matching_columns(root)
+            if not selected or (target_key is not None and len(selected)!=1):
+                raise _BindingError("ambiguous_column" if selected else "incomplete_table_header_binding")
+            if (root.status != "evidence" or (root.model_extra or {}).get("grid_verified") is not True
+                    or (root.model_extra or {}).get("table_provenance")!="source_positions"):
+                if target_key is not None:raise _BindingError("table_grid_unverified")
+                # An unverified matching schema blocks any proposed global
+                # table selector, but doesn't establish an unrelated prose
+                # question as a table query by its header alone.
+                blocked.append("table_grid_unverified");scanned.add(root_id);continue
+            # Restrict metadata binding to this already-authorized publication;
+            # the grid loader independently validates the exact continuation.
+            identity,columns = _columns(f"{pointer.document_id} table {root_id}",((pointer,doc),),
+                                         commits,True,explicit_structured=True)
+            if not columns or any(c[1]==columns[0][1] for c in selected):
+                raise _BindingError("ambiguous_row_label")
+            block_ids=(root_id,*identity.get("continuation_block_ids",()))
+            for bid in block_ids:
+                if (bid not in refs or {c[1] for c in matching_columns(artifact.blocks[bid])}!={c[1] for c in selected}):
+                    raise _BindingError("incomplete_table_header_binding")
+            scan_rows=sum(len((artifact.blocks[bid].model_extra or {}).get("rows") or []) for bid in block_ids)
+            if not scan_rows or scan_rows>budget.rows_left:
+                raise _BindingError("structured_lookup_scan_budget_exceeded")
+            grid,reason = load_verified_pdf_grid(pointer,retained,block_id=root_id,
+                  continuation_block_ids=identity.get("continuation_block_ids",()),
+                  max_rows=budget.rows_left,deadline=budget.deadline)
+            budget.rows_left -= scan_rows
+            if grid is None:
+                if target_key is not None:raise _BindingError(reason or "structured_table_unavailable")
+                blocked.append(reason or "structured_table_unavailable");scanned.add(root_id);continue
+            if any((artifact.blocks[bid].model_extra or {}).get("table_provenance")!="source_positions" for bid in block_ids):
+                raise _BindingError("table_grid_unverified")
+            data_rows,header_reason=verified_pdf_data_rows(grid,artifact,block_ids)
+            if data_rows is None:
+                raise _BindingError(header_reason or "native_table_header_source_unverified")
+            scanned.add(root_id)
+            caption=artifact.blocks.get(str((root.model_extra or {}).get("caption_id","")))
+            context=[]
+            if caption and caption.type=="caption" and caption.status=="evidence" and caption.content:
+                context.append(caption.content)
+                if label:=re.match(r"^table\s+[\w.-]+",caption.content,re.I):context.append(label[0].rstrip("."))
+            for column in selected:
+                column_id=column[1]
+                known.append((identity,columns[0][1],column_id,len(data_rows)==len(grid.rows)))
+                for row in data_rows:
+                    key=row.cells[0]
+                    if key.is_null:continue
+                    direct=bool(value is not None and key.raw.casefold()==value.casefold())
+                    anchored=selector.check(column,key.raw,row_header=columns[0][0],context_labels=context) if selector else "none"
+                    if anchored=="partial":partial_selector=True
+                    if not direct and anchored!="complete":continue
+                    # Do not use the answer value to choose the source. A null
+                    # matching record can still make a second record ambiguous.
+                    found.append((identity,columns[0][1],column_id,key.raw,row.cells[column_id-1].is_null))
+    if blocked and (found or partial_selector or (selector and (selector.table_hint or selector.direct_row_shape))):
+        raise _BindingError(blocked[0])
+    if len(found)>1:
+        raise _BindingError("ambiguous_structured_table_or_row")
+    if not found:
+        # Preserve the existing named-single-table explicit no-row diagnostic
+        # through the typed executor; in a broad unbound prose question no
+        # matching record means this implicit table route has no binding.
+        if target_key is not None and hard_scoped and len(known)==1 and known[0][3] and _to_decimal(value) is None:
+            identity,row_column,column_id,_=known[0]
+            row_value=value
+        elif partial_selector:
+            raise _BindingError("unbound_structured_selector_qualifier")
+        elif known and (target_key is not None or (selector and selector.table_hint)):
+            # A verified schema was explicitly matched. Falling through to
+            # lexical table support could mistake a printed header row for
+            # a record, or substitute an unrelated value.
+            raise _BindingError("row_label_not_found")
+        else:
+            return None
+    else:
+        identity,row_column,column_id,row_value,is_null=found[0]
+        if is_null:
+            raise _BindingError("selected_table_value_null")
+    return StructuredPlan(plan_id=requirement.id,operation="select",select_columns=(column_id,),
+        predicates=(ColumnPredicate(column=row_column,op="eq",value=row_value),),
+        unique_selection=True,**identity)
 
 def bind_structured_requirement(
     requirement: Requirement, sources: tuple[Source, ...], commits: PublicationCommitStore, *, hard_scoped: bool,
+    budget: StructuredBudget | None = None, dependencies: set[str] | None = None,
 ) -> tuple[Plan | None, str | None]:
     if requirement.kind == "compare" or requirement.planning_reason == "requirement_budget_exceeded":
         return None, None
@@ -268,10 +400,14 @@ def bind_structured_requirement(
                         continue
                     return None, "ambiguous_arithmetic_operands"
                 return ArithmeticPlan(plan_id=requirement.id, op=op, left=left, right=right), None
-        return _bind_single(text, requirement.id, sources, commits, hard_scoped), None
+        explicit = _bind_single(requirement.text,requirement.id,sources,commits,hard_scoped)
+        if explicit is not None:
+            return explicit,None
+        return _source_scoped_table_lookup(requirement,sources,commits,hard_scoped,
+            budget=budget if budget is not None else StructuredBudget(deadline=monotonic()+8),
+            dependencies=dependencies if dependencies is not None else set()),None
     except _BindingError as exc:
         return None, str(exc)
-
 
 def match_supplied_plan(bound: Plan, supplied: Plan) -> Plan | None:
     """Treat a caller plan as an assertion. Only paging and tighter limits are overrides."""

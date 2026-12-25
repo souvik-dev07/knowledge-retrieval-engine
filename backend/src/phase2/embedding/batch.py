@@ -122,7 +122,9 @@ def _execute_dedup_group(
 
         def finish(in_tok: int | None, outcome: AttemptOutcome | bool) -> None:
             attempt_outcomes.append((in_tok, outcome))
-            if outcome == "throttled":
+            if outcome == "not_dispatched":
+                actual = Usage()
+            elif outcome == "throttled":
                 actual = pricing.usage(0, 0)
             elif outcome in ("ok", False) and in_tok is not None:
                 actual = pricing.usage(in_tok, 0)
@@ -135,7 +137,7 @@ def _execute_dedup_group(
     try:
         vec_res = active_client.embed(text, deadline=deadline, cancel_event=cancel_event, before_attempt=before_attempt)
         thr = sum(1 for _, o in attempt_outcomes if o == "throttled")
-        unc = sum(1 for t, o in attempt_outcomes if o != "throttled" and (o == "uncertain" or o is True or t is None))
+        unc = sum(1 for t, o in attempt_outcomes if o not in ("throttled", "not_dispatched") and (o == "uncertain" or o is True or t is None))
         conf_in = sum(t for t, o in attempt_outcomes if o in ("ok", False) and t is not None)
         conf_cost = calculate_token_cost_usd(conf_in, 0, rate) or Decimal(0)
         active_cache.put(EmbeddingCacheEntry(
@@ -156,7 +158,7 @@ def _execute_dedup_group(
         )
     except (TitanEmbeddingError, BudgetExceeded, ValueError) as exc:
         thr = sum(1 for _, o in attempt_outcomes if o == "throttled")
-        unc = sum(1 for t, o in attempt_outcomes if o != "throttled" and (o == "uncertain" or o is True or t is None))
+        unc = sum(1 for t, o in attempt_outcomes if o not in ("throttled", "not_dispatched") and (o == "uncertain" or o is True or t is None))
         conf_in = sum(t for t, o in attempt_outcomes if o in ("ok", False) and t is not None)
         conf_cost = calculate_token_cost_usd(conf_in, 0, rate) or Decimal(0)
         return key, EmbeddingRecordOutcome(

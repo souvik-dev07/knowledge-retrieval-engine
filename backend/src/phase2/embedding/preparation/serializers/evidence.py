@@ -54,6 +54,23 @@ def _table_row(row):
     return result
 
 
+def _table_row_unit(block, index, row):
+    cells = _table_row(row)
+    unit = f"Row {index}: {compact(cells)}"
+    if (block.get("native_grid_proof") == "physical_cells_and_span_occupancy"
+            and block.get("grid_verified") is True and isinstance(row, dict)
+            and row.get("physical_row_provenance") == "unique_page_glyphs_and_verified_cells"
+            and isinstance(raw := row.get("physical_row_text"), str)
+            and isinstance(cells, list) and all(isinstance(c, dict) and isinstance(c.get("text"), str) for c in cells)):
+        offsets = row.get("physical_row_offsets")
+        if (isinstance(offsets, list) and len(offsets) == 2
+                and all(type(i) is int for i in offsets) and offsets[0] >= 0
+                and offsets[1] - offsets[0] == len(raw)
+                and "".join(raw.split()) == "".join("".join(c["text"].split()) for c in cells)):
+            unit += "\tSource row: " + " ".join(raw.split())
+    return unit
+
+
 def typed_content(block, filename, caption):
     """Return type, repeated context, source units, and an optional exclusion reason."""
     kind = block["type"]
@@ -75,11 +92,14 @@ def typed_content(block, filename, caption):
         if not verified:
             return kind, [], [], "table_grid_unverified"
         context = [caption] if caption else []
+        labels=block.get("table_context") if block.get("grid_verified") and block.get("table_provenance")=="source_positions" else None
+        if isinstance(labels,list) and all(isinstance(v,str) and v.strip() for v in labels):
+            context.extend(f"Source header context: {label}" for label in labels)
         headers = ([_table_row(row) for row in block["header_rows"]] if block.get("header_rows")
                    else _table_row(block.get("headers")))
         if headers:
             context.append(f"Headers: {compact(headers)}")
-        return kind, context, [f"Row {i}: {compact(_table_row(row))}" for i, row in enumerate(block.get("rows") or [], 1)], None
+        return kind, context, [_table_row_unit(block,i,row) for i, row in enumerate(block.get("rows") or [], 1)], None
     if kind in FIGURES:
         labels = block.get("source_labels") if block.get("figure_provenance") == "source_layout" else None
         units = []

@@ -5,8 +5,10 @@ from functools import cache
 from hashlib import sha256
 
 from phase1.publication.coverage import annotate_blocks
+from phase1.publication.native_source_binding import bind_native_source
 from phase1.publication.identity import canonical_headings, publication_version
 from phase1.publication.source_displays import recover_numbered_displays
+from phase1.publication.source_column_order import restore_verified_column_order
 from phase1.publication.source_proofs import exclude_proof_end_symbols, proof_square_boxes, proof_stroke_collector
 from phase1.publication.source_sections import restore_source_sections
 from phase1.publication.source_tables import recover_source_tables
@@ -45,7 +47,11 @@ def ground_publication(markdown, publication, pdf):
             return layout
         pdf_page = reader().pages[page - 1]
         strokes, proof_visitor = proof_stroke_collector(proof_boxes[page]) if page in proof_boxes else ((), None)
-        rules, visit = rule_collector(float(pdf_page.mediabox.top), min_width=3, extra_visitor=proof_visitor)
+        rules, visit = rule_collector(
+            float(pdf_page.mediabox.height), page_width=float(pdf_page.mediabox.width),
+            rotation=pdf_page.rotation, origin=(float(pdf_page.mediabox.left), float(pdf_page.mediabox.bottom)),
+            min_width=3, extra_visitor=proof_visitor,
+        )
         pdf_page.extract_text(visitor_operand_before=visit)
         return replace(layout, math_rules=tuple(rule for rule in rules if rule[2] - rule[0] < 40),
                        proof_strokes=tuple(strokes))
@@ -53,6 +59,8 @@ def ground_publication(markdown, publication, pdf):
     figures = publication.get("figures") or {}
     source_version = publication["source_version"]
     blocks = ground_source_blocks([dict(block) for block in publication["blocks"]], page_layout)
+    blocks = restore_verified_column_order(blocks, pdf)
+    blocks = bind_native_source(blocks, pdf)
     for block in blocks:
         if block.get("source_version", source_version) != source_version:
             raise ValueError("Source block version does not match the publication")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from hashlib import sha256
 from typing import Any
 
@@ -25,6 +26,26 @@ _SEVERITY_ONLY_RE = re.compile(
 )
 _CODE_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z]+[-_]\d+[A-Za-z0-9-]*(?![A-Za-z0-9_-])")
 _CONTINUATION_RE = re.compile(r"^(?:\s+|Traceback\b|Caused by:|at\s+|File\s+\")")
+
+# Plain text technical documents often use explicit numbered title lines,
+# separated from their body by blank lines. A lone list item is not a section.
+_NUMBERED_TITLE = re.compile(r"^(?P<number>\d+(?:\.\d+)*\.)[ \t]{2,}(?P<title>[A-Z][^\r\n]{0,119})$")
+
+
+def _numbered_titles(records):
+    candidates = {}
+    for idx, record in enumerate(records):
+        match = _NUMBERED_TITLE.fullmatch(record[3])
+        if not match or match["title"].endswith((".", "?", "!", ":")):
+            continue
+        if (idx and records[idx-1][3].strip()) or (idx+1 < len(records) and records[idx+1][3].strip()):
+            continue
+        candidates[record[0]] = match["number"]
+    counts = Counter(candidates.values())
+    unique = {line: min(6, len(number.rstrip(".").split(".")) + 1)
+              for line, number in candidates.items() if counts[number] == 1}
+    return unique if len(unique) >= 2 else {}
+
 
 
 def _extract_codes(text: str) -> tuple[str, ...]:
@@ -105,9 +126,16 @@ def extract_plain_text_or_log(
                 **meta,
             })
     else:
+        titles = _numbered_titles(line_records)
         groups = []
         current: list[tuple[int, int, int, str]] = []
         for rec in line_records:
+            if rec[0] in titles:
+                if current:
+                    groups.append(current)
+                    current = []
+                groups.append([rec])
+                continue
             if not rec[3].strip():
                 if current:
                     groups.append(current)
@@ -123,7 +151,8 @@ def extract_plain_text_or_log(
             content = "\n".join(r[3] for r in grp)
             blocks.append({
                 "id": f"txt-{idx}",
-                "type": "paragraph",
+                "type": "heading" if grp[0][0] in titles else "paragraph",
+                **({"level": titles[grp[0][0]]} if grp[0][0] in titles else {}),
                 "content": content,
                 "line_start": grp[0][0],
                 "line_end": grp[-1][0],

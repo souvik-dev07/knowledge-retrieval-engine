@@ -13,8 +13,22 @@ from phase1.repair.structure.layout import (
 )
 
 
-def rule_collector(page_height, *, min_width=40, extra_visitor=None):
+def rule_collector(page_height, *, page_width=None, rotation=0, origin=(0, 0), min_width=40, extra_visitor=None):
     """Collect stroked, horizontal source rules in Poppler's top-down coordinates."""
+    rotation %= 360
+    if rotation not in (0, 90, 180, 270) or (rotation in (180, 270) and page_width is None):
+        raise ValueError("Unsupported source page geometry")
+
+    def display_point(x, y):
+        x, y = x - origin[0], y - origin[1]
+        if rotation == 90:
+            return y, x
+        if rotation == 180:
+            return page_width - x, y
+        if rotation == 270:
+            return page_height - y, page_width - x
+        return x, page_height - y
+
     rules = []
     segment = []
     pending = []
@@ -25,7 +39,7 @@ def rule_collector(page_height, *, min_width=40, extra_visitor=None):
         if operator in (b"m", b"l"):
             x, y = args
             a, b, c, d, e, f = matrix
-            point = (float(a * x + c * y + e), float(page_height - (b * x + d * y + f)))
+            point = display_point(float(a * x + c * y + e), float(b * x + d * y + f))
             if operator == b"m":
                 segment[:] = [point]
             elif segment:
@@ -51,7 +65,7 @@ def _caption_rows(layout, bbox):
         if _row_y(row) >= layout.height - top - 3
         and (words := tuple(word for word in row if left - 3 <= word.x and word.right <= right + 3))
     ]
-    if not rows or not re.match(r"^Table\s+\d+\s*:", rows[0][0].text, re.IGNORECASE):
+    if not rows or not re.match(r"^Table\s+\d+\s*[:.](?=\s|$)", rows[0][0].text, re.IGNORECASE):
         return [], []
     caption = [rows[0][0]]
     for index, row in enumerate(rows[1:], 1):
@@ -224,6 +238,40 @@ def table_from_caption(layout, bbox):
         max(cell.right for row in [header, *body] for cell in row) + 1,
         max(cell.y + cell.height for cell in body[-1]),
     ))
+
+
+def unresolved_ruled_table_bbox(layout, caption_bbox):
+    """Identify strongly bounded numeric tables without asserting any cell mapping.
+
+    This is only a quarantine boundary for unresolved evidence, not a grid.
+    Require coherent source rules and repeated numeric row alignment.
+    """
+    left, bottom, right, _ = caption_bbox
+    caption_bottom = layout.height - bottom
+    middle = (left + right) / 2
+    bands = {}
+    for x0, y, x1 in layout.horizontal_rules:
+        if (x0 <= middle <= x1 and x1 - x0 >= max(80, (right - left) * .7)
+                and caption_bottom - 2 <= y < layout.height):
+            bands.setdefault((round(x0), round(x1)), set()).add(y)
+    regions = []
+    numeric = re.compile(r"[-+−]?\d+(?:[.,]\d+)*(?:[–—−-][-+−]?\d+(?:[.,]\d+)*)?%?")
+    for (x0, x1), lines in bands.items():
+        top, edge = min(lines), max(lines)
+        if len(lines) < 2 or top - caption_bottom > 60 or edge - top < 25:
+            continue
+        rows = []
+        for row in layout.rows:
+            if not top < _row_y(row) < edge:
+                continue
+            cells = _cells(tuple(word for word in row if x0 - 1 <= word.x and word.right <= x1 + 1))
+            if len(cells) >= 3 and not numeric.fullmatch(cells[0].text) and all(
+                    numeric.fullmatch(cell.text) for cell in cells[1:]):
+                rows.append(cells)
+        if any(len(a) == len(b) and all(abs(x.right - y.right) <= 7 for x, y in zip(a[1:], b[1:], strict=True))
+               for a, b in pairwise(rows)):
+            regions.append((x0, layout.height - edge, x1, layout.height - top))
+    return regions[0] if len(regions) == 1 else None
 
 
 def extraction_table_end(lines, index, table):

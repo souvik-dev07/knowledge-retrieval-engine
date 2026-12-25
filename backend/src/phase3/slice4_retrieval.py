@@ -33,6 +33,7 @@ from .contracts import (
     Slice3Telemetry,
 )
 from .discovery import discover_candidates
+from .named_source import bind_named_source
 from .embedding_seam import QueryEmbedder
 from .exact_evidence import CitationRef
 from .planner import can_discover, decompose_query
@@ -230,6 +231,7 @@ class Slice4Retriever:
                     return make_unavailable("authority_unavailable")
 
                 discovery = discover_candidates(workspace, pointers, self.knowledge, self.boundary, plan)
+                plan, discovery = bind_named_source(plan, discovery)
                 eligible, _, missing_auth = discovery
                 if missing_auth:
                     return make_unavailable("authority_unavailable")
@@ -243,9 +245,15 @@ class Slice4Retriever:
                 rejected: dict[str, RequirementCoverage] = {}
                 contributing_docs: set[str] = set()
                 for req in plan.requirements:
+                    binding_dependencies: set[str] = set()
                     bound, reason = bind_structured_requirement(
-                        req, sources, self.commits, hard_scoped=bool(plan.hard_document_ids),
+                        req, sources, self.commits, hard_scoped=bool(plan.hard_document_ids or req.document_hints),
+                        budget=budget, dependencies=binding_dependencies,
                     )
+                    if bound is not None:
+                        contributing_docs.update(binding_dependencies)
+                    if req.section_hint and bound is not None:
+                        bound, reason = None, "section_scoped_structured_binding_unavailable"
                     supplied = request.structured_plans.get(req.id)
                     if supplied is not None:
                         bound = match_supplied_plan(bound, supplied) if bound is not None else None

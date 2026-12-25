@@ -17,6 +17,11 @@ import sys
 from typing import Any
 from uuid import uuid4
 
+if __package__:
+    from .live_canary_scoring import score_canary_case
+else:
+    from live_canary_scoring import score_canary_case
+
 DEFAULT_MANIFEST = Path(__file__).resolve().parents[2] / "docs/reviews/fixtures/2026-12-22-phase3-live-canary.json"
 DEFAULT_CANARY_TEXT_DIR = Path(__file__).resolve().parents[2] / "docs/reviews/fixtures/canary_sources"
 HARD_BUDGET_USD = Decimal("0.10")
@@ -56,84 +61,6 @@ def _resolve_source_path(source: dict[str, Any], sources_dir: Path, text_dir: Pa
     if p2.is_file():
         return p2
     raise FileNotFoundError(f"Missing canary source file {source['filename']} in {sources_dir} or {text_dir}")
-
-
-def score_canary_case(case: dict[str, Any], result: Any, authorized_doc_ids: set[str]) -> dict[str, Any]:
-    """Score actual rendered answer text, citations, operations, and forbidden attributions."""
-    errors: list[str] = []
-    answer_text = " ".join(
-        [str(getattr(result, "answer", "") or "")]
-        + [str(getattr(c, "text", "") or "") for c in (getattr(result, "claims", ()) or ())]
-    )
-    folded = answer_text.casefold()
-    cited_docs = {str(getattr(c, "document_id", "")) for c in (getattr(result, "citations", ()) or ())}
-
-    foreign = cited_docs - authorized_doc_ids
-    if foreign:
-        errors.append(f"foreign_citation:{sorted(foreign)}")
-
-    for forbidden in case.get("forbidden_attributions") or ():
-        if str(forbidden).casefold() in folded:
-            errors.append(f"forbidden_attribution:{forbidden}")
-
-    if not case["answerable"]:
-        if result.status == "answered":
-            errors.append("unanswerable_answered")
-        return {
-            "case_id": case["case_id"],
-            "category": case["category"],
-            "answerable": False,
-            "status": result.status,
-            "passed": not errors,
-            "errors": errors,
-        }
-
-    if result.status != "answered":
-        errors.append(f"not_answered:{result.status}")
-    else:
-        for val in case.get("exact_expected_values") or ():
-            if str(val).casefold() not in folded:
-                errors.append(f"missing_expected_value:{val}")
-        for fact in case.get("required_facts") or ():
-            if str(fact).casefold() not in folded:
-                errors.append(f"missing_required_fact:{fact}")
-        exp_doc = case.get("expected_doc")
-        if exp_doc and exp_doc not in cited_docs:
-            # Structured results carry lineage on structured_results instead of PDF citations
-            lineage_docs = {
-                str(getattr(ln, "document_id", ""))
-                for sr in (getattr(result, "structured_results", ()) or ())
-                for ln in (getattr(sr, "lineage", ()) or ())
-            }
-            if exp_doc not in lineage_docs:
-                errors.append(f"missing_expected_source_citation:{exp_doc}")
-        loc = case.get("source_locator") or {}
-        if loc.get("page") is not None:
-            exp_page = int(loc["page"])
-            if not any(
-                getattr(c, "document_id", None) == exp_doc
-                and (getattr(c, "page_start", None) or 0) <= exp_page <= (getattr(c, "page_end", None) or 0)
-                for c in (getattr(result, "citations", ()) or ())
-            ):
-                errors.append(f"missing_expected_page:{exp_page}")
-        if loc.get("line_start") is not None:
-            exp_line = int(loc["line_start"])
-            if not any(
-                getattr(c, "document_id", None) == exp_doc
-                and (getattr(c, "line_start", None) or 0) <= exp_line <= (getattr(c, "line_end", None) or 0)
-                for c in (getattr(result, "citations", ()) or ())
-            ):
-                errors.append(f"missing_expected_line:{exp_line}")
-
-    return {
-        "case_id": case["case_id"],
-        "category": case["category"],
-        "answerable": True,
-        "status": result.status,
-        "passed": not errors,
-        "errors": errors,
-        "effective_routes": result.telemetry.retrieval_telemetry.effective_routes,
-    }
 
 
 def validate_publication_readiness(
@@ -201,7 +128,10 @@ def validate_publication_readiness(
     return checks
 
 
-def run_dry_run(manifest_path: Path, out_dir: Path | None) -> dict[str, Any]:
+def run_dry_run(
+    manifest_path: Path, out_dir: Path | None, *,
+    sources_dir: Path | None = None, text_dir: Path = DEFAULT_CANARY_TEXT_DIR,
+) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     cases = manifest["cases"]
     _verify_budget(Decimal(COST_ESTIMATE["total_estimated_usd_max"]), HARD_BUDGET_USD)
@@ -232,6 +162,21 @@ def run_dry_run(manifest_path: Path, out_dir: Path | None) -> dict[str, Any]:
             "canary_results.json",
         ],
     }
+    source_checks = {}
+    if sources_dir is not None:
+        for source in manifest["sources"]:
+            try:
+                path = _resolve_source_path(source, sources_dir, text_dir)
+                digest = sha256(path.read_bytes()).hexdigest()
+                status = "verified" if digest == source.get("sha256") else "hash_mismatch"
+                source_checks[source["id"]] = {"status": status, "sha256": digest}
+            except FileNotFoundError:
+                source_checks[source["id"]] = {"status": "missing"}
+    report["source_checks"] = source_checks
+    report["sources_ready"] = (
+        all(c["status"] == "verified" for c in source_checks.values())
+        if sources_dir is not None else None
+    )
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "canary_preflight.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -290,14 +235,15 @@ def run_execute(
     if boundary.get_workspace(ws) is None:
         boundary.create_workspace("Live Canary", "canary_operator", workspace_id=ws)
 
-    # 1. Ingest all 6 sources through the authenticated production DocumentsService
+    # 1. Ingest via the shared production publication service
     if not skip_ingest:
-        svc = documents_service
-        if svc is None:
-            from modules.documents.documents_service import DocumentsService
-            svc = DocumentsService()
+        if documents_service is None:
+            from phase3.document_publication import Phase3DocumentPublisher
+            publish = Phase3DocumentPublisher().publish
+        else:
+            publish = documents_service._publish_to_phase3_store
         for src, path, raw in resolved_sources:
-            svc._publish_to_phase3_store(
+            publish(
                 temp_path=path,
                 workspace_id=ws,
                 doc_id=src["id"],
@@ -378,9 +324,9 @@ def main() -> int:
         report = run_execute(args.manifest, args.sources_dir, args.out_dir)
         print(json.dumps(report, indent=2))
         return 0 if report["qualification_passed"] else 1
-    report = run_dry_run(args.manifest, args.out_dir)
+    report = run_dry_run(args.manifest, args.out_dir, sources_dir=args.sources_dir)
     print(json.dumps(report, indent=2))
-    return 0
+    return 0 if report["sources_ready"] else 1
 
 
 if __name__ == "__main__":

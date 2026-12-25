@@ -33,7 +33,7 @@ from .structured_contracts import (
     StructuredSourceKind,
     StructuredStatus,
 )
-from .structured_grid import load_verified_pdf_grid
+from .structured_grid import load_verified_pdf_grid, verified_pdf_data_rows
 
 
 @dataclass(frozen=True, slots=True)
@@ -303,6 +303,7 @@ def _execute_rows(
     published_version: str,
     sheet_id: str | None = None,
     block_id: str | None = None,
+    literal_pdf_row_key: bool = False,
 ) -> StructuredExecutionResult:
     p_digest = _digest(plan.model_dump(mode="json"))
 
@@ -326,6 +327,8 @@ def _execute_rows(
         plan.operation not in ("select", "schema") and (plan.select_columns or plan.sort_keys)
     ) or (plan.operation != "group_by" and plan.group_by_columns):
         return fail("unsupported", "incompatible_plan_fields")
+    if plan.unique_selection and plan.operation != "select":
+        return fail("unsupported", "incompatible_plan_fields")
     if budget is not None and monotonic() >= budget.deadline:
         return fail("over_budget", "query_deadline_exceeded")
     cursor_digest = _digest(plan.model_dump(mode="json", exclude={"cursor"}))
@@ -338,6 +341,11 @@ def _execute_rows(
         idx, err = resolve_sel(pred.column)
         if err is not None or idx is None:
             return fail("ambiguous" if err == "ambiguous_column" else "unsupported", err or "unknown_column")
+        if literal_pdf_row_key:
+            if idx!=0 or pred.op!="eq" or not isinstance(pred.value,str):
+                return fail("unsupported","incompatible_literal_row_selector")
+            pred_indices.append((idx,pred,{"literal_pdf_row_key":(" ".join(pred.value.split()).casefold(),)}))
+            continue
         if len(column_kinds[idx]) > 1 and pred.op not in ("is_null", "is_not_null"):
             return fail("ambiguous", "mixed_predicate_column_types")
         try:
@@ -428,7 +436,11 @@ def _execute_rows(
         if any(row.cells[idx].unverified_formula for idx, _, _ in pred_indices):
             return fail("unsupported", "unverified_formula_cell", scanned)
         try:
-            if not all(_matches_predicate(row.cells[idx], pred, operands) for idx, pred, operands in pred_indices):
+            if not all(
+                (not row.cells[idx].is_null and row.cells[idx].display is not None
+                 and " ".join(row.cells[idx].display.split()).casefold()==operands["literal_pdf_row_key"][0])
+                if "literal_pdf_row_key" in operands else _matches_predicate(row.cells[idx],pred,operands)
+                for idx,pred,operands in pred_indices):
                 continue
         except (KeyError, ValueError, TypeError):
             return fail("unsupported", "invalid_predicate_type", scanned)
@@ -516,6 +528,11 @@ def _execute_rows(
     if plan.operation != "schema" and scanned != expected_total_rows:
         return fail("unavailable", "incomplete_selection", scanned)
 
+    if plan.unique_selection and matched != 1:
+        return fail("ambiguous" if matched > 1 else "unsupported",
+                    "ambiguous_row_label" if matched > 1 else "row_label_not_found", scanned)
+    if literal_pdf_row_key and any(selected_rows[0].cells[i].is_null for i in select_indices):
+        return fail("unsupported","selected_table_value_null",scanned)
     if plan.expected_unit and not observed_units:
         return fail("unsupported", "unknown_unit", scanned)
     unit = next(iter(observed_units), None)
@@ -824,8 +841,30 @@ def execute_pdf_grid_plan(
             block_id=plan.block_id,
         )
 
+    # An existing named PDF row lookup selects a literal source record, not
+    # a numeric predicate over a column. Preserve row labels (001 != 1),
+    # mixed text/number labels and exact physical coordinates. No change to
+    # generic dataset, aggregate, range or other column comparison semantics.
+    literal_key=False
+    if plan.unique_selection and plan.operation=="select" and len(plan.predicates)==len(plan.select_columns)==1:
+        pred=plan.predicates[0]
+        ids=tuple(str(i+1) for i in range(len(grid.headers)))
+        idx,reason=_resolve_column_index(pred.column,col_names=grid.headers,col_ids=ids)
+        target,target_reason=_resolve_column_index(plan.select_columns[0],col_names=grid.headers,col_ids=ids)
+        literal_key=(idx==0 and reason is None and target is not None and target!=0 and target_reason is None
+                     and pred.op=="eq" and isinstance(pred.value,str))
+    data_rows=grid.rows
+    if literal_key:
+        from phase2.contracts import CanonicalArtifact
+        artifact=CanonicalArtifact.model_validate_json(retained.chunked)
+        data_rows,reason=verified_pdf_data_rows(grid,artifact,(grid.block_id,*plan.continuation_block_ids))
+        if data_rows is None:
+            return _error_result(requirement_id,plan,status="unsupported",reason=reason or "native_table_header_source_unverified",
+                                 document_id=pointer.document_id,artifact_id=grid.artifact_id,source_version=grid.source_version,
+                                 published_version=grid.published_version,block_id=grid.block_id)
+
     def _iter_rows() -> Iterable[_NormalizedRow]:
-        for row in grid.rows:
+        for row in data_rows:
             yield _NormalizedRow(
                 row_number=row.row_number,
                 page=row.page_number,
@@ -848,11 +887,11 @@ def execute_pdf_grid_plan(
         requirement_id,
         plan,
         rows_iter=_iter_rows(),
-        expected_total_rows=len(grid.rows),
+        expected_total_rows=len(data_rows),
         col_names=grid.headers,
         col_ids=tuple(str(i + 1) for i in range(len(grid.headers))),
         column_kinds=tuple(frozenset(
-            "number" if row.cells[i].numeric is not None else "text" for row in grid.rows if not row.cells[i].is_null
+            "number" if row.cells[i].numeric is not None else "text" for row in data_rows if not row.cells[i].is_null
         ) for i in range(len(grid.headers))),
         names_confirmed=True,
         source_kind="pdf_table",
@@ -863,6 +902,7 @@ def execute_pdf_grid_plan(
         source_version=grid.source_version,
         published_version=grid.published_version,
         block_id=grid.block_id,
+        literal_pdf_row_key=literal_key,
     )
 
 

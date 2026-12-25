@@ -20,6 +20,7 @@ from phase1.repair.markdown_patterns import (
     _HEADING,
     _IMAGE,
     _TABLE_CAPTION,
+    _FLATTENED_TABLE_CAPTION,
 )
 from phase1.repair.structure.page_furniture import verified_page_disposition
 from phase1.repair.plan import RepairChanges, RepairPlan
@@ -39,6 +40,7 @@ from phase1.repair.structure.layout import (
 from phase1.repair.structure.positioned_tables import (
     extraction_table_end,
     table_from_caption,
+    unresolved_ruled_table_bbox,
 )
 from phase1.repair.vision.rendering import (
     normalize_odl_bbox,
@@ -110,12 +112,12 @@ def detect_regions(
             if layout is None or len(caption.get("bbox") or ()) != 4:
                 continue
             grid = table_from_caption(layout, caption["bbox"])
-            if grid is None:
+            region = grid.bbox if grid is not None else unresolved_ruled_table_bbox(layout, caption["bbox"])
+            if region is None:
                 continue
             tid = f"table-{index + 1}"
-            end = extraction_table_end(source.lines, index, grid)
-            assert grid.bbox is not None
-            left, bottom, right, top = grid.bbox
+            end = extraction_table_end(source.lines, index, grid) if grid is not None else None
+            left, bottom, right, top = region
             body_ordinals = {
                 i for i, block in enumerate(source.structured) if block["page"] == pg and i != ordinal
                 and (box := block.get("bbox")) and len(box) == 4 and block.get("content")
@@ -123,7 +125,15 @@ def detect_regions(
                 and bottom - 2 <= box[1] <= box[3] <= top + 2
             }
             if end is None:
-                if caption["content"] != grid.caption:
+                if grid is None:
+                    # A known native table remains under its own existing validation.
+                    if any(source.structured[i]["type"] == "table" for i in body_ordinals):
+                        continue
+                    body_ordinals = {i for i in body_ordinals
+                                     if source.structured[i]["type"] in {"paragraph", "text block", "heading", "list item"}}
+                    if not body_ordinals:
+                        continue
+                elif caption["content"] != grid.caption:
                     body_ordinals.add(ordinal)
                 plan.unresolved_table_fragments.update(dict.fromkeys(body_ordinals, tid))
                 plan.consumed_lines.add(index)
@@ -166,7 +176,7 @@ def detect_regions(
 
     # Detect flattened tables: generic "Table N:" caption followed by non-Markdown tabular rows.
     for pos, (index, raw) in enumerate(source.active):
-        if index in plan.consumed_lines or index in above_captions or not _TABLE_CAPTION.match(raw):
+        if index in plan.consumed_lines or index in above_captions or not _FLATTENED_TABLE_CAPTION.match(raw):
             continue
         body_indices: list[int] = []
         for nxt_idx, nxt_raw in source.active[pos + 1:]:

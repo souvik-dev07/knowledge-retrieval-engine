@@ -15,7 +15,9 @@ _GENERIC_ALT = re.compile(
     re.IGNORECASE,
 )
 _FORMULA_HINT = re.compile(r"(?:PE\(|=\s*(?:sin|cos|softmax|max|Concat|LayerNorm|FFN)\(|[=∑√∈∀∃])")
-_TABLE_CAPTION = re.compile(r"^ {0,3}(?:[-*]\s+)?Table\s+\d+\s*:", re.IGNORECASE)
+_FLATTENED_TABLE_CAPTION = re.compile(r"^ {0,3}(?:[-*]\s+)?Table\s+\d+\s*:", re.IGNORECASE)
+# Expanded caption recognition is for source-bound repair only.
+_TABLE_CAPTION = re.compile(r"^ {0,3}(?:(?:#{1,6}|[-*+])\s+)?Table\s+\d+\s*[:.](?=\s|$)", re.IGNORECASE)
 _FIGURE_CAPTION = re.compile(r"^ {0,3}(?:[-*+]\s+)?(Fig(?:ure|\.)\s+\d+\s*[:.].*)$", re.IGNORECASE)
 
 

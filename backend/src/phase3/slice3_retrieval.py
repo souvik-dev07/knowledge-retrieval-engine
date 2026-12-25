@@ -41,6 +41,7 @@ from .contracts import (
     Slice3Telemetry,
 )
 from .discovery import discover_candidates
+from .named_source import bind_named_source, section_input_ids
 from .embedding_seam import QueryEmbedder, QueryEmbeddingOutcome, TitanQueryEmbedder
 from .exact_evidence import CitationRef
 from .hydration import CanonicalDocumentReader, HydrationBudget, UnboundSearchHit
@@ -140,6 +141,8 @@ class Slice3Retriever:
         fused: set[str] = set()
         lexical_fallback_reqs: set[str] = set()
         fallback_reasons: dict[str, list[str]] = {}
+        first_pass_document_ids: dict[str, tuple[str, ...]] = {}
+        wider_pass_document_ids: dict[str, tuple[str, ...]] = {}
         budget = HydrationBudget(deadline=deadline if deadline is not None else t0 + 8)
 
         def make_result(
@@ -180,6 +183,9 @@ class Slice3Retriever:
                     "fallback_reasons": reasons,
                     "bm25_searched": bm25_ran,
                     "dense_searched": req_id in searched_dense,
+                    # Never return source identities when authorization/publication delivery fails.
+                    "first_pass_document_ids": first_pass_document_ids.get(req_id, ()) if status != "unavailable" else (),
+                    "wider_pass_document_ids": wider_pass_document_ids.get(req_id, ()) if status != "unavailable" else (),
                 }))
             effective_routes: dict[str, EffectiveRoute] = {
                 dec.requirement_id: dec.effective_route for dec in route_decisions
@@ -236,9 +242,11 @@ class Slice3Retriever:
                     return make_result("unavailable", reason="authority_unavailable")
 
                 td0 = monotonic()
-                eligible, soft_by_req, missing_auth = discovery if discovery is not None else discover_candidates(
+                current_discovery = discovery if discovery is not None else discover_candidates(
                     workspace, pointers, self.knowledge, self.boundary, plan
                 )
+                plan, current_discovery = bind_named_source(plan, current_discovery)
+                eligible, soft_by_req, missing_auth = current_discovery
                 discovery_ms = (monotonic() - td0) * 1000.0
                 if missing_auth:
                     return make_result("unavailable", reason="authority_unavailable")
@@ -247,7 +255,7 @@ class Slice3Retriever:
 
                 pdfs = {key: pair for key, pair in eligible.items() if pair[0].kind == "document"}
                 has_datasets = any(pair[0].kind == "dataset" for pair in eligible.values())
-                gen_map = {key: p.bm25_generation for key, (p, _) in pdfs.items() if p.bm25_generation}
+                gen_map = {key: p.bm25_generation for key, (p, _) in eligible.items() if p.bm25_generation}
                 if any(not self.lexical.list_generation_records(workspace, key, generation)
                        for key, generation in gen_map.items()):
                     return make_result("unavailable", reason="missing_committed_lexical_generation")
@@ -265,6 +273,7 @@ class Slice3Retriever:
 
                 has_canonical = any(p.canonical_digest for p, _ in pdfs.values())
                 active = [req for req in plan.requirements if req.id not in skip_requirements and can_discover(req)]
+                input_scope = {req.id: section_input_ids(req, pdfs) for req in active}
                 for req in active:
                     dec = select_requirement_route(
                         req,
@@ -316,14 +325,21 @@ class Slice3Retriever:
                 missing_artifact: set[str] = set()
                 budget_blocked: set[str] = set()
                 ranked: dict[tuple[str, str, str], CandidateHit] = {}
+                ranked_documents: set[str] = set()
+                rejected_dense: set[tuple[str, str, str]] = set()
+                final_hits: dict[str, list[SearchHit]] = {}
                 verified: dict[str, list[HydratedEvidence]] = {req.id: [] for req in active}
                 seen: dict[str, set[tuple[str, str]]] = {req.id: set() for req in active}
 
                 def valid_bm25_hit(hit: LexicalSearchHit) -> bool:
-                    pair = pdfs.get(hit.document)
+                    pair = eligible.get(hit.document)
                     if pair is None:
                         return False
                     pointer = pair[0]
+                    # A dataset's lexical generation contains schema only; a
+                    # row-like hit is never eligible for narrative support.
+                    if pointer.kind=="dataset" and hit.evidence_type!="dataset_schema":
+                        return False
                     return (hit.workspace_id, hit.index_generation, hit.source_version, hit.published_version) == (
                         workspace, pointer.bm25_generation, pointer.source_version, pointer.published_version,
                     )
@@ -339,7 +355,10 @@ class Slice3Retriever:
                         == (workspace, pointer.dense_generation, pointer.source_version, pointer.published_version)
                     )
 
-                def process_hits(req: Requirement, hits: Sequence[SearchHit], req_seen: set[tuple[str, str]]) -> None:
+                def process_hits(req: Requirement, hits: Sequence[SearchHit],
+                                 req_seen: set[tuple[str, str]], *,
+                                 target: list[HydratedEvidence] | None = None,
+                                 staged: bool = False) -> None:
                     nonlocal hydration_ms
                     started = monotonic()
                     for hit in hits:
@@ -347,12 +366,18 @@ class Slice3Retriever:
                             break
                         if (hit.document, hit.input_id) in req_seen:
                             continue
+                        if (isinstance(hit, DenseIndexSearchHit)
+                                and (req.id, hit.document, hit.input_id) in rejected_dense):
+                            continue
+                        if hit.document not in pdfs:
+                            continue  # actual schema discovery is not row evidence
                         pointer, doc_map = pdfs[hit.document]
                         ev_ref = ev_maps[hit.document].get(hit.input_id)
                         if ev_ref is None:
                             continue
                         if not budget.claim(pointer, ev_ref.id):
-                            budget_blocked.add(req.id)
+                            if not staged:
+                                budget_blocked.add(req.id)
                             continue
                         if hit.document not in readers:
                             retained = self.commits.canonical_publication(pointer)
@@ -363,16 +388,28 @@ class Slice3Retriever:
                             continue
                         denied_before = budget.denials
                         try:
-                            hyd = reader.hydrate_hit(hit, ev_ref, req, budget, hydrate_context=request.hydrate_context)
+                            hyd = reader.hydrate_hit(hit, ev_ref, req, budget,
+                                                     hydrate_context=request.hydrate_context and target is None)
                         except UnboundSearchHit:
                             if not isinstance(hit, DenseIndexSearchHit):
                                 raise
                             ranked.pop((req.id, pointer.document_id, hit.input_id), None)
+                            rejected_dense.add((req.id, hit.document, hit.input_id))
                             continue
                         if hyd is not None:
-                            req_seen.add((hit.document, hit.input_id))
-                            verified[req.id].append(hyd)
-                        if budget.denials != denied_before:
+                            # A staged context denial is not a final decision:
+                            # later backfill may complete this anchor using the
+                            # reserved capacity, without duplicating evidence.
+                            if not staged or budget.denials == denied_before:
+                                req_seen.add((hit.document, hit.input_id))
+                            destination = verified[req.id] if target is None else target
+                            previous = next((i for i, ev in enumerate(destination)
+                                             if (ev.document_id, ev.input_id) == (hyd.document_id, hyd.input_id)), None)
+                            if previous is None:
+                                destination.append(hyd)
+                            else:
+                                destination[previous] = hyd
+                        if budget.denials != denied_before and not staged:
                             budget_blocked.add(req.id)
                     hydration_ms += (monotonic() - started) * 1000.0
 
@@ -384,11 +421,15 @@ class Slice3Retriever:
                     used_bm25.add(req.id)
                     started = monotonic()
                     search_text = f"{req.text} {req.shared_entity}" if req.shared_entity else req.text
+                    scope_filter = ({"allowed_input_ids": input_scope[req.id]}
+                                    if input_scope[req.id] is not None else {})
                     hits = self.lexical.search(
                         LexicalIndexConfig(), workspace, search_text, limit=12, generation_by_document=generations,
+                        **scope_filter,
                     )
                     bm25_ms += (monotonic() - started) * 1000.0
-                    return [hit for hit in hits if valid_bm25_hit(hit)]
+                    return [hit for hit in hits if valid_bm25_hit(hit)
+                            and (input_scope[req.id] is None or hit.input_id in input_scope[req.id])]
 
                 def search_canonical(req: Requirement, scope_keys: Sequence[str]) -> list[LexicalSearchHit]:
                     if monotonic() >= budget.deadline:
@@ -414,7 +455,9 @@ class Slice3Retriever:
                             continue
                         for entry in manifest_data.get("inputs", []):
                             iid = entry.get("id")
-                            if not iid or iid not in ev_maps.get(key, {}):
+                            if not iid or iid not in ev_maps.get(key, {}) or (
+                                input_scope[req.id] is not None and iid not in input_scope[req.id]
+                            ):
                                 continue
                             text = str(entry.get("text") or "")
                             t_terms = {t.casefold() for t in re.findall(r"[A-Za-z0-9_-]+", text) if len(t) > 1}
@@ -464,6 +507,7 @@ class Slice3Retriever:
                             list(embed_outcome.vector),
                             limit=12,
                             allowed_generations=list(generations.values()),
+                            **({"allowed_input_ids": input_scope[req.id]} if input_scope[req.id] is not None else {}),
                         )
                     except (ApiException, RpcError, StorageUnavailableError, sqlite3.Error,
                             RuntimeError, OSError, ValueError, TypeError, KeyError):
@@ -471,34 +515,91 @@ class Slice3Retriever:
                         return [], "dense_failed"
                     finally:
                         dense_ms += (monotonic() - started) * 1000.0
-                    valid = [hit for hit in hits if hit.document in generations and valid_dense_hit(hit)]
+                    valid = [hit for hit in hits if hit.document in generations and valid_dense_hit(hit)
+                             and (input_scope[req.id] is None or hit.input_id in input_scope[req.id])]
                     if not valid:
                         return [], "dense_insufficient" if hits else "dense_empty"
                     return valid, "dense_insufficient" if len(generations) < len(scope_keys) else None
 
                 def record_hits(req: Requirement, hits: Sequence[SearchHit]) -> None:
+                    # An authoritative pass replaces the per-requirement rank,
+                    # rather than hiding the lexical/wider result behind earlier
+                    # Dense or soft-shortlist entries.
+                    for key in tuple(ranked):
+                        if key[0] == req.id:
+                            ranked.pop(key)
                     for hit in hits:
-                        doc_id = pdfs[hit.document][0].document_id
+                        doc_id = eligible[hit.document][0].document_id
+                        ranked_documents.add(doc_id)
                         key = (req.id, doc_id, hit.input_id)
-                        ranked.setdefault(
-                            key,
-                            CandidateHit(requirement_id=req.id, document_id=doc_id, input_id=hit.input_id),
-                        )
-                def hydrate_round(reqs: Sequence[Requirement], lists: Sequence[Sequence[SearchHit]]) -> None:
-                    for row in zip_longest(*lists):
-                        for req, hit in zip(reqs, row, strict=True):
-                            if hit is not None:
-                                process_hits(req, (hit,), seen[req.id])
+                        ranked.setdefault(key, CandidateHit(requirement_id=req.id, document_id=doc_id,
+                                                            input_id=hit.input_id))
 
-                def run_pass(reqs: Sequence[Requirement], scopes: dict[str, Sequence[str]]) -> None:
-                    lists: list[list[SearchHit]] = []
+                def hydrate_round(reqs: Sequence[Requirement], lists: Sequence[Sequence[SearchHit]], *,
+                                  cap: int | None = None,
+                                  probes: dict[str, list[HydratedEvidence]] | None = None) -> None:
+                    original_limit = budget.limit
+                    staged = cap is not None and cap < original_limit
+                    if staged:
+                        budget.limit = cap
+                    probe_seen = {req.id: set() for req in reqs}
+                    try:
+                        for row in zip_longest(*lists):
+                            for req, hit in zip(reqs, row, strict=True):
+                                if hit is not None:
+                                    process_hits(req, (hit,), seen[req.id] if probes is None else probe_seen[req.id],
+                                                 target=None if probes is None else probes[req.id],
+                                                 staged=staged)
+                    finally:
+                        budget.limit = original_limit
+
+                def compatible_dense(req: Requirement, lexical_hits: Sequence[LexicalSearchHit],
+                                     dense_hits: Sequence[DenseIndexSearchHit]) -> list[DenseIndexSearchHit]:
+                    lexical_by_input = {(hit.document, hit.input_id): hit for hit in lexical_hits}
+                    return [
+                        hit for hit in dense_hits
+                        if (req.id, hit.document, hit.input_id) not in rejected_dense
+                        and ((lex := lexical_by_input.get((hit.document, hit.input_id))) is None
+                             or (hit.payload_sha256, hit.original_content_sha256, hit.page_refs,
+                                 hit.evidence_type, hit.text)
+                             == (lex.payload_sha256, lex.original_content_sha256, lex.page_refs,
+                                 lex.evidence_type, lex.text))
+                    ]
+
+                def fallback_merge(bm25_hits: list[LexicalSearchHit],
+                                   dense_hits: list[DenseIndexSearchHit], limit: int) -> list[SearchHit]:
+                    # Ordinary RRF rewards overlap. When many topical decoys
+                    # appear in both lists, they can otherwise crowd out even
+                    # lexical rank one. Preserve each route's strongest real
+                    # candidate, then fill the remaining budget by equal RRF.
+                    lex_by_key = {(h.document, h.input_id): h for h in bm25_hits}
+                    heads: list[SearchHit] = list(bm25_hits[:1])
+                    if dense_hits:
+                        dense_head = dense_hits[0]
+                        heads.append(lex_by_key.get((dense_head.document, dense_head.input_id), dense_head))
+                    merged = []
+                    keys = set()
+                    for hit in (*heads, *rrf_fuse(bm25_hits, dense_hits, limit=limit)):
+                        key = (hit.document, hit.input_id)
+                        if key not in keys:
+                            merged.append(hit)
+                            keys.add(key)
+                        if len(merged) == limit:
+                            break
+                    return merged
+
+                def run_pass(reqs: Sequence[Requirement], scopes: dict[str, Sequence[str]],
+                             *, pass_limit: int | None = None) -> None:
+                    top_k = 12
+                    lists: dict[str, list[SearchHit]] = {}
                     dense_checks: dict[str, tuple[list[DenseIndexSearchHit], str | None]] = {}
                     fused_with_lexical: set[str] = set()
+                    probe_reqs: list[Requirement] = []
                     for req in reqs:
                         route = decision_by_req[req.id].effective_route
                         scope = scopes[req.id]
                         hits: list[SearchHit] = []
-                        if route == "bm25":
+                        if route in ("bm25","dataset_discovery_only"):
                             hits = list(search_bm25(req, scope))
                         elif route == "canonical":
                             hits = list(search_canonical(req, scope))
@@ -509,68 +610,101 @@ class Slice3Retriever:
                                     lexical_fallback_reqs.add(req.id)
                                     fallback_reasons.setdefault(req.id, []).append(failure or "dense_insufficient")
                                 bm25_hits = search_bm25(req, scope)
-                                # An overlapping lexical hit cannot validate conflicting Dense metadata.
-                                lexical_by_input = {(hit.document, hit.input_id): hit for hit in bm25_hits}
-                                dense_hits = [
-                                    hit for hit in dense_hits
-                                    if (lex := lexical_by_input.get((hit.document, hit.input_id))) is None
-                                    or (hit.payload_sha256, hit.original_content_sha256, hit.page_refs,
-                                        hit.evidence_type, hit.text)
-                                    == (lex.payload_sha256, lex.original_content_sha256, lex.page_refs,
-                                        lex.evidence_type, lex.text)
-                                ]
+                                dense_hits = compatible_dense(req, bm25_hits, dense_hits)
                                 if bm25_hits and dense_hits:
                                     fused_with_lexical.add(req.id)
-                                hits = rrf_fuse(bm25_hits, dense_hits, limit=12, weights=request.experimental_rrf_weights)
+                                hits = rrf_fuse(bm25_hits, dense_hits, limit=top_k,
+                                                weights=request.experimental_rrf_weights)
                             else:
                                 hits = list(dense_hits)
+                                if any(k in gen_map for k in scope):
+                                    probe_reqs.append(req)
                             dense_checks[req.id] = (dense_hits, failure)
+                        lists[req.id] = hits
                         record_hits(req, hits)
-                        lists.append(hits)
-                    hydrate_round(reqs, lists)
 
-                    # Check source binding for all questions. Literal requirements also have a
-                    # deterministic support check that can establish a missing role.
-                    retry_reqs: list[Requirement] = []
-                    retry_hits: list[list[LexicalSearchHit]] = []
+                    # Source binding is checked on a bounded Dense probe before
+                    # spending the remaining hydration allowance. Missing
+                    # deterministic support is not an embedding/index failure.
+                    probes: dict[str, list[HydratedEvidence]] = {req.id: [] for req in probe_reqs}
+                    if probe_reqs:
+                        ceiling = budget.limit if pass_limit is None else pass_limit
+                        remaining = max(0, ceiling - len(budget.anchors))
+                        probe_cap = len(budget.anchors) + remaining // 2
+                        if probe_cap > len(budget.anchors):
+                            hydrate_round(probe_reqs, [lists[req.id][:top_k // 2] for req in probe_reqs],
+                                          cap=probe_cap, probes=probes)
+                        for req in probe_reqs:
+                            dense_hits, failure = dense_checks[req.id]
+                            bound = probes[req.id]
+                            support_failure = None
+                            if dense_hits and not bound:
+                                support_failure = ("dense_probe_budget_limited" if probe_cap <= len(budget.anchors)
+                                                   else "dense_hydration_missing")
+                            elif bound and req.planning_reason is None and not any(verify_claim(req, ev) for ev in bound):
+                                support_failure = "dense_claim_support_missing"
+                            if not bound or support_failure:
+                                failure = failure or "dense_insufficient"
+                            if failure:
+                                fallback_reasons.setdefault(req.id, []).append(failure)
+                                if support_failure:
+                                    fallback_reasons[req.id].append(support_failure)
+                                lexical_fallback_reqs.add(req.id)
+                                bm25_hits = search_bm25(req, scopes[req.id])
+                                dense_hits = compatible_dense(req, bm25_hits, dense_hits)
+                                lists[req.id] = fallback_merge(bm25_hits, dense_hits, top_k)
+                                dense_checks[req.id] = (dense_hits, failure)
+                            else:
+                                lists[req.id] = compatible_dense(req, (), dense_hits)
+                                dense_checks[req.id] = (lists[req.id], failure)
+                            record_hits(req, lists[req.id])
+
+                    # Rank first, then hydrate round-robin. Probe observations
+                    # are never delivered as a claim and use the same global
+                    # anchor set; rehydrating the same anchor does not re-charge it.
+                    for req in reqs:
+                        final_hits[req.id] = lists[req.id]
+                    hydrate_round(reqs, [lists[req.id] for req in reqs], cap=pass_limit)
                     for req in reqs:
                         if req.id not in dense_checks:
                             continue
                         dense_hits, failure = dense_checks[req.id]
                         dense_inputs = {(pdfs[hit.document][0].document_id, hit.input_id) for hit in dense_hits}
-                        bound = [
-                            ev for ev in verified[req.id] if (ev.document_id, ev.input_id) in dense_inputs
-                        ]
+                        bound = [ev for ev in verified[req.id] if (ev.document_id, ev.input_id) in dense_inputs]
                         if bound:
                             used_dense.add(req.id)
                             if req.id in fused_with_lexical:
                                 fused.add(req.id)
-                        if not bound or (
-                            req.planning_reason is None and not any(verify_claim(req, ev) for ev in bound)
-                        ):
-                            failure = failure or "dense_insufficient"
-                        if failure:
-                            fallback_reasons.setdefault(req.id, []).append(failure)
-                            if decision_by_req[req.id].effective_route == "dense" and any(k in gen_map for k in scopes[req.id]):
-                                lexical_fallback_reqs.add(req.id)
-                                hits = search_bm25(req, scopes[req.id])
-                                record_hits(req, hits)
-                                retry_reqs.append(req)
-                                retry_hits.append(hits)
-                            elif not bound and any(k in gen_map for k in scopes[req.id]):
-                                lexical_fallback_reqs.add(req.id)
-                    hydrate_round(retry_reqs, retry_hits)
+                        if req.id not in probes:
+                            support_failure = None
+                            if dense_hits and not bound:
+                                support_failure = "dense_hydration_missing"
+                            elif bound and req.planning_reason is None and not any(verify_claim(req, ev) for ev in bound):
+                                support_failure = "dense_claim_support_missing"
+                            if support_failure or not bound or failure:
+                                fallback_reasons.setdefault(req.id, []).append(failure or "dense_insufficient")
+                                if support_failure:
+                                    fallback_reasons[req.id].append(support_failure)
+                                if not bound and any(k in gen_map for k in scopes[req.id]):
+                                    lexical_fallback_reqs.add(req.id)
 
-                all_keys = sorted(pdfs.keys(), key=lambda k: pdfs[k][0].document_id)
+                all_keys = sorted(eligible.keys(), key=lambda k: eligible[k][0].document_id)
                 scoped: dict[str, Sequence[str]] = {
                     req.id: (
                         all_keys
                         if self.disable_soft_discovery
-                        else ([k for k in soft_by_req.get(req.id, ()) if k in pdfs] or all_keys)
+                        else ([k for k in soft_by_req.get(req.id, ()) if k in eligible] or all_keys)
                     )
                     for req in active
                 }
-                run_pass(active, scoped)
+                first_pass_document_ids.update({
+                    rid: tuple(eligible[key][0].document_id for key in keys)
+                    for rid, keys in scoped.items()
+                })
+                # Reserve half the global anchor allowance for an authorized
+                # wider pass, only when the map actually narrowed a requirement.
+                may_widen = any(set(keys) != set(all_keys) for keys in scoped.values())
+                run_pass(active, scoped, pass_limit=budget.limit // 2 if may_widen else None)
 
                 initial_claims = {
                     req.id: [
@@ -587,9 +721,23 @@ class Slice3Retriever:
                 ]
                 if wider and not budget.exhausted:
                     fallback_used = True
+                    wider_pass_document_ids.update({
+                        req.id: tuple(eligible[key][0].document_id for key in all_keys)
+                        for req in wider
+                    })
                     run_pass(wider, {req.id: all_keys for req in wider})
                 elif wider:
                     budget_blocked.update(req.id for req in wider)
+
+                # Spend unused reserved capacity only after widening has had
+                # its chance. Final ranking also controls the order supplied
+                # to deterministic and semantic evidence selection.
+                if may_widen and not budget.exhausted:
+                    hydrate_round(active, [final_hits.get(req.id, ()) for req in active])
+                rank_order = {key: index for index, key in enumerate(ranked)}
+                for req in active:
+                    verified[req.id].sort(key=lambda ev: rank_order.get(
+                        (req.id, ev.document_id, ev.input_id), len(rank_order)))
 
                 claims = {
                     req.id: [claim for ev in verified[req.id]
@@ -627,7 +775,7 @@ class Slice3Retriever:
                     ev for r in plan.requirements if coverage_by_id[r.id].status == "supported"
                     for ev in evidence_by_id.get(r.id, ())
                 )
-                contributing = {hit.document_id for hit in ranked.values()} | {ev.document_id for ev in evidence}
+                contributing = ranked_documents | {ev.document_id for ev in evidence}
                 dependencies = tuple(p for p in pointers if p.document_id in contributing)
                 if dependencies and not self._deliverable(auth, dependencies):
                     return make_result("unavailable", reason="publication_changed")

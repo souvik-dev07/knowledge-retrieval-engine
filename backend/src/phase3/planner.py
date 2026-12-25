@@ -85,6 +85,15 @@ def validate_dag(requirements: Sequence[Requirement]) -> tuple[str, ...]:
 
 def _classify_kind(text: str) -> RequirementKind:
     low = text.casefold()
+    # Digits in model names or descriptive quantities do not make causal
+    # questions exact lookups. Preserve explicit identifiers and references.
+    if (
+        _classify_intent(text) == "cause"
+        and not _STRICT_ID_RE.search(text)
+        and not re.search(r'["“”]', text)
+        and "table" not in low and "figure" not in low
+    ):
+        return "narrative"
     if any(ch.isdigit() for ch in text) or "table" in low or "figure" in low:
         return "lookup"
     return "narrative"
@@ -96,6 +105,12 @@ def _classify_intent(text: str) -> RequirementIntent:
         return "action"
     if re.match(r"^(?:why\b|what happened\b|what causes?\b|what caused\b|how does\b)", low):
         return "cause"
+    # A metric word in the named subject does not make a location, person,
+    # or purpose question a request for a number.
+    if re.match(r"^(?:(?:at|in|on|under|from|by|for|with)\s+)?(?:who|where|when)\b", low):
+        return "lookup"
+    if re.match(r"^what (?:is|are) (?:the )?(?:purpose|role|function|meaning|definition|(?:operating )?principle)\s+of\b", low):
+        return "definition"
     if re.match(r"^(?:how many|how much)\b", low) or re.search(
         r"\b(?:timeout|rate|percent|percentage|level|concentration|median|average|count|total|score)\b", low
     ):
@@ -107,8 +122,16 @@ def _classify_intent(text: str) -> RequirementIntent:
     return "lookup"
 
 
+def _single_named_subject(text: str) -> str | None:
+    """A one-word proper subject in an explicit question is not automatically ambiguous."""
+    m=re.fullmatch(r"(?i:who|what|where)\s+(?i:is|was|are|were)\s+([A-Z][\w'’-]{2,})[?.]?",text.strip())
+    return m[1] if m else None
+
+
 def _extract_entities(text: str) -> tuple[str, ...]:
     found: list[str] = []
+    if subject := _single_named_subject(text):
+        found.append(subject)
     for m in _STRICT_ID_RE.finditer(text):
         val = m.group(0).strip(".,;:")
         if val and val not in found:
@@ -180,7 +203,7 @@ def decompose_query(
             reason = "ambiguous_requirement"
         elif re.match(r"^(?:sum|average|count|calculate|total|aggregate|group by|list all)\b", text, re.I):
             reason = "unsupported_execution"
-        elif len(terms) == 1 and not text.startswith(('"', "“")):
+        elif len(terms) == 1 and not text.startswith(('"', "“")) and _single_named_subject(text) is None:
             reason = "ambiguous_requirement"
         entities = _extract_entities(text)
         qualifiers = _extract_qualifiers(text)

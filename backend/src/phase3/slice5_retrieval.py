@@ -16,15 +16,19 @@ from phase2.indexing.lexical_store import BM25LexicalIndexStore
 from phase2.indexing.store import QdrantDenseIndexStore
 from phase2.knowledge_map import KnowledgeMapStore
 from phase2.pipeline import PublicationCommitStore
-from phase2.pipeline.contracts import CommitPointer, WorkspaceSnapshot
+from phase2.pipeline.contracts import CommitPointer, WorkspaceSnapshot, CorruptedArtifactError
 from src.db.workspace_boundary_repo import WorkspaceBoundaryRepositoryBase
 from src.schemas.contracts.boundary import StorageUnavailableError
 from src.schemas.contracts.envelope import TrustedAuthContext
 
 from .context_packet import build_context_packet
+from .structured_citations import selected_pdf_citations
+from .source_local_proof import validate_source_local_proof
 from .contracts import QueryPlan, RequirementCoverage, Slice3Telemetry
 from .embedding_seam import QueryEmbedder, SavedVectorQueryEmbedder, TitanQueryEmbedder
 from .planner import decompose_query
+from .semantic_verifier import BoundedSemanticVerifier, select_semantic_candidate
+from .support_question_guards import semantic_fallback_eligible
 from .slice4_retrieval import Slice4QueryRequest, Slice4QueryResult, Slice4Retriever
 from .synthesis import SynthesisOutcome, build_claim_atoms, full_request_bound, render_answer, synthesize_narrative_claims
 from .synthesis_contracts import (
@@ -56,6 +60,7 @@ class Slice5Retriever:
         query_budget: Usage | None = None,
         query_deadline_s: float = DEFAULT_QUERY_DEADLINE_S,
         semantic_verifier: Any | None = None,
+        separate_semantic_query_budget: Usage | None = None,
     ) -> None:
         if not isfinite(query_deadline_s) or not 0 < query_deadline_s <= DEFAULT_QUERY_DEADLINE_S:
             raise ValueError("Query deadline must be positive and at most eight seconds")
@@ -68,6 +73,7 @@ class Slice5Retriever:
         embedding_ledger = embedder.ledger if isinstance(embedder, TitanQueryEmbedder) else None
         self.ledger = ledger or embedding_ledger or UsageLedger()
         self.query_budget = query_budget
+        self.separate_semantic_query_budget = separate_semantic_query_budget
         self.query_deadline_s = query_deadline_s
         if isinstance(embedder, TitanQueryEmbedder):
             embedder = embedder.with_shared_query_budget(self.ledger, query_budget)
@@ -75,6 +81,31 @@ class Slice5Retriever:
             commits, knowledge, lexical, boundary, dense=dense, dense_config=dense_config, embedder=embedder,
             dataset_provider=dataset_provider,
         )
+
+    def _semantic_parent_scope(self, scope: Scope) -> tuple[Scope | None, str | None]:
+        """Bind each semantic query to an immutable account on its actual ledger.
+
+        Production shares one ledger with Titan. Independently budgeted providers
+        may use separate ledgers ONLY with explicit per-query and global caps.
+        The original ledger, including confirmed, pending and uncertain charges,
+        stays authoritative; never configure/reset a global budget here.
+        """
+        if self.semantic_verifier is None:
+            return None, None
+        sem_ledger = getattr(self.semantic_verifier, "_ledger", None)
+        if sem_ledger is self.ledger:
+            return scope, None
+        if (not isinstance(self.semantic_verifier, BoundedSemanticVerifier)
+                or not isinstance(sem_ledger, UsageLedger)
+                or self.separate_semantic_query_budget is None):
+            return None, "separate_semantic_query_budget_required"
+        if self.ledger.global_snapshot() is None or sem_ledger.global_snapshot() is None:
+            return None, "separate_provider_global_budget_required"
+        try:
+            sem_ledger.configure(scope, self.separate_semantic_query_budget)
+        except ValueError:
+            return None, "semantic_query_budget_conflict"
+        return scope, None
 
     def execute(
         self, auth: TrustedAuthContext, request: Slice5QueryRequest, *, query_id: str | None = None,
@@ -152,6 +183,8 @@ class Slice5Retriever:
                 ):
                     return False
         citations = (*result.citations, *(c for ev in (*result.evidence, *result.claim_evidence) for c in ev.citations))
+        if not all(validate_source_local_proof(ev) for ev in result.claim_evidence):
+            return False
         for citation in citations:
             pointer = by_doc.get(citation.document_id)
             if pointer is None or (
@@ -184,8 +217,11 @@ class Slice5Retriever:
             except ValueError:
                 budget_error = "query_budget_conflict"
 
+        semantic_parent_scope, semantic_budget_error = (
+            self._semantic_parent_scope(scope) if budget_error is None else (None, budget_error)
+        )
         optional_synthesis = request.allow_synthesis and self.model is not None
-        can_reserve_time = optional_synthesis and budget_error is None and monotonic() + FINISHING_RESERVE_S < deadline
+        can_reserve_time = (optional_synthesis or semantic_parent_scope is not None) and budget_error is None and monotonic() + FINISHING_RESERVE_S < deadline
         retrieval_deadline = deadline - (FINISHING_RESERVE_S if can_reserve_time else 0)
         result = self._slice4._execute(
             auth, Slice4QueryRequest(
@@ -201,6 +237,7 @@ class Slice5Retriever:
         sem_confirmed = Usage()
         sem_uncertain = Usage()
         sem_ms = 0.0
+        semantic_decisions: dict[str,dict[str,str]] = {}
         if (
             self.semantic_verifier is not None
             and budget_error is None
@@ -214,32 +251,33 @@ class Slice5Retriever:
             updated_cov = dict(cov_by_id)
             for req_id, cov in cov_by_id.items():
                 req = req_by_id.get(req_id)
-                if req is None or cov.status == "supported" or req.kind != "narrative" or req.planning_reason is not None:
+                if req is None or cov.status == "supported" or not semantic_fallback_eligible(req):
                     continue
-                for cand in result.evidence:
-                    if cand.requirement_id != req_id:
-                        continue
-                    parent_scope = (
-                        scope
-                        if budget_error is None and getattr(self.semantic_verifier, "_ledger", None) is self.ledger
-                        else None
-                    )
-                    v_ev, verdict, c_u, u_u, s_ms = self.semantic_verifier.verify_with_telemetry(
-                        req, cand, workspace, deadline=deadline, parent_scope=parent_scope,
-                    )
-                    sem_confirmed = sem_confirmed + c_u
-                    sem_uncertain = sem_uncertain + u_u
-                    sem_ms += s_ms
-                    if verdict == "supported" and v_ev is not None:
-                        extra_claims.append(v_ev)
-                        extra_citations.extend(v_ev.citations)
-                        updated_cov[req_id] = cov.model_copy(update={
-                            "status": "supported",
-                            "evidence_ids": (f"{v_ev.document_id}:{v_ev.evidence_id}",),
-                            "reason": None,
-                        })
-                        break
-                    break
+                cand = select_semantic_candidate(req, result.evidence)
+                if cand is None:
+                    continue
+                if semantic_parent_scope is None:
+                    semantic_decisions[req_id] = {
+                        "verdict": "insufficient", "reason": semantic_budget_error or "semantic_query_budget_required",
+                    }
+                    continue
+                diagnostic: dict[str,str] = {}
+                pool_kwargs={"candidate_pool": result.evidence, "diagnostics": diagnostic} if isinstance(self.semantic_verifier,BoundedSemanticVerifier) else {}
+                v_ev, verdict, c_u, u_u, s_ms = self.semantic_verifier.verify_with_telemetry(
+                    req, cand, workspace, deadline=deadline-DELIVERY_RESERVE_S, parent_scope=semantic_parent_scope, **pool_kwargs,
+                )
+                semantic_decisions[req_id]={"verdict":verdict,**diagnostic}
+                sem_confirmed = sem_confirmed + c_u
+                sem_uncertain = sem_uncertain + u_u
+                sem_ms += s_ms
+                if verdict == "supported" and v_ev is not None:
+                    extra_claims.append(v_ev)
+                    extra_citations.extend(v_ev.citations)
+                    updated_cov[req_id] = cov.model_copy(update={
+                        "status": "supported",
+                        "evidence_ids": (f"{v_ev.document_id}:{v_ev.evidence_id}",),
+                        "reason": None,
+                    })
             claim_evidence = tuple(extra_claims)
             raw_coverage = tuple(updated_cov[c.requirement_id] for c in raw_coverage)
             result = result.model_copy(update={
@@ -247,7 +285,17 @@ class Slice5Retriever:
                 "citations": tuple(extra_citations),
             })
 
-        claims = build_claim_atoms(result.plan, claim_evidence, result.structured_results, raw_coverage)
+        structured_refs = {}
+        if result.status != "unavailable":
+            try:
+                structured_refs=selected_pdf_citations(self.commits,result._delivery_pointers,
+                                                       result.structured_results,deadline)
+                added=tuple(c for refs in structured_refs.values() for c in refs)
+                result=result.model_copy(update={"citations": tuple({c.citation_id:c for c in (*result.citations,*added)}.values())})
+            except (CorruptedArtifactError, *_AUTHORITY_ERRORS):
+                result=result.model_copy(update={"status":"unavailable","reason":"structured_citation_unavailable"})
+        claims = build_claim_atoms(result.plan, claim_evidence, result.structured_results, raw_coverage,
+                                  structured_citations=structured_refs)
         backed = {claim.requirement_id for claim in claims}
         coverage = tuple(
             entry if entry.status != "supported" or entry.requirement_id in backed else entry.model_copy(update={
@@ -327,6 +375,7 @@ class Slice5Retriever:
             synthesis_input_tokens=synth.confirmed.input_tokens, synthesis_output_tokens=synth.confirmed.output_tokens,
             synthesis_cost_usd=str(synth.confirmed.cost_usd), synthesis_cost_uncertain=bool(synth.uncertain.calls),
             synthesis_confirmed=synth.confirmed, synthesis_uncertain=synth.uncertain,
+            semantic_decisions=semantic_decisions,
             semantic_calls=sem_confirmed.calls + sem_uncertain.calls,
             semantic_ms=round(sem_ms, 3),
             semantic_input_tokens=sem_confirmed.input_tokens,

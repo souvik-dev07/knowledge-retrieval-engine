@@ -179,3 +179,22 @@ def test_panel_discovery_uses_source_caption_after_heading_demotion(monkeypatch,
     assert len(tables) == count
     if tables:
         assert [cell["text"] for cell in tables[0]["rows"][-1]] == ["102", "103", "104", "105", "106"]
+
+
+def test_verified_multiline_panel_caption_links_only_aligned_same_header_group():
+    from phase1.repair.structure.panel_tables import _matches_positioned_caption, associate_panel_captions
+    from phase1.repair.structure.layout import SourceText
+    caption={"id":"caption","type":"paragraph","content":"Annual measures table","page":1,"bbox":[10,160,70,190]}
+    words=(SourceText("Annual",10,12,25,9),SourceText("measures",10,23,35,9),SourceText("table",48,23,19,9))
+    assert _matches_positioned_caption(caption,words,200)
+    a={"id":"a","type":"table","page":1,"bbox":[10,65,90,150],"headers":["Label","Value"],"grid_verified":True}
+    b={"id":"b","type":"table","page":1,"bbox":[100,70,180,150],"headers":["Label","Value"],"grid_verified":True}
+    unrelated={"id":"c","type":"table","page":1,"bbox":[100,5,180,50],"headers":["Other","Value"],"grid_verified":True}
+    associate_panel_captions([a,b,unrelated],[caption])
+    assert a["caption_id"]==b["caption_id"]=="caption"
+    assert "caption_id" not in unrelated
+    assert caption["type"]=="caption"
+    other={**caption,"id":"competing","type":"paragraph","bbox":[100,160,160,190]}
+    for panel in (a,b):panel.pop("caption_id")
+    associate_panel_captions([a,b],[caption,other])
+    assert "caption_id" not in a and "caption_id" not in b

@@ -308,7 +308,7 @@ def test_orchestrator_fresh_output_reaches_chunking_with_missing_page(tmp_path, 
 
         def extract_pdf(self, **_options):
             return ODLExtractionResult("fixture", "First page.\n", [
-                {"id": 1, "type": "paragraph", "content": "First page.", "page number": 1},
+                {"id": 1, "type": "paragraph", "content": "First page.", "page number": 1, "bounding box": fixture_bbox},
             ], [], {}, {"reported_page_count": 2}, incomplete=True,
                 incomplete_reasons=("incomplete_page_coverage",))
 
@@ -322,6 +322,9 @@ def test_orchestrator_fresh_output_reaches_chunking_with_missing_page(tmp_path, 
     writer = PdfWriter()
     writer.add_blank_page(612, 792)
     writer.write(source)
+    from tests.phase_one.synthetic_pdf_source import add_printed_text, source_box
+    add_printed_text(source,{1:[("First page.",72,720,12)]})
+    fixture_bbox=source_box(source,1,"First page.")
     result = orchestration.process_document(
         source, output_dir=tmp_path / "output", workspace_id="fixture",
         aws_client=None, upload_service=None, bedrock_factory=no_cloud, budget=budget,

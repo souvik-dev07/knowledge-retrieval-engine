@@ -17,10 +17,10 @@ from src.schemas.contracts.envelope import TrustedAuthContext
 from tests.phase_three.test_remediation5_production_integration import _MemoryCache, _make_test_app
 
 
-def _minimal_pdf_bytes(text: str) -> bytes:
+def _minimal_pdf_bytes(text: str, font_size: int=12) -> bytes:
     """Build a minimal valid single-page PDF containing extractable text."""
     escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    stream = f"BT /F1 12 Tf 72 720 Td ({escaped}) Tj ET".encode("latin-1")
+    stream = f"BT /F1 {font_size} Tf 72 720 Td ({escaped}) Tj ET".encode("latin-1")
     objs = [
         b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
         b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
@@ -94,13 +94,13 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
             req = json.loads(Payload.decode("utf-8"))
             doc_req = req["documents"][0]
             assert doc_req["s3_bucket"] and doc_req["s3_key"] and doc_req["document_id"]
-            text = "Sliding window attention bounds KV cache memory during long sequence decoding."
+            text = "Sliding window attention uses eviction of expired tokens to bound KV cache memory during decoding."
             out = {
                 "results": [{
                     "document_id": doc_req["document_id"],
                     "status": "success",
                     "markdown": text + "\n",
-                    "elements": [{"id": "el-1", "type": "paragraph", "page number": 1, "content": text}],
+                    "elements": [{"id": "el-1", "type": "paragraph", "page number": 1, "content": text, "bounding box": fixture_bbox}],
                     "image_s3_keys": [],
                     "page_metadata": {"pages": [{"page": 1}]},
                 }]
@@ -127,9 +127,12 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
     monkeypatch.setattr(svc, "aws_client", fake_aws)
     client = TestClient(app)
 
-    pdf_bytes = _minimal_pdf_bytes(
-        "Sliding window attention bounds KV cache memory during long sequence decoding."
-    )
+    fixture_text="Sliding window attention uses eviction of expired tokens to bound KV cache memory during decoding."
+    pdf_bytes = _minimal_pdf_bytes(fixture_text,font_size=9)
+    source_path=tmp_path/"actual-odl-source.pdf"
+    source_path.write_bytes(pdf_bytes)
+    from tests.phase_one.synthetic_pdf_source import source_box
+    fixture_bbox=source_box(source_path,1,fixture_text)
     up = client.post(
         "/api/v1/workspaces/ws_alice/documents",
         files=[("files", ("architecture.pdf", pdf_bytes, "application/pdf"))],
@@ -149,6 +152,8 @@ def test_http_pdf_upload_reaches_phase2_commit_and_phase3_query(
     finally:
         commits.close()
 
+    # The fixture explicitly states the mechanism, not just the claimed outcome.
+    # The formerly circular source is retained separately as an abstention test.
     # Query via HTTP and verify grounded NL answer + PDF page citation
     q_resp = client.post(
         "/api/v1/workspaces/ws_alice/query",

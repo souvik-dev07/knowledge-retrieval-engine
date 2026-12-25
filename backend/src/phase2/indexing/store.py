@@ -33,6 +33,7 @@ def _build_filter(
     evidence_type: str | None = None,
     index_generation: str | None = None,
     active_generations: list[str] | None = None,
+    allowed_input_ids: frozenset[str] | None = None,
 ) -> qmodels.Filter:
     if not workspace_id:
         raise ValueError("workspace_id is required for dense index operations")
@@ -47,6 +48,8 @@ def _build_filter(
         must.append(qmodels.FieldCondition(key="index_generation", match=qmodels.MatchValue(value=index_generation)))
     elif active_generations is not None:
         must.append(qmodels.FieldCondition(key="index_generation", match=qmodels.MatchAny(any=active_generations)))
+    if allowed_input_ids is not None:
+        must.append(qmodels.FieldCondition(key="input_id", match=qmodels.MatchAny(any=sorted(allowed_input_ids))))
     return qmodels.Filter(must=must)
 
 
@@ -327,6 +330,7 @@ class QdrantDenseIndexStore:
         document: str | None = None,
         evidence_type: str | None = None,
         allowed_generations: list[str] | None = None,
+        allowed_input_ids: frozenset[str] | None = None,
     ) -> list[DenseIndexSearchHit]:
         """Run cosine search strictly restricted to authorized active or committed generations."""
         with self._client_lock:
@@ -337,13 +341,14 @@ class QdrantDenseIndexStore:
                 if allowed_generations is not None
                 else self.get_workspace_active_generations(workspace_id, document=document)
             )
-            if not active_gens:
+            if not active_gens or allowed_input_ids == frozenset():
                 return []
             flt = _build_filter(
                 workspace_id,
                 document=document,
                 evidence_type=evidence_type,
                 active_generations=active_gens,
+                allowed_input_ids=allowed_input_ids,
             )
             res = self.client.query_points(
                 collection_name=config.collection_name,

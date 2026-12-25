@@ -90,6 +90,7 @@ class Slice5Telemetry(BaseModel, frozen=True):
     synthesis_cost_uncertain: bool = False
     synthesis_confirmed: Usage = Field(default_factory=Usage)
     synthesis_uncertain: Usage = Field(default_factory=Usage)
+    semantic_decisions: dict[str, dict[str, str]] = Field(default_factory=dict)
     semantic_calls: int = 0
     semantic_ms: float = 0.0
     semantic_input_tokens: int = 0

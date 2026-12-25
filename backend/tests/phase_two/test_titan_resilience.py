@@ -309,3 +309,24 @@ def test_single_absolute_workspace_deadline_enforced_across_documents(tmp_path):
     )
     assert rep.total_documents == 0
     assert rep.calls_attempted == 0
+
+def test_missing_credentials_is_not_dispatched_or_retried(tmp_path):
+    from botocore.exceptions import NoCredentialsError
+    class CredentialFailure:
+        attempts=0
+        def invoke_model(self, **kw):
+            self.attempts+=1
+            raise NoCredentialsError()
+    aws=CredentialFailure()
+    cfg=TitanEmbeddingConfig(max_attempts=3,max_concurrent=1,requests_per_minute=None,min_interval_s=0.0)
+    doc=_make_synthetic_doc(tmp_path/"doc","source",
+        "The laboratory measured the temperature using a calibrated instrument. The measurements were retained in the facility record.")
+    ledger=UsageLedger()
+    budget=Usage(calls=5,input_tokens=10000,cost_usd=Decimal(".01"))
+    ledger.configure_global(budget)
+    result=embed_document(doc,workspace_id="ws-res",execute=True,config=cfg,
+        client=TitanEmbeddingClient(aws,config=cfg),ledger=ledger,
+        global_budget=budget,doc_budget=budget,cache_path=tmp_path/"cache.json",readiness_dir=tmp_path/"readiness")
+    assert result.failed_count==1 and result.uncertain_calls==0 and aws.attempts==1
+    snap=ledger.global_snapshot()
+    assert snap.confirmed.calls==snap.uncertain.calls==snap.reserved.calls==0

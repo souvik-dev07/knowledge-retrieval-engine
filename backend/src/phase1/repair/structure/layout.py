@@ -39,6 +39,7 @@ class TableCell:
     text: str
     colspan: int = 1
     rowspan: int = 1
+    bbox: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +51,7 @@ class SourceTable:
     header_rows: tuple[tuple[TableCell, ...], ...] = ()
     bbox: tuple[float, float, float, float] | None = None
     caption: str | None = None
+    context_labels: tuple[str, ...] = ()
 
     def matches_extraction(self, text: str) -> bool:
         """Require the entire extracted span to agree with the positioned source grid."""

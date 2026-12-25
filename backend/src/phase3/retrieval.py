@@ -36,7 +36,7 @@ from .discovery import discover_candidates
 from .exact_evidence import CitationRef
 from .hydration import CanonicalDocumentReader, HydrationBudget
 from .planner import can_discover, decompose_query
-from .support import measurement, requested_phrase, verify_claim
+from .support import table_row_fact, measurement, requested_phrase, verify_claim
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +61,15 @@ def _operand_coverage(req, found, missing):
     if not found:
         return _coverage(req, *missing), ()
     if asked is None:
+        table_values={}
+        for ev in found:
+            for part in ev.passages:
+                if fact:=table_row_fact(req,part):
+                    table_values.setdefault(fact,ev)
+        if len(table_values)>1:
+            # Distinct source table cells answering the same exact request
+            # must not be silently overridden by ranking.
+            return _coverage(req,"conflicting","conflicting_table_values",tuple(table_values.values())),tuple(table_values.values())
         if req.intent == "numeric" and len(found) > 1:
             by_val: dict[tuple[str, str], HydratedEvidence] = {}
             for ev in found:
@@ -90,6 +99,9 @@ def _comparison_coverage(req, coverage, evidence):
         return _coverage(req, "conflicting", "conflicting_comparison_operand")
     if any(coverage[dep].status != "supported" for dep in req.dependencies):
         return _coverage(req, "missing", "missing_comparison_operand")
+    if any(part.proof_scope != "claim" for dep in req.dependencies
+           for ev in evidence.get(dep, ()) for part in ev.passages):
+        return _coverage(req, "unsupported", "literal_fragment_comparison_operand")
     operands = [measurement(evidence[dep][0].text) for dep in req.dependencies]
     if any(value is None for value in operands):
         return _coverage(req, "ambiguous", "comparison_operand_not_typed")

@@ -124,6 +124,7 @@ def bind_source_figures(blocks, page_layout):
                 caption.setdefault("native_caption", caption["content"])
             caption["content"] = source_text
             caption["type"] = "caption"
+            caption["caption_provenance"] = "source_caption_geometry"
             panels = _PANELS.findall(source_text)
             disjoint_pair = len(members) == 2 and _area(_overlap(members[0][0]["bbox"], members[1][0]["bbox"])) == 0
             panel_labels = [text.strip() for _, text in panels] if disjoint_pair and len(panels) == 2 else []

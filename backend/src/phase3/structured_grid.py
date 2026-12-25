@@ -50,6 +50,31 @@ class VerifiedPdfGrid:
     rows: tuple[VerifiedGridRow, ...]
 
 
+def verified_pdf_data_rows(grid: VerifiedPdfGrid, artifact, block_ids: tuple[str,...]):
+    """For exact record selection, exclude only independently bound header rows.
+
+    Positioned grid publications already separate headers from body. A native
+    physical occupancy proof verifies cell content, not a free-form header
+    name: its declared header must equal the first verified physical row.
+    """
+    rows=list(grid.rows)
+    for bid in block_ids:
+        block=artifact.blocks.get(bid)
+        if block is None:return None,"missing_table_block"
+        extra=block.model_extra or {}
+        if extra.get("native_grid_proof")!="physical_cells_and_span_occupancy":continue
+        if extra.get("table_provenance")!="source_positions" or extra.get("grid_verified") is not True:
+            return None,"table_grid_unverified"
+        first=next((row for row in rows if row.block_id==bid),None)
+        declared=extra.get("headers") or []
+        if (first is None or not isinstance(declared,(list,tuple)) or any(not isinstance(h,str) for h in declared)
+                or [c.raw for c in first.cells]!=[" ".join(h.split()) for h in declared]
+                or any(c.is_null for c in first.cells)):
+            return None,"native_table_header_source_unverified"
+        rows.remove(first)
+    return tuple(rows),None
+
+
 def parse_grid_cell(
     raw_text: str,
     *,
@@ -108,6 +133,36 @@ def _cell_text(cell: object) -> str:
     return str(cell).strip()
 
 
+def _data_cell_text(cell: object, *, native_proof: bool) -> str | None:
+    """Use the same direct native child content that Phase 1 and the index attest.
+
+    A missing/unreadable cell is not a null value. Nested children and merged
+    data cells require their own structural proof and remain unsupported here.
+    """
+    if not isinstance(cell, dict):
+        return None if native_proof else _cell_text(cell)
+    for field in ("rowspan", "colspan", "row span", "column span"):
+        if field in cell and (type(cell[field]) is not int or cell[field] != 1):
+            return None
+    if native_proof or "kids" in cell:
+        kids = cell.get("kids")
+        if (not isinstance(kids, list)
+                or any(not isinstance(child, dict) or not isinstance(child.get("content"), str)
+                       or any(child.get(key) for key in ("kids", "list items", "children", "rows", "cells"))
+                       for child in kids)):
+            return None
+        raw = "\n".join(child["content"] for child in kids)
+        top = [cell[key] for key in ("text", "content") if key in cell and cell[key] is not None]
+        if any(not isinstance(value, str) or " ".join(value.split()) != " ".join(raw.split()) for value in top):
+            return None
+        # Only a positive native physical-cell proof authorizes a children-only
+        # value. Legacy grids with already bound explicit text remain usable.
+        if not native_proof and not top:
+            return None
+        return raw
+    return _cell_text(cell)
+
+
 def _extract_block_grid(
     block_dict: dict,
     filename: str,
@@ -117,8 +172,13 @@ def _extract_block_grid(
 ) -> tuple[tuple[str, ...], list[VerifiedGridRow]] | str:
     if block_dict.get("status") != "evidence":
         return "unverified_table_block"
+    if block_dict.get("grid_verified") is not True:
+        return "table_grid_unverified"
     if block_dict.get("grid_coverage", "complete") != "complete" or block_dict.get("grid_complete") is False:
         return "incomplete_table_grid"
+    native_proof = block_dict.get("native_grid_proof") == "physical_cells_and_span_occupancy"
+    if native_proof and block_dict.get("table_provenance") != "source_positions":
+        return "native_table_provenance_mismatch"
     raw_rows = block_dict.get("rows")
     if not isinstance(raw_rows, list) or not raw_rows:
         return "empty_table_grid"
@@ -130,18 +190,42 @@ def _extract_block_grid(
 
     raw_headers = block_dict.get("headers") or ()
     headers = tuple(" ".join(str(h).strip().split()) for h in raw_headers)
-    if not headers or any(not h for h in headers):
+    if not headers:
         return "missing_table_headers"
+    if any(not h for h in headers):
+        if (headers[0] != "" or any(not h for h in headers[1:])
+                or not block_dict.get("unnamed_stub_column") or not block_dict.get("grid_verified")
+                or block_dict.get("table_provenance") != "source_positions"
+                or "Column 1 (unnamed)" in headers[1:]):
+            return "missing_table_headers"
+        # Display-only label for an explicitly verified physical stub column.
+        headers = ("Column 1 (unnamed)", *headers[1:])
 
     default_page = block_dict.get("page")
     if type(default_page) is not int or default_page < 1:
         return "missing_table_page"
 
+    # Physical group headers are not data records. Their indexes may only
+    # be declared for independently verified source-positioned grids, and
+    # the actual source row must be exactly one full-width label.
+    non_data = block_dict.get("non_data_row_numbers", [])
+    if not isinstance(non_data, list) or any(type(i) is not int or not 1 <= i <= len(raw_rows) for i in non_data):
+        return "invalid_table_row_groups"
+    if non_data and (not block_dict.get("grid_verified") or block_dict.get("table_provenance") != "source_positions"
+                     or len(non_data) != len(set(non_data))):
+        return "invalid_table_row_groups"
+    skipped = set(non_data)
     rows: list[VerifiedGridRow] = []
     block_id = str(block_dict.get("id", ""))
     for r_idx, raw_row in enumerate(raw_rows, start=1):
         if deadline is not None and monotonic() >= deadline:
             return "query_deadline_exceeded"
+        if r_idx in skipped:
+            if (not isinstance(raw_row, list) or len(raw_row) != 1
+                    or not isinstance(cell := raw_row[0], dict) or cell.get("colspan") != len(headers)
+                    or cell.get("rowspan", 1) != 1 or not _cell_text(cell)):
+                return "invalid_table_row_groups"
+            continue
         row_num = r_idx
         row_page = default_page
         cells_out: list[GridCellValue] = []
@@ -164,10 +248,12 @@ def _extract_block_grid(
                     if (type(cp) is not int or cp < 1 or type(cr) is not int or type(cc) is not int
                             or cr != row_num or cc != c_idx):
                         return "invalid_table_coordinates"
-                    txt = _cell_text(cell)
+                    txt = _data_cell_text(cell, native_proof=native_proof)
                 else:
                     cr, cc, cp = row_num, c_idx, default_page
-                    txt = _cell_text(cell)
+                    txt = _data_cell_text(cell, native_proof=native_proof)
+                if txt is None:
+                    return "unverified_table_cell_text"
                 if c_idx == 1:
                     row_page = cp
                 if cp != row_page or cp < default_page:
@@ -178,14 +264,16 @@ def _extract_block_grid(
             if len(raw_row) != len(headers):
                 return "table_column_count_mismatch"
             for c_idx, cell in enumerate(raw_row, start=1):
-                txt = _cell_text(cell)
+                txt = _data_cell_text(cell, native_proof=native_proof)
+                if txt is None:
+                    return "unverified_table_cell_text"
                 cells_out.append(parse_grid_cell(txt, row_number=row_num, column_number=c_idx, page_number=default_page))
                 coords.append((row_num, c_idx, default_page))
         else:
             return "invalid_table_row_structure"
-        if rows and (row_num != rows[-1].row_number + 1 or row_page not in (
-            rows[-1].page_number, rows[-1].page_number + 1,
-        )):
+        if rows and (row_num <= rows[-1].row_number
+                     or row_num - rows[-1].row_number - 1 != sum(rows[-1].row_number < i < row_num for i in skipped)
+                     or row_page not in (rows[-1].page_number, rows[-1].page_number + 1)):
             return "incomplete_or_duplicate_grid_rows"
         rows.append(
             VerifiedGridRow(
@@ -196,7 +284,7 @@ def _extract_block_grid(
                 cell_coordinates=tuple(coords),
             )
         )
-    return headers, rows
+    return (headers, rows) if rows else "empty_table_grid"
 
 
 def load_verified_pdf_grid(

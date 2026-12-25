@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from phase1.publication.coverage import source_text_issue
+from phase1.publication.heading_text import heading_navigation_text
 
 NARRATIVE = {"paragraph", "text block", "text", "list item"}
 
@@ -130,7 +131,7 @@ def validate_document(doc):
         heading_ids = chunk["heading_ids"]
         if heading_ids and paths.get(str(heading_ids[-1])) != heading_ids:
             raise ValueError("Invalid chunk heading hierarchy")
-        if chunk["heading_path"] != [block_for(ref)["content"] for ref in heading_ids]:
+        if chunk["heading_path"] != [heading_navigation_text(block_for(ref)) for ref in heading_ids]:
             raise ValueError("Chunk heading path differs from canonical headings")
         spans = chunk["spans"]
         if not spans or [span["block_id"] for span in spans] != chunk["source_block_ids"]:

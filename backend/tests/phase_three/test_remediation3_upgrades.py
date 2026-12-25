@@ -200,6 +200,19 @@ def test_structured_binding_leading_group_by_and_schema_queries(tmp_path: Path):
         assert sc_plan is not None and sc_plan.operation == "schema"
         assert sc_plan.select_columns == ("team", "hours")
 
+        for query in ("In alloc, count rows", "What is the row count in alloc?"):
+            count_req = Requirement(id="req-count", text=query, kind="lookup", offset_start=0,
+                                    offset_end=len(query), terms=("count", "alloc"))
+            count_plan, count_err = bind_structured_requirement(count_req, ((ptr, doc),), commits, hard_scoped=False)
+            assert count_err is None
+            assert count_plan is not None and count_plan.operation == "count"
+            assert count_plan.target_column is None
+
+        narrative = "In alloc, what happened last year?"
+        narrative_req = Requirement(id="req-narrative", text=narrative, kind="narrative",
+                                    offset_start=0, offset_end=len(narrative), terms=("alloc",))
+        assert bind_structured_requirement(narrative_req, ((ptr, doc),), commits, hard_scoped=False) == (None, None)
+
         # Ambiguous multi-dataset schema question must reject without guessing
         ptr2 = SimpleNamespace(kind="dataset", document_id="costs", dataset_artifact_id="art-2", source_version="sv-1", published_version="pv-1")
         doc2 = SimpleNamespace(
@@ -256,6 +269,24 @@ def test_raw_log_and_txt_ingestion_boundary_and_retrieval(tmp_path: Path):
         assert res.status == "answered", res.rendered_answer
         assert "rotate the signing key" in res.rendered_answer
         assert "backoff" not in res.rendered_answer
+
+        publish_plain_text_document(
+            pipeline, tmp_path / "labelled", workspace_id="ws_1",
+            document_id="labelled_log", filename="labelled.log",
+            text="2026-12-17T10:00:01Z ERROR svc ERR-8801: Failure. Action: Restart proxy.\n"
+                 "2026-12-17T10:00:02Z ERROR svc ERR-8802: Failure. Action: Wait 60 seconds.\n"
+                 "2026-12-17T10:00:03Z ERROR svc ERR-8803: Failure alongside ERR-8804. Action: Reset.",
+        )
+        auth = TrustedAuthContext(authorized_workspace_id="ws_1", principal_id="test_user", access_policy_version="v1")
+        # A separate retriever sees the newly committed publication.
+        labelled = Slice5Retriever(commits, knowledge, lexical, boundary)
+        exact = labelled.execute(auth, Slice5QueryRequest(query="What action is required for ERR-8801?"))
+        assert exact.status == "answered"
+        assert "Restart proxy" in exact.rendered_answer
+        assert "Wait 60 seconds" not in exact.rendered_answer
+        assert {c.line_start for c in exact.citations} == {1}
+        ambiguous = labelled.execute(auth, Slice5QueryRequest(query="What action is required for ERR-8803?"))
+        assert ambiguous.status != "answered"
     finally:
         commits.close()
         knowledge.close()

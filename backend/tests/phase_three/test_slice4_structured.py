@@ -690,3 +690,167 @@ def test_slice4_mixed_execution_reuses_pin_and_preserves_withheld_usage(tmp_path
     finally:
         commits.close()
         kmap.close()
+
+
+def test_natural_column_lookup_binds_explicit_source_and_filters(tmp_path):
+    commits, kmap, _, _, _, _, pipeline, retriever = _setup(tmp_path)
+    try:
+        _publish_csv(pipeline,tmp_path,workspace_id="ws_1",doc_id="rates",
+                     csv_text="Category,Year,Rate\nA,2024,1.25\nA,2025,1.50\nB,2024,9.99\n")
+        _publish_csv(pipeline,tmp_path,workspace_id="ws_foreign",doc_id="foreign_rates",
+                     csv_text="Category,Year,Rate\nA,2024,99.99\n")
+        r=retriever.execute(_auth("ws_1"),Slice4QueryRequest(
+            query="What is the Rate in rates where Category is A and Year is 2024?"))
+        assert r.status=="answered"
+        answer,=r.structured_results
+        assert answer.operation=="select" and answer.matched_rows==1 and answer.complete
+        assert answer.rows==({"Rate":"1.25"},)
+        assert answer.lineage[0].document_id=="rates"
+        denied=retriever.execute(_auth("ws_1"),Slice4QueryRequest(
+            query="What is the Rate in foreign_rates where Category is A and Year is 2024?"))
+        assert denied.status!="answered" and not denied.citations
+        ambiguous=retriever.execute(_auth("ws_1"),Slice4QueryRequest(
+            query="What is the Unknown in rates where Category is A?"))
+        assert ambiguous.status!="answered"
+    finally:
+        commits.close();kmap.close()
+
+
+def test_exact_pdf_caption_lookup_binds_linked_grid_not_similar_caption(tmp_path):
+    commits,kmap,_,_,_,_,pipeline,retriever=_setup(tmp_path)
+    try:
+        _publish_pdf(pipeline,tmp_path/"pdfs",workspace_id="ws_1",doc_id="manual",
+            md="# Tariffs\n\nAnnual rate table\n\n| Band | Rate |\n| --- | --- |\n| A | 5 |",
+            blocks=[
+                {"id":"h","type":"heading","level":1,"page":1,"content":"Tariffs","status":"evidence"},
+                {"id":"c1","type":"caption","page":1,"content":"Annual rate table","status":"evidence"},
+                {"id":"g1","type":"table","page":1,"headers":["Band","Rate"],"rows":[[{"text":"A"},{"text":"5"}]],
+                 "grid_verified":True,"table_provenance":"source_positions","caption_id":"c1","status":"evidence"},
+                {"id":"c2","type":"caption","page":2,"content":"Annual rate table draft","status":"evidence"},
+                {"id":"g2","type":"table","page":2,"headers":["Band","Rate"],"rows":[[{"text":"A"},{"text":"9"}]],
+                 "grid_verified":True,"table_provenance":"source_positions","caption_id":"c2","status":"evidence"},
+            ])
+        res=retriever.execute(_auth("ws_1"),Slice4QueryRequest(
+            query="What is the Rate in manual table Annual rate table where Band is A?"))
+        assert res.status=="answered"
+        assert res.structured_results[0].rows==({"Rate":"5"},)
+        assert res.structured_results[0].row_citations[0].page==1
+        partial=retriever.execute(_auth("ws_1"),Slice4QueryRequest(query="What is the Rate in manual table Annual rate where Band is A?"))
+        assert partial.status!="answered"
+    finally:
+        commits.close();kmap.close()
+
+def test_natural_table_row_lookup_requires_unique_row_and_verified_title(tmp_path):
+    commits,kmap,lex,datasets,provider,boundary,pipeline,engine=_setup(tmp_path)
+    try:
+        blocks=[
+            {"id":"title","type":"heading","level":1,"page":1,"content":"Quarterly inspection","status":"evidence"},
+            {"id":"cap","type":"caption","page":1,"content":"Table 3. Equipment readings","status":"evidence"},
+            {"id":"tab","type":"table","page":1,"status":"evidence","grid_verified":True,
+             "table_provenance":"source_positions","caption_id":"cap","headers":["Equipment","Output"],
+             "rows":[[{"text":"Pump A"},{"text":"47"}],[{"text":"Pump B"},{"text":"52"}],[{"text":"Pump B"},{"text":"83"}]]}
+        ]
+        _publish_pdf(pipeline,tmp_path/"docs",workspace_id="ws_1",doc_id="report_2026",
+            md="# Quarterly inspection\n\nTable 3. Equipment readings\n",blocks=blocks)
+        good=engine.execute(_auth("ws_1"),Slice4QueryRequest(query="According to Table 3 of Quarterly inspection, what is Output for row Pump A?"))
+        assert good.status=="answered" and len(good.structured_results)==1
+        result=good.structured_results[0]
+        assert result.status=="supported" and result.rows==({"Output":"47"},) and result.matched_rows==1
+        duplicate=engine.execute(_auth("ws_1"),Slice4QueryRequest(query="In Table 3 of Quarterly inspection, what is Output for row Pump B?"))
+        assert duplicate.status!="answered" and duplicate.structured_results[0].reason=="ambiguous_row_label"
+        missing=engine.execute(_auth("ws_1"),Slice4QueryRequest(query="In Table 3 of Quarterly inspection, what is Output for row Pump C?"))
+        assert missing.status!="answered" and missing.structured_results[0].reason=="row_label_not_found"
+        wrong=engine.execute(_auth("ws_1"),Slice4QueryRequest(query="According to Table 3 of Unknown inspection, what is Output for row Pump A?"))
+        assert wrong.status!="answered" and not wrong.citations
+    finally:
+        commits.close();kmap.close()
+
+def test_verified_nested_table_header_aliases_are_unique_or_abstain(tmp_path):
+    commits,kmap,lex,datasets,provider,boundary,pipeline,engine=_setup(tmp_path)
+    try:
+        blocks=[
+          {"id":"h","type":"heading","level":1,"page":1,"status":"evidence","content":"Cycle report"},
+          {"id":"cap","type":"caption","page":1,"status":"evidence","content":"Table 5. Device data"},
+          {"id":"grid","type":"table","page":1,"status":"evidence","grid_verified":True,
+           "table_provenance":"source_positions","caption_id":"cap",
+           "headers":["Device","Number of cycles Cy","Size Length","Size Width"],
+           "header_rows":[[{"text":"Device","rowspan":2},{"text":"Number of cycles"},{"text":"Size","colspan":2}],
+                          [{"text":"Cy"},{"text":"Length"},{"text":"Width"}]],
+           "rows":[[{"text":"Device A"},{"text":"31"},{"text":"10"},{"text":"20"}],
+                   [{"text":"Device B"},{"text":"42"},{"text":"11"},{"text":"21"}]]}
+        ]
+        _publish_pdf(pipeline,tmp_path/"docs",workspace_id="ws_1",doc_id="cycle_data",md="# Cycle report\n\nTable 5. Device data\n",blocks=blocks)
+        q=lambda query: engine.execute(_auth("ws_1"),Slice4QueryRequest(query=query))
+        n=q("According to Table 5 of Cycle report, how many cycles does Device B have?")
+        assert n.status=="answered" and n.structured_results[0].rows==({"Number of cycles Cy":"42"},)
+        leaf=q("In Table 5 of Cycle report, what is Length for Device A?")
+        assert leaf.status=="answered" and leaf.structured_results[0].rows==({"Size Length":"10"},)
+        dup=q("In Table 5 of Cycle report, what is Size for Device A?")
+        assert dup.status!="answered" and not dup.citations
+    finally:
+        commits.close();kmap.close()
+
+def test_named_document_unique_verified_table_lookup_without_table_number(tmp_path):
+    commits,kmap,lex,datasets,provider,boundary,pipeline,engine=_setup(tmp_path)
+    try:
+        blocks=[
+          {"id":"h","type":"heading","level":1,"page":1,"status":"evidence","content":"Sensor report"},
+          {"id":"t","type":"table","page":1,"status":"evidence","grid_verified":True,
+           "table_provenance":"source_positions","headers":["Sensor","Pressure (kPa)"],
+           "rows":[[{"text":"Sensor-1"},{"text":"21"}],[{"text":"Sensor-2"},{"text":"34"}]]},
+        ]
+        _publish_pdf(pipeline,tmp_path/"docs",workspace_id="ws_1",doc_id="sensor_data",md="# Sensor report\n",blocks=blocks)
+        q=lambda query:engine.execute(_auth("ws_1"),Slice4QueryRequest(query=query))
+        result=q("What is Pressure kPa for Sensor-2 in Sensor report?")
+        assert result.status=="answered" and result.structured_results[0].rows==({"Pressure (kPa)":"34"},)
+        absent=q("What is Pressure kPa for Sensor-3 in Sensor report?")
+        assert absent.status!="answered" and absent.structured_results[0].reason=="row_label_not_found"
+        blocks.append({**blocks[-1],"id":"t2"})
+        _publish_pdf(pipeline,tmp_path/"docs2",workspace_id="ws_1",doc_id="sensor_data",md="# Sensor report\n\nRevised.\n",blocks=blocks)
+        ambiguous=q("What is Pressure kPa for Sensor-2 in Sensor report?")
+        assert ambiguous.status!="answered" and not ambiguous.citations
+    finally:
+        commits.close();kmap.close()
+
+def test_named_source_suffix_does_not_steal_native_row_count_grammar(tmp_path):
+    commits,kmap,lex,datasets,provider,boundary,pipeline,engine=_setup(tmp_path)
+    try:
+        _publish_csv(pipeline,tmp_path,workspace_id="ws_1",doc_id="readings",csv_text="A,B\n1,2\n3,4\n")
+        result=engine.execute(_auth("ws_1"),Slice4QueryRequest(query="What is the row count in readings?"))
+        assert result.status=="answered" and result.structured_results[0].scalar_value=="2"
+    finally:
+        commits.close();kmap.close()
+
+def test_group_leaf_row_lookup_uses_exact_label_and_caption_modifier(tmp_path):
+    commits,kmap,lex,datasets,provider,boundary,pipeline,engine=_setup(tmp_path)
+    try:
+        blocks=[
+          {"id":"h","type":"heading","level":1,"page":1,"status":"evidence","content":"Production report"},
+          {"id":"cap","type":"caption","page":1,"status":"evidence","content":"Table 5. Estimated production metrics"},
+          {"id":"grid","type":"table","page":1,"status":"evidence","grid_verified":True,
+           "table_provenance":"source_positions","caption_id":"cap",
+           "headers":["Item","Mean^{1} 2025","Mean^{1} 2026","Range 2025","Range 2026"],
+           "header_rows":[[{"text":"Item","rowspan":2},{"text":"Mean^{1}","colspan":2},{"text":"Range","colspan":2}],
+                          [{"text":"2025"},{"text":"2026"},{"text":"2025"},{"text":"2026"}]],
+           "rows":[[{"text":"Output volume"},{"text":"21"},{"text":"34"},{"text":"12–30"},{"text":"24–44"}]]}
+        ]
+        _publish_pdf(pipeline,tmp_path/"docs",workspace_id="ws_1",doc_id="production",md="# Production report\n\nTable 5. Estimated production metrics\n",blocks=blocks)
+        q=lambda query:engine.execute(_auth("ws_1"),Slice4QueryRequest(query=query))
+        result=q("In Table 5 of Production report, what is Mean estimated Output volume for 2026?")
+        assert result.status=="answered" and result.structured_results[0].rows==({"Mean^{1} 2026":"34"},)
+        unknown=q("In Table 5 of Production report, what is Mean adjusted Output volume for 2026?")
+        assert unknown.status!="answered" and not unknown.citations
+        wrongyear=q("In Table 5 of Production report, what is Mean estimated Output volume for 2027?")
+        assert wrongyear.status!="answered"
+    finally:
+        commits.close();kmap.close()
+
+
+def test_ambiguous_narrative_fields_do_not_become_unavailable_schema():
+    from phase3.planner import decompose_query
+    from phase3.structured_binding import bind_structured_requirement
+    for text in ('Which fields of engineering grew during the industrial era?', 'What fields of research were funded in spring?'):
+        req=decompose_query(text).requirements[0]
+        assert bind_structured_requirement(req,(),None,hard_scoped=False)==(None,None)
+    req=decompose_query('What fields are in the missing CSV dataset?').requirements[0]
+    assert bind_structured_requirement(req,(),None,hard_scoped=False)==(None,'structured_source_unavailable')
