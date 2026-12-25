@@ -28,6 +28,7 @@ from .contracts import QueryPlan, RequirementCoverage, Slice3Telemetry
 from .embedding_seam import QueryEmbedder, SavedVectorQueryEmbedder, TitanQueryEmbedder
 from .planner import decompose_query
 from .semantic_verifier import BoundedSemanticVerifier, select_semantic_candidate
+from .support_policy import cardinality_request
 from .semantic_candidates import reusable_evidence
 from .structured_binding import is_dataset_binding_failure
 from .support_question_guards import semantic_fallback_eligible
@@ -300,6 +301,10 @@ class Slice5Retriever:
             for req_id, cov in cov_by_id.items():
                 req = req_by_id.get(req_id)
                 if (req is None or cov.status == "supported" or req_id in structured_requirements
+                        # Exact source possession counts have a deterministic
+                        # authority. No model fallback can manufacture a missing
+                        # declaration or override an already observed conflict.
+                        or cardinality_request(req) is not None
                         or is_dataset_binding_failure(cov.reason)
                         or cov.reason == "native_table_header_role_unverified" or not semantic_fallback_eligible(req)):
                     continue

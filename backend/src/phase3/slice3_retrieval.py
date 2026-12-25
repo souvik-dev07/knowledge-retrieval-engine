@@ -761,7 +761,7 @@ class Slice3Retriever:
                             missing = ("over_budget", "hydration_budget_exceeded")
                         elif not pdfs and eligible:
                             missing = ("unsupported", "dataset_schema_discovery_only")
-                        rc, evidence_by_id[rid] = _operand_coverage(req, claims.get(rid, []), missing)
+                        rc, evidence_by_id[rid] = _operand_coverage(req, claims.get(rid, []), missing, candidate_evidence=verified.get(rid, ()))
                     ids = tuple(dict.fromkeys(
                         f"{ev.document_id}:{ev.evidence_id}" for ev in verified.get(rid, ())
                     ))

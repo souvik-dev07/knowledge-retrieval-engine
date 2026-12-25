@@ -245,6 +245,9 @@ def _numeric_binding(req: Requirement, evidence: str) -> bool | None:
 
 def explicit_source_relation_matches(req: Requirement, evidence: str, claimed_entity: str) -> bool:
     """Guard only explicit relation families; other already-proved contracts stay intact."""
+    from .support_policy import cardinality_request, cardinality_text_values
+    if cardinality_request(req) is not None:
+        return len(cardinality_text_values(req,evidence))==1
     check = _explicit_wh(req, evidence, claimed_entity)
     if check is not None:
         return check

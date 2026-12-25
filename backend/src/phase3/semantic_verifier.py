@@ -19,6 +19,7 @@ from .support_question_guards import (explicit_question_constraints_match, quest
                                        negative_evidence_conflicts, terminology_relation_matches)
 from .semantic_transport import BedrockSemanticVerifierClient
 from .semantic_relation_proof import explicit_source_relation_matches
+from .support_policy import bind_cardinality, cardinality_request
 from .source_local_proof import VERSION, family_for_question, bind_source_local_proof
 from .semantic_candidates import (_best_primary, _passage_score, select_semantic_candidate,
                                   semantic_candidate_packet, exact_source_span, enclosing_source_sentences,
@@ -290,6 +291,21 @@ class BoundedSemanticVerifier:
                     return finish("incomplete_sentence_span", (None,"insufficient",confirmed_usage,uncertain_usage,elapsed_ms))
                 idx,span_end=enclosing
             span_text=primary.text[idx:span_end]
+
+        # The provider can select a source interval, never decide who owns
+        # the quantity. The exact deterministic possession/count authority
+        # is shared with the normal claim path, including conflict checks
+        # over already hydrated candidates (no extra retrieval or calls).
+        if not use_entailment and cardinality_request(req) is not None:
+            if diagnostics is not None:
+                diagnostics["proof_contract"]="source_bound_cardinality"
+            if parsed.polarity!="affirmative":
+                return finish("polarity_mismatch",(None,"insufficient",confirmed_usage,uncertain_usage,elapsed_ms))
+            selected=selected_group if selected_group is not None else ((primary,idx,span_end),)
+            proof,reason=bind_cardinality(req,candidate,workspace_id,selected=selected,visible=candidate_pool)
+            if proof is None:
+                return finish(reason or "cardinality_relation_unproven",(None,"insufficient",confirmed_usage,uncertain_usage,elapsed_ms))
+            return finish("supported",(proof,"supported",confirmed_usage,uncertain_usage,elapsed_ms))
 
         if use_entailment:
             from .entailment_contract import VERSION as contract, bind_answer_slots

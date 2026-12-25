@@ -94,7 +94,11 @@ def test_instrumental_explanation_requires_bound_subject_direction_and_new_mecha
 def test_exact_cardinality_preserves_subject_and_item(evidence,expected):
     from phase3.support import verify_claim
     req=decompose_query("How many primary nodes does the storage system have?").requirements[0]
-    result=verify_claim(req,candidate(req,"ev",passage(evidence,"source")),"ws")
+    from hashlib import sha256
+    primary=passage(evidence,"source")
+    primary=primary.model_copy(update={"citation":primary.citation.model_copy(update={
+        "passage_sha256":sha256(evidence.encode()).hexdigest()})})
+    result=verify_claim(req,candidate(req,"ev",primary),"ws")
     assert (result is not None)==expected
 
 @pytest.mark.parametrize("evidence,expected",[

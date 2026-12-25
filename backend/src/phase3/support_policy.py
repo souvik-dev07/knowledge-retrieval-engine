@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+from hashlib import sha256
 
 from .support_text import (
     _NEG_EXISTENTIAL_RE,
@@ -24,28 +26,205 @@ _COUNT_QUESTION = re.compile(r"^how many (.+?) does (.+?) have\??$",re.I)
 
 _COUNT_DECL = re.compile(r"^(.+?)\s+(?:is composed of|are composed of|consists? of|comprises?|has|have)\s+(.+)$",re.I)
 
-def _cardinality_passage(req, part, workspace_id):
+def cardinality_request(req):
+    """Recognize exactly the existing explicit possession/count grammar."""
     question=_COUNT_QUESTION.fullmatch(req.text.strip())
     if question is None:
         return None
     item,subject=map(_noun_phrase,question.groups())
-    if not item or not subject:
+    return item,subject
+
+
+_COUNT_WORDS=("zero","one","two","three","four","five","six","seven","eight","nine","ten",
+              "eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty")
+
+
+def _count_value(raw):
+    if raw.casefold() in _COUNT_WORDS:
+        return _COUNT_WORDS.index(raw.casefold())
+    try:
+        return int(raw)
+    except (ValueError,OverflowError):
         return None
-    for start,end,sentence in _sentence_spans(part.text):
-        match=_COUNT_DECL.fullmatch(sentence.rstrip("."))
-        if match is None or _noun_phrase(match[1])!=subject:
+
+
+def _count_declaration(req,sentence):
+    spec=cardinality_request(req)
+    if not spec or not all(spec) or req.planning_reason or req.value_slots:
+        return ()
+    item,subject=spec
+    match=_COUNT_DECL.fullmatch(sentence.rstrip("."))
+    if match is None or _noun_phrase(match[1])!=subject:
+        return ()
+    # Exact subject/item grammar binds all explicit query qualifiers to the
+    # same declaration, not a neighboring statement or heading.
+    if not all(literal_present(e,subject+" "+item) for e in req.entity_constraints):
+        return ()
+    if not all(literal_present(q,subject+" "+item) for q in req.qualifiers):
+        return ()
+    # A coordinated list is part of this controlled declaration only if
+    # every field is itself an explicit count and noun phrase. Do not
+    # silently ignore a tail expressing another event or a condition.
+    matches=[]
+    for field in re.split(r",\s*|\s+and\s+",match[2]):
+        field=field.strip()
+        if field.casefold().startswith("and "):
+            field=field[4:].strip()
+        count=re.fullmatch(rf"({_CARDINAL})\s+(.+)",field,re.I)
+        if count is None:
+            return ()
+        value=_count_value(count[1])
+        noun=_noun_phrase(count[2])
+        if value is None or not noun:
+            return ()
+        # A separate complete requested item may itself contain a qualifier.
+        # An unrequested list field must be a plain noun phrase, not a
+        # conditional, relative clause, denial, or source discussion.
+        if noun!=item:
+            words={word.strip(".,;:!?()") for word in noun.split()}
+            if (words.intersection(("if","unless","whether","when","while","because","although",
+                                    "that","which","who","where","or","but","according","pending"))
+                    or _NEG_EXISTENTIAL_RE.search(noun) or _POLICY_MODAL_RE.search(noun)
+                    or any(mark in noun for mark in (";",":","?","!"))):
+                return ()
+        else:
+            matches.append(value)
+    return tuple(matches)
+
+
+def cardinality_text_values(req,text):
+    """Pure controlled grammar result for diagnostic/direct relation callers."""
+    return tuple(value for _,_,sent in _sentence_spans(text)
+                 for value in _count_declaration(req,sent))
+
+
+@dataclass(frozen=True)
+class CardinalityObservation:
+    part: object
+    start: int
+    end: int
+    value: int
+    occurrence: int
+
+    @property
+    def key(self):
+        c=self.part.citation
+        return (c.document_id,c.publication_id,c.source_version,c.published_version,c.artifact_sha256,
+                c.page,c.block_id,c.start+self.start,c.start+self.end,self.occurrence)
+
+    def passage(self,workspace_id):
+        return _subspan_passage(self.part,self.start,self.end,"primary",workspace_id)
+
+
+def _physical_count_windows(part,left=0,right=None):
+    c=part.citation
+    right=len(part.text) if right is None else right
+    if (part.role!="primary" or part.proof_scope!="claim" or c.start is None or c.end is None
+            or c.end-c.start!=len(part.text) or c.passage_sha256!=sha256(part.text.encode()).hexdigest()
+            or not 0<=left<right<=len(part.text)):
+        return ()
+    ranges=part.source_sentence_ranges
+    if ranges is None:
+        spans=_sentence_spans(part.text)
+    else:
+        spans=[];previous=0
+        for start,end in ranges:
+            if not previous<=start<end<=len(part.text) or not part.text[start:end].strip():
+                return ()
+            spans.append((start,end,part.text[start:end]));previous=end
+    return tuple((start,end,sent) for start,end,sent in spans if left<=start<end<=right)
+
+
+def cardinality_observations(req,part,left=0,right=None):
+    return tuple(CardinalityObservation(part,start,end,value,i)
+                 for start,end,sent in _physical_count_windows(part,left,right)
+                 for i,value in enumerate(_count_declaration(req,sent)))
+
+
+def _candidate_lineage(candidate):
+    primary=tuple(p for p in candidate.passages if p.role=="primary" and p.proof_scope=="claim")
+    identities={(p.citation.document_id,p.citation.publication_id,p.citation.source_version,
+                 p.citation.published_version,p.citation.artifact_sha256) for p in primary}
+    if (not primary or len(identities)!=1
+            or any(p.citation.document_id!=candidate.document_id or p.citation not in candidate.citations
+                   or p.citation.start is None or p.citation.end is None
+                   or p.citation.end-p.citation.start!=len(p.text)
+                   or p.citation.passage_sha256!=sha256(p.text.encode()).hexdigest() for p in primary)):
+        return None
+    return next(iter(identities))
+
+
+def cardinality_pool(req,candidates):
+    """Collect only source-bound already-hydrated count observations.
+
+    Candidate evidence is scoped by the caller's pinned authorized retrieval.
+    A conflicting publication for a document cannot establish uniqueness.
+    No additional corpus search or provider invocation occurs here.
+    """
+    observed={};lineages={}
+    for ev in candidates:
+        if ev.requirement_id!=req.id or ev.evidence_type!="narrative":
             continue
-        # Only explicit exact cardinality, not a count of incomplete examples.
-        # A coordinated list can enumerate different quantities without sharing them.
-        matches=[]
-        for field in re.split(r",\s*|\s+and\s+",match[2]):
-            field=field.strip()
-            count=re.fullmatch(rf"({_CARDINAL})\s+(.+)",field,re.I)
-            if count and _noun_phrase(count[2])==item:
-                matches.append(count[1])
-        if len(matches)==1:
-            return _subspan_passage(part,start,end,"primary",workspace_id)
-    return None
+        lineage=_candidate_lineage(ev)
+        if lineage is None:
+            # A primary with invalid document/publication lineage cannot
+            # be used to establish count authority.
+            if any(p.role=="primary" and p.proof_scope=="claim" for p in ev.passages):
+                return (),"cardinality_source_lineage_mismatch"
+            continue
+        if ev.document_id in lineages and lineages[ev.document_id]!=lineage:
+            return (),"cardinality_source_lineage_mismatch"
+        lineages[ev.document_id]=lineage
+        for part in ev.passages:
+            for proof in cardinality_observations(req,part):
+                observed.setdefault(proof.key,(proof,ev))
+    return tuple(observed.values()),None
+
+
+def bind_cardinality(req,candidate,workspace_id,*,selected=None,visible=()):
+    """One exact selected count proposition, shared by both proof routes."""
+    if req.planning_reason or req.value_slots:
+        return None,"cardinality_relation_unproven"
+    if candidate.requirement_id!=req.id or candidate.evidence_type!="narrative" or _candidate_lineage(candidate) is None:
+        return None,"cardinality_source_lineage_mismatch"
+    # In grouped transport the server can restrict sentence ranges of a
+    # passage without changing its underlying canonical text/citation.
+    selected=tuple((p,0,len(p.text)) for p in candidate.passages) if selected is None else tuple(selected)
+    originals={(p.citation.citation_id,p.text):p for p in candidate.passages
+               if p.role=="primary" and p.proof_scope=="claim"}
+    observations={}
+    for part,left,right in selected:
+        if part.role!="primary" or part.proof_scope!="claim":
+            continue
+        original=originals.get((part.citation.citation_id,part.text))
+        if original is None or original.citation!=part.citation:
+            return None,"cardinality_source_lineage_mismatch"
+        for proof in cardinality_observations(req,original,left,right):
+            observations.setdefault(proof.key,proof)
+    if len(observations)!=1:
+        return None,"cardinality_relation_unproven" if not observations else "cardinality_relation_ambiguous"
+    chosen=next(iter(observations.values()))
+    pool,reason=cardinality_pool(req,(candidate,*visible))
+    if reason:
+        return None,reason
+    if any(proof.value!=chosen.value for proof,_ in pool):
+        return None,"cardinality_relation_conflicting"
+    if workspace_id is None and (chosen.start!=0 or chosen.end!=len(chosen.part.text)):
+        return None,"cardinality_workspace_missing"
+    proof_part=chosen.passage(workspace_id)
+    return candidate.model_copy(update={"text":proof_part.text,
+        "pages":(proof_part.citation.page,) if proof_part.citation.page is not None else (),
+        "citations":(proof_part.citation,),"passages":(proof_part,),
+        "hydrated_from":("canonical_hit",),"source_local_proof":None}),None
+
+
+def _cardinality_passage(req, part, workspace_id):
+    """Compatibility entry point using the same source-count authority."""
+    proofs=cardinality_observations(req,part)
+    if len(proofs)!=1 or (workspace_id is None and (proofs[0].start!=0 or proofs[0].end!=len(part.text))):
+        return None
+    return proofs[0].passage(workspace_id)
+
 
 _ANAPHORIC_ROLE_RE = re.compile(r"^\s*(?:this|that)\s+([a-z][a-z-]{2,})\b", re.I)
 

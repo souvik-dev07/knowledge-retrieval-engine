@@ -68,7 +68,7 @@ from .support_policy import (
     _POLICY_MODAL_RE,
     _PRIORITY_QUESTION,
     _bound_anaphoric_policy,
-    _cardinality_passage,
+    _cardinality_passage, bind_cardinality, cardinality_request,
     _conditional_priority,
     _location_present,
     _mandatory_encoding,
@@ -208,6 +208,9 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
                     "hydrated_from": ("canonical_hit",),
                 })
         return None
+    if cardinality_request(req) is not None:
+        proof,_=bind_cardinality(req,candidate,workspace_id)
+        return proof
     if candidate.evidence_type == EvidenceType.TABLE and (
             _TABLE_ROW_QUESTION.fullmatch(req.text.strip()) or _TABLE_INTERVAL_QUESTION.fullmatch(req.text.strip())):
         matched=tuple(p for p in candidate.passages if p.role=="primary" and table_row_fact(req,p) is not None)
@@ -292,10 +295,6 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
                 if policy_part is not None:
                     supports=True
                     selected_part=policy_part
-            if not supports and req.intent=="numeric":
-                if (count_part := _cardinality_passage(req,part,workspace_id)) is not None:
-                    supports=True
-                    selected_part=count_part
             if not supports and (_NL_PREFIX.match(req.text.strip()) or req.shared_entity is not None):
                 for fact in _extract_facts(part.text):
                     if _match_fact(req, fact):

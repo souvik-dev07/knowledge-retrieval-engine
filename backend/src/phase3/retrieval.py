@@ -56,7 +56,22 @@ def _coverage(
 _NUM_UNIT_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*(ms|pCi/L|%|tokens|s)\b", re.I)
 
 
-def _operand_coverage(req, found, missing):
+def _operand_coverage(req, found, missing, *, candidate_evidence=()):
+    from .support_policy import cardinality_request,cardinality_pool
+    if cardinality_request(req) is not None:
+        observed,reason=cardinality_pool(req,tuple(candidate_evidence) or tuple(found))
+        if reason:
+            return _coverage(req,"unavailable",reason),()
+        values={}
+        for proof,ev in observed:
+            values.setdefault(proof.value,ev)
+        if len(values)>1:
+            conflicting=tuple(values.values())
+            return _coverage(req,"conflicting","cardinality_relation_conflicting",conflicting),conflicting
+        if not found:
+            return _coverage(req,*missing),()
+        selected=tuple(found[:1])
+        return _coverage(req,"supported",evidence=selected),selected
     asked = measurement(requested_phrase(req))
     if not found:
         return _coverage(req, *missing), ()
@@ -327,7 +342,7 @@ class Slice2Retriever:
                             missing = ("over_budget", "hydration_budget_exceeded")
                         elif not pdfs and eligible:
                             missing = ("unsupported", "dataset_schema_discovery_only")
-                        rc, evidence_by_id[rid] = _operand_coverage(req, claims.get(rid, []), missing)
+                        rc, evidence_by_id[rid] = _operand_coverage(req, claims.get(rid, []), missing, candidate_evidence=verified.get(rid, ()))
                     ids = tuple(dict.fromkeys(
                         f"{ev.document_id}:{ev.evidence_id}" for ev in verified.get(rid, ())
                     ))
