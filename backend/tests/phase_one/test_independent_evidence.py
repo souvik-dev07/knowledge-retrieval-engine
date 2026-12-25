@@ -1,0 +1,90 @@
+"""Tests for independent local OCR evidence acquisition, bbox validation, and anti-self-certification."""
+
+from hashlib import sha256
+import math
+
+from phase1.publication.coverage import verified_visual_description
+from phase1.repair.vision.independent_evidence import (
+    DisabledSecondaryVisionVerifier,
+    build_local_ocr_attestation,
+    validate_clamped_bbox,
+)
+from phase1.repair.vision.rendering import PdfPageInfo
+
+
+def _page() -> PdfPageInfo:
+    return PdfPageInfo(page=1, mediabox=(0.0, 0.0, 612.0, 792.0), cropbox=(0.0, 0.0, 612.0, 792.0), rotation=0)
+
+
+def test_validate_clamped_bbox_handles_valid_overshoot_and_rejects_invalid():
+    info = _page()
+    assert validate_clamped_bbox([10, 20, 200, 300], info) == (10.0, 20.0, 200.0, 300.0)
+    # IRS id=1481 overshoot case clamped safely to page right edge
+    assert validate_clamped_bbox([45.363, 186.326, 948.792, 788.553], info) == (45.363, 186.326, 612.0, 788.553)
+    # Reject non-finite, boolean, inverted, malformed, and completely non-overlapping boxes
+    for bad in (
+        [math.nan, 0, 100, 100],
+        [0, 0, math.inf, 100],
+        [True, 0, 100, 100],
+        [100, 0, 50, 100],
+        [700, 0, 800, 100],
+        [0, 0, 100],
+        None,
+    ):
+        assert validate_clamped_bbox(bad, info) is None
+
+
+def test_build_local_ocr_attestation_binds_source_and_crop_hashes():
+    crop = b"fake-png-bytes"
+    att = build_local_ocr_attestation(
+        pdf_sha256="a" * 64,
+        page=2,
+        bbox=(0.0, 0.0, 400.0, 600.0),
+        crop_bytes=crop,
+        ocr_fn=lambda data: "Four score and seven years ago.",
+    )
+    assert att is not None
+    assert att.pdf_sha256 == "a" * 64
+    assert att.page == 2
+    assert att.crop_sha256 == sha256(crop).hexdigest()
+    assert att.transcription == "Four score and seven years ago."
+    # Empty or unavailable OCR returns None (never fabricates attestation)
+    assert build_local_ocr_attestation(
+        pdf_sha256="a" * 64, page=1, bbox=(0.0, 0.0, 10.0, 10.0), crop_bytes=crop, ocr_fn=lambda _: "   "
+    ) is None
+    assert build_local_ocr_attestation(
+        pdf_sha256="a" * 64, page=1, bbox=(0.0, 0.0, 10.0, 10.0), crop_bytes=crop, ocr_fn=lambda _: None
+    ) is None
+
+
+def test_disabled_secondary_vision_verifier_fails_closed():
+    verifier = DisabledSecondaryVisionVerifier()
+    assert verifier.verify_region(
+        pdf_sha256="a" * 64, page=1, bbox=(0.0, 0.0, 100.0, 100.0), crop_bytes=b"png", kind="formula",
+    ) is None
+
+
+def test_ocr_text_alone_cannot_certify_generated_graphical_description():
+    crop_sha = sha256(b"crop").hexdigest()
+    pdf_sha = "b" * 64
+    record = {
+        "figure_id": "fig-1",
+        "page": 1,
+        "source_version": "v1",
+        "generation_origin": "source_crop",
+        "crop_sha256": crop_sha,
+        "image_sha256": crop_sha,
+        "crop_bbox": [0.0, 0.0, 100.0, 100.0],
+        "description": "Inferred bar chart trend showing strong growth.",
+        # OCR transcription does not include description_sha256 matching the inferred description
+        "verification": {
+            "kind": "local_ocr_text",
+            "pdf_sha256": pdf_sha,
+            "figure_id": "fig-1",
+            "page": 1,
+            "crop_sha256": crop_sha,
+            "bbox": [0.0, 0.0, 100.0, 100.0],
+        },
+    }
+    block = {"id": "fig-1", "page": 1, "bbox": [0.0, 0.0, 100.0, 100.0]}
+    assert not verified_visual_description(record, block, "v1", pdf_sha)
