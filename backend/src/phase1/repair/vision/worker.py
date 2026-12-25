@@ -29,6 +29,7 @@ from phase1.repair.vision.apply_descriptions import apply_descriptions
 from phase1.repair.vision.crops import CropBatch
 from phase1.repair.vision.description import (
     FigureDescription,
+    _escape_description,
 )
 from phase1.repair.vision.independent_evidence import (
     build_local_ocr_attestation,
@@ -71,8 +72,11 @@ def run_model_repairs(
     verify_ms = 0.0
     queued: set[str] = set()
 
+    published_regions = dict(resolved.deterministic_formulas)
+    local_ocr_published: set[str] = set()
     for reg in pending.pending_regions:
         attestation = plan.attestations.get(reg.target_id)
+        acquired_locally = False
         if attestation is None and reg.kind == "ocr" and reg.target_id in rendered_crops and source.source_sha256:
             # Acquire independent local Tesseract OCR attestation from the exact rendered crop bytes.
             attestation = build_local_ocr_attestation(
@@ -83,6 +87,7 @@ def run_model_repairs(
             )
             if attestation is not None:
                 plan.attestations[reg.target_id] = attestation
+                acquired_locally = True
         if attestation is None or reg.target_id not in rendered_crops:
             continue
         if (attestation.pdf_sha256 == source.source_sha256 and attestation.page == reg.page
@@ -90,12 +95,22 @@ def run_model_repairs(
                 and attestation.crop_sha256 == sha256(rendered_crops[reg.target_id]).hexdigest()
                 and attestation.transcription.strip()):
             plan.verified_regions.add(reg.target_id)
+            if acquired_locally and reg.kind == "ocr" and not run.deterministic_only:
+                # High-confidence local OCR is already independently verified; avoid a redundant LLM call.
+                replacement = _escape_description(" ".join(attestation.transcription.split()))
+                if replacement.startswith(("#", "!", ">", "-", "+")):
+                    replacement = "\\" + replacement
+                changes.range_edits.append((reg.start_line, reg.end_line, replacement))
+                published_regions[reg.target_id] = replacement.rstrip("\r\n")
+                local_ocr_published.add(reg.target_id)
         else:
             rendered_crops.pop(reg.target_id)
             render_failures[reg.target_id] = "source_attestation_mismatch"
 
-    renderable_regions = [reg for reg in pending.pending_regions
-                          if run.deterministic_only or reg.target_id in rendered_crops]
+    renderable_regions = [
+        reg for reg in pending.pending_regions
+        if reg.target_id not in local_ocr_published and (run.deterministic_only or reg.target_id in rendered_crops)
+    ]
     if not run.deterministic_only:
         for reg in pending.pending_regions:
             if reg.target_id not in rendered_crops:
@@ -123,7 +138,6 @@ def run_model_repairs(
             tid in rendered_crops or tid in figures_to_repair.source_figure_assets for tid in pending.pending_source_figures
         ))
 
-    published_regions = dict(resolved.deterministic_formulas)
     if has_work:
         adapter = _LedgerAdapter(
             bedrock_factory(),

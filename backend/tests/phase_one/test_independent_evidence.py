@@ -134,10 +134,12 @@ def test_real_tesseract_ocr_acquires_attestation_in_pdf_repair(tmp_path):
             }
 
     ext = ODLExtractionResult("doc-scan", "", [], [], {}, {"pages": [1]})
-    res = PDFRepair(lambda: BedrockClient(StubRuntime())).repair(
+    # High-confidence local Tesseract OCR must recover the text directly with ZERO LLM calls!
+    res = PDFRepair(lambda: (_ for _ in ()).throw(AssertionError("redundant LLM call must be skipped"))).repair(
         ext, source_pdf=pdf_path, workspace_id="ws", job_id="job-tess", source_version="v1", stubbed=True,
     )
     assert "HELLO" in res.markdown.upper()
+    assert res.telemetry is not None and res.telemetry.calls_attempted == 0
     assert not any(i.reason == "independent_transcription_required" for i in res.unresolved)
 
 
