@@ -140,3 +140,28 @@ def test_real_tesseract_ocr_acquires_attestation_in_pdf_repair(tmp_path):
     assert "HELLO" in res.markdown.upper()
     assert not any(i.reason == "independent_transcription_required" for i in res.unresolved)
 
+
+def test_tesseract_confidence_gate_rejects_oversized_and_expired():
+    from phase1.repair.vision.independent_evidence import tesseract_ocr_with_confidence
+
+    oversized = tesseract_ocr_with_confidence(b"x" * 100, max_image_bytes=10)
+    assert oversized is not None and not oversized.is_reliable and oversized.reason == "ocr_image_size_exceeded"
+    expired = tesseract_ocr_with_confidence(b"png", timeout_s=0.0)
+    assert expired is not None and not expired.is_reliable and expired.reason == "ocr_deadline_exceeded"
+
+
+def test_tesseract_confidence_gate_rejects_low_confidence_handwriting_tsv():
+    from phase1.repair.vision.independent_evidence import _parse_tesseract_tsv
+
+    tsv = (
+        "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+        "5\t1\t1\t1\t1\t1\t10\t10\t40\t12\t28.5\tFiguv\n"
+        "5\t1\t1\t1\t1\t2\t55\t10\t40\t12\t31.0\tPca@\n"
+        "5\t1\t1\t1\t1\t3\t100\t10\t40\t12\t22.0\tpovew\n"
+    )
+    res = _parse_tesseract_tsv(tsv)
+    assert not res.is_reliable
+    assert res.reason == "low_ocr_confidence"
+    assert res.mean_confidence < 70.0
+
+
