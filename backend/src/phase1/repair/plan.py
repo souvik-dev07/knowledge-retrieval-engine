@@ -17,6 +17,7 @@ from phase1.repair.structure.fragments import FragmentFigure
 from phase1.repair.structure.layout import (
     SourceTable,
 )
+from phase1.repair.structure.region_segmenter import LayoutRegion
 
 
 @dataclass(slots=True)
@@ -35,6 +36,7 @@ class RepairPlan:
     verified_regions: set[str] = field(default_factory=set)
     verified_blank_pages: set[int] = field(default_factory=set)
     page_dispositions: dict[int, str] = field(default_factory=dict)
+    layout_regions: dict[int, tuple[LayoutRegion, ...]] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

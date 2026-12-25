@@ -40,6 +40,10 @@ from phase1.repair.structure.positioned_tables import (
     extraction_table_end,
     table_from_caption,
 )
+from phase1.repair.structure.region_segmenter import (
+    RegionKind,
+    segment_page_regions,
+)
 from phase1.repair.vision.rendering import (
     normalize_odl_bbox,
 )
@@ -182,7 +186,9 @@ def detect_regions(
                 break
             if _HEADING.fullmatch(nxt_raw) or _TABLE_CAPTION.match(nxt_raw) or _IMAGE.fullmatch(nxt_raw) or _FIGURE_CAPTION.fullmatch(nxt_raw):
                 break
-            # Stop at normal narrative prose after we already collected tabular body lines.
+            # Do not swallow narrative prose paragraphs (even if they mention numbers like "Llama 2" or "7B").
+            if len(stripped.split()) > 15 and stripped.endswith(".") and "|" not in stripped and "\t" not in stripped:
+                break
             if body_indices and len(stripped.split()) > 12 and stripped.endswith(".") and not re.search(r"\d", stripped):
                 break
             body_indices.append(nxt_idx)
@@ -207,7 +213,10 @@ def detect_regions(
             table_id = f"table-{index + 1}"
             bbox = blk.get("bounding box")
             if source.source_pdf is not None and pg is not None and pg in source.physical_pages:
-                grid = table_below_caption(source.page_layout(pg), bbox)
+                layout = source.page_layout(pg)
+                if layout is not None and pg not in plan.layout_regions:
+                    plan.layout_regions[pg] = segment_page_regions(layout)
+                grid = table_below_caption(layout, bbox)
                 if grid is not None:
                     plan.local_table_candidates[table_id] = grid
                     for last_line in body_indices:
@@ -215,6 +224,24 @@ def detect_regions(
                             changes.local_tables[table_id] = grid
                             end_line_idx = last_line + 1
                             break
+                elif pg in plan.layout_regions and bbox is not None and len(bbox) == 4 and layout is not None:
+                    bx0, bbot, bx1, btop = (float(v) for v in bbox)
+                    top_y = layout.height - btop
+                    bot_y = layout.height - bbot
+                    overlapping = [
+                        reg for reg in plan.layout_regions[pg]
+                        if reg.bbox[0] < bx1 and reg.bbox[2] > bx0 and reg.bbox[1] < bot_y and reg.bbox[3] > top_y
+                    ]
+                    if overlapping and all(
+                        reg.kind in {RegionKind.MULTI_COLUMN_PROSE, RegionKind.FORMULA, RegionKind.KEY_VALUE}
+                        for reg in overlapping
+                    ):
+                        # Layout evidence contradicts table classification; preserve original text.
+                        plan.consumed_lines.difference_update(range(body_indices[0], end_line_idx))
+                        changes.issues.append(RepairIssue(
+                            "table", index + 1, pg, table_id, f"layout_classified_{overlapping[0].kind.value}",
+                        ))
+                        continue
             plan.damaged_regions.append(_DamagedRegion(
                 target_id=table_id,
                 kind="table",

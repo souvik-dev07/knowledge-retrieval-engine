@@ -165,3 +165,52 @@ def test_partial_fragment_bbox_coverage_falls_back_to_none(tmp_path: Path):
     frags = [r for r in plan.damaged_regions if r.target_id.startswith("fragment-")]
     assert frags
     assert frags[0].bbox is None
+
+
+def test_pdf_repair_pipeline_invokes_layout_segmenter_to_guard_non_table_region(tmp_path: Path):
+    """End-to-end PDFRepair.repair() must invoke segment_page_regions and preserve prose/key-value regions."""
+    from phase1.repair.service import PDFRepair
+
+    pdf_path = tmp_path / "kv-under-caption.pdf"
+    img = Image.new("RGB", (612, 792), (255, 255, 255))
+    img.save(pdf_path, format="PDF")
+    markdown = "# Report\n\nTable 1: Metadata\nName: Alice\nRole: Engineer\nCity: Pune\n"
+    elements = [
+        {"type": "paragraph", "id": "table-3", "content": "Table 1: Metadata", "page number": 1, "bounding box": [40, 640, 300, 700]},
+    ]
+    extraction = ODLExtractionResult("doc-seg-e2e", markdown, elements, [], {}, {"pages": [1]})
+    kv_layout = _layout([
+        _row(100, [(40, "Name:", 35), (140, "Alice", 35)]),
+        _row(114, [(40, "Role:", 35), (140, "Engineer", 55)]),
+        _row(128, [(40, "City:", 35), (140, "Pune", 30)]),
+    ])
+    from unittest.mock import patch
+
+    with patch("phase1.repair.source.read_page_layout", return_value=kv_layout):
+        result = PDFRepair(lambda: (_ for _ in ()).throw(AssertionError("no LLM call expected"))).repair(
+            extraction, source_pdf=pdf_path, deterministic_only=True,
+        )
+    assert any(issue.reason == "layout_classified_key_value" for issue in result.unresolved)
+    assert "Name: Alice" in result.markdown
+
+
+def test_prose_paragraph_after_table_caption_is_not_flagged_as_table(tmp_path: Path):
+    """A narrative prose paragraph containing digits (e.g. 'Llama 2') after a Table N: caption stays prose."""
+    from phase1.repair.service import PDFRepair
+
+    pdf_path = tmp_path / "prose-after-caption.pdf"
+    img = Image.new("RGB", (612, 792), (255, 255, 255))
+    img.save(pdf_path, format="PDF")
+    prose = (
+        "Size and Efficiency. We computed equivalent model sizes of the Llama 2 family, "
+        "aiming to understand Mistral 7B models efficiency in the cost performance spectrum."
+    )
+    markdown = f"# Paper\n\nTable 2: Comparison of Mistral 7B with Llama.\n\n{prose}\n"
+    extraction = ODLExtractionResult("doc-prose-cap", markdown, [], [], {}, {"pages": [1]})
+    result = PDFRepair(lambda: (_ for _ in ()).throw(AssertionError("no LLM call expected"))).repair(
+        extraction, source_pdf=pdf_path, deterministic_only=True,
+    )
+    assert not any(issue.kind == "table" for issue in result.unresolved)
+    assert prose in result.markdown
+
+
