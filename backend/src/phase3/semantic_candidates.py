@@ -18,20 +18,39 @@ def _passage_score(req: Requirement, part: EvidencePassage) -> tuple[int, int, i
 
 
 def _best_primary(req: Requirement, candidate: HydratedEvidence) -> EvidencePassage | None:
+    # A legacy caller receives the entire candidate, not a source-isolated view.
     if any(p.proof_scope != "claim" for p in candidate.passages):
         return None
     return max(
-        (part for part in candidate.passages if part.role == "primary" and part.text.strip()
+        (part for part in candidate.passages if part.role == "primary" and part.proof_scope == "claim" and part.text.strip()
          and part.source_sentence_ranges != ()),
         key=lambda part: _passage_score(req, part), default=None,
     )
+
+
+def reusable_evidence(req, candidates):
+    """Reuse physical source inputs inside this query, never sibling verdicts."""
+    own = [ev for ev in candidates if ev.requirement_id == req.id]
+    if req.document_hints or req.section_hint:
+        return tuple(own)
+    seen = {(e.document_id, e.input_id, e.evidence_id) for e in own}
+    for ev in candidates:
+        key = (ev.document_id, ev.input_id, ev.evidence_id)
+        if key in seen or ev.source_local_proof is not None:
+            continue
+        if ev.evidence_type not in {"narrative", "caption"} or not any(
+                p.role=="primary" and p.proof_scope=="claim" for p in ev.passages):
+            continue
+        own.append(ev.model_copy(update={"requirement_id":req.id}))
+        seen.add(key)
+    return tuple(own)
 
 
 def select_semantic_candidate(
     req: Requirement, candidates: tuple[HydratedEvidence, ...],
 ) -> HydratedEvidence | None:
     """Spend the single bounded verifier attempt on the best already-hydrated span."""
-    ranked = [(candidate, part) for candidate in candidates if candidate.requirement_id == req.id
+    ranked = [(candidate, part) for candidate in reusable_evidence(req,candidates) if candidate.requirement_id == req.id
               and candidate.evidence_type in {"narrative", "caption"}
               if (part := _best_primary(req, candidate)) is not None]
     if not ranked:
@@ -42,13 +61,12 @@ def select_semantic_candidate(
 def semantic_candidate_packet(req: Requirement, candidates: tuple[HydratedEvidence,...], *, max_candidates: int = 4, max_bytes: int = 7500) -> tuple[tuple[HydratedEvidence,EvidencePassage],...]:
     """Keep ranking and lexical preference distinct; diversify documents, no synthetic evidence."""
     eligible=[];seen=set()
-    for candidate in candidates:
-        if (candidate.requirement_id != req.id or candidate.evidence_type not in {"narrative","caption"}
-                or any(p.proof_scope != "claim" for p in candidate.passages)):continue
+    for candidate in reusable_evidence(req,candidates):
+        if candidate.evidence_type not in {"narrative","caption"} or any(p.proof_scope != "claim" for p in candidate.passages):continue
         # A hydrated chunk can contain several independent primary spans.
         # Preserve their distinct locators; taking only the best lexical span
         # silently drops other valid source evidence before semantic selection.
-        parts=sorted((p for p in candidate.passages if p.role=="primary" and p.text.strip()
+        parts=sorted((p for p in candidate.passages if p.role=="primary" and p.proof_scope=="claim" and p.text.strip()
                       and p.source_sentence_ranges != ()),
                      key=lambda p:_passage_score(req,p),reverse=True)
         for part in parts:
@@ -72,19 +90,30 @@ def semantic_candidate_packet(req: Requirement, candidates: tuple[HydratedEviden
     return tuple(chosen)
 
 
-def _quote_view(text: str) -> tuple[str,list[tuple[int,int]]]:
-    """Normalize only typography and line whitespace; retain exact raw offsets."""
+def _quote_view(text: str, *, dehyphenate_wraps: bool = False) -> tuple[str,list[tuple[int,int]]]:
+    """Normalize typography and physical line wraps without changing raw offsets."""
     from unicodedata import normalize,combining
     chars=[];offsets=[];i=0;punct={"“":'"',"”":'"',"‘":"'","’":"'"}
     while i<len(text):
         start=i
         if text[i].isspace():
             while i<len(text) and text[i].isspace():i+=1
-            # A printed hyphen is retained; only physical line wrapping is removed.
+            # Keep the strict view of printed hyphens. A second view may remove
+            # only a letter-to-letter hyphen at one physical line break.
             if chars and chars[-1]=='-' and len(chars)>1 and chars[-2].isalnum() and '\n' in text[start:i] and i<len(text) and text[i].isalnum():
+                if (dehyphenate_wraps and chars[-2].isalpha() and text[i].isalpha()
+                        and text[offsets[-1][0]:offsets[-1][1]] == '-'
+                        and re.fullmatch(r'[ \t]*\r?\n[ \t]*',text[start:i])):
+                    chars.pop();offsets.pop()
                 continue
             if chars and i<len(text):chars.append(' ');offsets.append((start,i))
             continue
+        if dehyphenate_wraps and text[i]=='\u00ad' and chars and chars[-1].isalpha():
+            j=i+1
+            while j<len(text) and text[j].isspace():j+=1
+            if (j<len(text) and text[j].isalpha() and
+                    (j==i+1 or re.fullmatch(r'[ \t]*\r?\n[ \t]*',text[i+1:j]))):
+                i=j;continue
         i+=1
         while i<len(text) and combining(text[i]):i+=1
         for ch in normalize('NFKC',text[start:i]):chars.append(punct.get(ch,ch));offsets.append((start,i))
@@ -92,16 +121,21 @@ def _quote_view(text: str) -> tuple[str,list[tuple[int,int]]]:
 
 
 def exact_source_span(text: str, quote: str) -> tuple[int,int] | None:
-    """Unique source-bound literal/typographic match; do not substitute an entire paragraph."""
-    needle,_=_quote_view(quote.strip());haystack,offsets=_quote_view(text)
+    """Bind exactly one raw span across strict and discretionary-wrap views."""
+    needle,_=_quote_view(quote.strip())
     if not needle:return None
     regex=re.escape(needle)
     if needle[0].isalnum():regex=r'(?<!\w)'+regex
     if needle[-1].isalnum():regex+=r'(?!\w)'
-    found=list(re.finditer(regex,haystack))
-    if len(found)!=1:return None
-    start,end=found[0].span()
-    return offsets[start][0],offsets[end-1][1]
+    # Include overlapping matches and reject ambiguity even if one match
+    # occurs in the strict view and another in the dehyphenated view.
+    matches=set()
+    for dehyphenate in (False, True):
+        haystack,offsets=_quote_view(text,dehyphenate_wraps=dehyphenate)
+        for m in re.finditer(r'(?=('+regex+r'))',haystack):
+            start,end=m.span(1)
+            matches.add((offsets[start][0],offsets[end-1][1]))
+    return next(iter(matches)) if len(matches)==1 else None
 
 
 def enclosing_source_sentences(text: str, start: int, end: int) -> tuple[int,int] | None:
@@ -184,13 +218,15 @@ def grouped_source_packet(req: Requirement, candidates: tuple[HydratedEvidence,.
     if max_candidates <= 0 or max_bytes <= 0:
         return ()
     groups=[]
-    for ev in candidates:
-        if (ev.requirement_id!=req.id or ev.evidence_type not in {"narrative","caption"}
-                or any(p.proof_scope != "claim" for p in ev.passages)):
+    for ev in reusable_evidence(req,candidates):
+        if (ev.evidence_type not in {"narrative","caption"}
+                or any(p.role=="primary" and p.proof_scope!="claim" for p in ev.passages)):
             continue
         run=[];lineage=None
         for part in ev.passages:
-            if part.role!="primary":continue
+            if part.role!="primary" or part.proof_scope!="claim":
+                if run:groups.append((ev,tuple(run)));run=[];lineage=None
+                continue
             c=part.citation
             identity=(c.document_id,c.publication_id,c.artifact_sha256,c.page)
             if (c.document_id!=ev.document_id
