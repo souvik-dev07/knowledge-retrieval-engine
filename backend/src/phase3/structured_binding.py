@@ -384,6 +384,42 @@ def _source_scoped_table_lookup(requirement, sources, commits, hard_scoped, *, b
         predicates=tuple(ColumnPredicate(column=cid,op="eq",value=value) for cid,value in filters),
         unique_selection=True,**identity)
 
+# Preserve established machine-readable public reason codes for failures of
+# existing typed contracts. New rejection reasons use a dedicated namespace.
+_DATASET_LEGACY_FAILURES = frozenset({
+    "ambiguous_column", "mixed_predicate_column_types", "structured_source_unavailable",
+})
+
+
+def bind_dataset_requirement(requirement: Requirement, sources: tuple[Source, ...],
+                             *, hard_scoped: bool):
+    """Recognize a complete schema-bound dataset computation without PDF routing.
+
+    The caller supplies an already authorized/pinned scope. Ambiguity stops the
+    typed requirement rather than rerouting it into a narrative verifier.
+    Existing explicit arithmetic/selection grammar remains a separate path.
+    """
+    if requirement.kind == "compare" or requirement.planning_reason == "requirement_budget_exceeded":
+        return None, None
+    from .dataset_natural_binding import bind_natural_dataset
+    try:
+        return bind_natural_dataset(requirement, sources, hard_scoped=hard_scoped), None
+    except _BindingError as exc:
+        reason = str(exc)
+        if reason in _DATASET_LEGACY_FAILURES:
+            return None, reason
+        if reason.startswith("ambiguous"):
+            return None, "ambiguous_structured_dataset:" + reason
+        return None, "structured_dataset:" + reason
+
+
+def is_dataset_binding_failure(reason: str | None) -> bool:
+    return bool(reason and (
+        reason in _DATASET_LEGACY_FAILURES
+        or reason.startswith(("ambiguous_structured_dataset:", "structured_dataset:"))
+    ))
+
+
 def bind_structured_requirement(
     requirement: Requirement, sources: tuple[Source, ...], commits: PublicationCommitStore, *, hard_scoped: bool,
     budget: StructuredBudget | None = None, dependencies: set[str] | None = None,
@@ -414,6 +450,9 @@ def bind_structured_requirement(
                         continue
                     return None, "ambiguous_arithmetic_operands"
                 return ArithmeticPlan(plan_id=requirement.id, op=op, left=left, right=right), None
+        natural, natural_reason = bind_dataset_requirement(requirement, sources, hard_scoped=hard_scoped)
+        if natural is not None or natural_reason:
+            return natural, natural_reason
         explicit = _bind_single(requirement.text,requirement.id,sources,commits,hard_scoped)
         if explicit is not None:
             return explicit,None

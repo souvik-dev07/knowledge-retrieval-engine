@@ -29,6 +29,7 @@ from .embedding_seam import QueryEmbedder, SavedVectorQueryEmbedder, TitanQueryE
 from .planner import decompose_query
 from .semantic_verifier import BoundedSemanticVerifier, select_semantic_candidate
 from .semantic_candidates import reusable_evidence
+from .structured_binding import is_dataset_binding_failure
 from .support_question_guards import semantic_fallback_eligible
 from .slice4_retrieval import Slice4QueryRequest, Slice4QueryResult, Slice4Retriever
 from .synthesis import SynthesisOutcome, build_claim_atoms, full_request_bound, render_answer, synthesize_narrative_claims
@@ -295,9 +296,11 @@ class Slice5Retriever:
             extra_claims = list(claim_evidence)
             extra_citations = list(result.citations)
             updated_cov = dict(cov_by_id)
+            structured_requirements = {value.requirement_id for value in result.structured_results}
             for req_id, cov in cov_by_id.items():
                 req = req_by_id.get(req_id)
-                if (req is None or cov.status == "supported"
+                if (req is None or cov.status == "supported" or req_id in structured_requirements
+                        or is_dataset_binding_failure(cov.reason)
                         or cov.reason == "native_table_header_role_unverified" or not semantic_fallback_eligible(req)):
                     continue
                 local_pool = reusable_evidence(req, result.evidence, sibling_ids=frozenset(req_by_id))

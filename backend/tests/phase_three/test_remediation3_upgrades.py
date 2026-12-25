@@ -169,7 +169,8 @@ def test_structured_binding_leading_group_by_and_schema_queries(tmp_path: Path):
         )
         doc = SimpleNamespace(
             filename="alloc.csv",
-            dataset=SimpleNamespace(artifact_id="art-1"),
+            dataset=SimpleNamespace(artifact_id="art-1",
+                capabilities=SimpleNamespace(record_streaming=True, exact_calculations=True)),
             sheets=(
                 SheetRef(
                     id="s1",

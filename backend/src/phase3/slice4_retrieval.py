@@ -39,7 +39,7 @@ from .exact_evidence import CitationRef
 from .planner import can_discover, decompose_query
 from .retrieval import _PLAN_STATUS, _coverage
 from .slice3_retrieval import Slice3Retriever
-from .structured_binding import bind_structured_requirement, match_supplied_plan
+from .structured_binding import bind_dataset_requirement, bind_structured_requirement, match_supplied_plan
 from .structured_contracts import (
     ArithmeticPlan,
     StructuredExecutionResult,
@@ -231,7 +231,24 @@ class Slice4Retriever:
                     return make_unavailable("authority_unavailable")
 
                 discovery = discover_candidates(workspace, pointers, self.knowledge, self.boundary, plan)
-                plan, discovery = bind_named_source(plan, discovery)
+                eligible_before, _, missing_auth = discovery
+                if missing_auth:
+                    return make_unavailable("authority_unavailable")
+                # A natural dataset calculation must be bound against exact
+                # authorized schemas BEFORE loose narrative "in/from" suffix
+                # rewriting. A date, categorical filter or group is not a
+                # filename. The binder consumes any truly named source itself.
+                # Preserve its explicit rejection; no PDF fallback may invent
+                # a scalar answer when the dataset operation is ambiguous.
+                prebound = {}
+                original_sources = tuple(eligible_before.values())
+                for req in plan.requirements:
+                    bound, reason = bind_dataset_requirement(req, original_sources,
+                        hard_scoped=bool(plan.hard_document_ids or req.document_hints))
+                    if bound is not None or reason:
+                        prebound[req.id] = (req.text, bound, reason)
+                if len(plan.requirements)!=1 or plan.requirements[0].id not in prebound:
+                    plan, discovery = bind_named_source(plan, discovery)
                 eligible, _, missing_auth = discovery
                 if missing_auth:
                     return make_unavailable("authority_unavailable")
@@ -246,10 +263,19 @@ class Slice4Retriever:
                 contributing_docs: set[str] = set()
                 for req in plan.requirements:
                     binding_dependencies: set[str] = set()
-                    bound, reason = bind_structured_requirement(
-                        req, sources, self.commits, hard_scoped=bool(plan.hard_document_ids or req.document_hints),
-                        budget=budget, dependencies=binding_dependencies,
-                    )
+                    prepared = prebound.get(req.id)
+                    if prepared is not None and prepared[0] == req.text:
+                        _, bound, reason = prepared
+                        # Uniqueness of implicit schema resolution depended on
+                        # the entire authorized dataset candidate universe.
+                        # Include it in the query-wide delivery/version fence.
+                        if bound is not None:
+                            binding_dependencies.update(p.document_id for p, _ in original_sources if p.kind == "dataset")
+                    else:
+                        bound, reason = bind_structured_requirement(
+                            req, sources, self.commits, hard_scoped=bool(plan.hard_document_ids or req.document_hints),
+                            budget=budget, dependencies=binding_dependencies,
+                        )
                     if bound is not None:
                         contributing_docs.update(binding_dependencies)
                     if req.section_hint and bound is not None:
@@ -269,7 +295,7 @@ class Slice4Retriever:
                             )
                             if tombstoned_match or reason == "canonical_artifact_unavailable":
                                 status = "unavailable"
-                            elif reason.startswith("ambiguous"):
+                            elif reason.startswith("ambiguous") or reason == "mixed_predicate_column_types":
                                 status = "ambiguous"
                             else:
                                 status = "unsupported"
