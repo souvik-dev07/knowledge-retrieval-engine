@@ -251,16 +251,21 @@ def detect_regions(
         if figure:
             frag_lines.update(figure.labels)
             frag_lines.add(figure.caption_line)
+        nonblank_frag_lines = {ln for ln in frag_lines if ln < len(source.lines) and source.lines[ln].strip()}
         valid_frag_boxes: list[tuple[float, float, float, float]] = []
+        covered_frag_lines: set[int] = set()
         if run.page in source.physical_pages:
             page_info = source.physical_pages[run.page]
-            for ln in frag_lines:
+            for ln in nonblank_frag_lines:
                 if ln not in source.matched_blocks:
                     continue
                 blk, blk_pg = source.source_blocks[source.matched_blocks[ln]]
                 box = blk.get("bounding box")
                 if blk_pg == run.page and box is not None and normalize_odl_bbox(box, page_info) is not None:
                     valid_frag_boxes.append((float(box[0]), float(box[1]), float(box[2]), float(box[3])))
+                    covered_frag_lines.add(ln)
+        # Require complete coverage of every non-blank target line; otherwise fall back to None (full_page)
+        # so no part of the fragment target is ever cropped out.
         frag_bbox = (
             (
                 min(b[0] for b in valid_frag_boxes),
@@ -268,7 +273,7 @@ def detect_regions(
                 max(b[2] for b in valid_frag_boxes),
                 max(b[3] for b in valid_frag_boxes),
             )
-            if valid_frag_boxes
+            if valid_frag_boxes and covered_frag_lines == nonblank_frag_lines
             else None
         )
         plan.damaged_regions.append(_DamagedRegion(
