@@ -10,6 +10,7 @@ import re
 from .support_text import normalized
 from .support_tables import _TABLE_INTERVAL_QUESTION, _TABLE_ROW_QUESTION
 from .structured_binding_sources import _column_key
+from .structured_grid import metric_header_unit
 
 # The closed-class glue does not express a new fact, quantity or constraint.
 _GLUE=frozenset('what which is are was were did does do has have had the a an of for with in on at from by please me give show find value column row record entry cell table according to'.split())
@@ -55,7 +56,7 @@ class SelectorRequest:
         return cls(q,bool(re.search(r"\b(?:table|column|row|record|entry|cell)\b",q)),bool(explicit))
 
     def field_spans(self,column):
-        labels=(column[0],*(column[3] if len(column)>3 else ()))
+        labels=(column[0],*(column[3] if len(column)>3 else ()),metric_header_unit(column[0])[0])
         result=set()
         for label in labels:
             if not isinstance(label,str) or not label.strip():continue
@@ -98,3 +99,68 @@ class SelectorRequest:
                 admitted=(f,r,*aliases,*direct_key,*(c for c in contexts if not _overlap(c,f) and not _overlap(c,r)))
                 if all(word in _GLUE or _covered(span,admitted) for word,span in tokens):complete.append((f,r))
         return "complete" if complete else "partial"
+
+
+    def compound_filters(self, column, row, columns, *, context_labels=()):
+        """Bind at least two exact row criteria, without using the answer cell.
+
+        The first physical column is the existing verified record identifier.
+        Additional fields are literal, explicitly labelled schema columns.
+        A four-digit year can omit its label only for a printed Year column
+        and an immediately preceding temporal preposition.
+        """
+        fields = self.field_spans(column)
+        key = row.cells[0]
+        if not fields or key.is_null:
+            return None
+        anchors = self.row_spans(key.raw)
+        if not anchors:
+            return None
+        tokens = tuple((m[0],m.span()) for m in _WORD.finditer(self.question))
+        accepted = set()
+        for f in fields:
+            for r in anchors:
+                if _overlap(f,r):
+                    continue
+                # Numeric, one-letter, or glue-only entities never identify
+                # a record without its explicit row-key column name.
+                key_tokens = [m[0] for m in _WORD.finditer(normalized(key.raw))]
+                key_names = _spans(self.question, columns[0][0])
+                explicit_key = tuple(k for k in key_names if k[1]<=r[0]
+                    and re.fullmatch(r"\s*[:=]?\s*", self.question[k[1]:r[0]]))
+                if (len(normalized(key.raw)) == 1
+                    or all(t in _GLUE or _BARE_NUMBER.fullmatch(t) for t in key_tokens)) and not explicit_key:
+                    continue
+                occupied = (f,r,*explicit_key)
+                # Other aliases/units of the *same selected column* and
+                # actual source context may be accounted for, not new constraints.
+                aliases = tuple(a for a in fields if not _overlap(a,r))
+                context = tuple(span for label in context_labels for span in _spans(self.question,label)
+                                if not _overlap(span,f) and not _overlap(span,r))
+                options = []
+                for c in columns[1:]:
+                    if c[1] == column[1]:
+                        continue
+                    cell = row.cells[c[1]-1]
+                    if cell.is_null:
+                        continue
+                    for val in self.row_spans(cell.raw):
+                        if any(_overlap(val,a) for a in occupied):
+                            continue
+                        names = tuple(k for k in self.field_spans(c)
+                            if not any(_overlap(k,a) for a in (*occupied,val))
+                            and re.fullmatch(r"\s*(?:is|of|=|:)?\s*",self.question[min(k[1],val[1]):max(k[0],val[0])]))
+                        temporal = (_column_key(c[0]) == "year" and re.fullmatch(r"[0-9]{4}",cell.raw)
+                                    and re.search(r"\b(?:in|during)\s*$",self.question[:val[0]]))
+                        if names or temporal:
+                            options.append((c[1],cell.raw,(val,*names),bool(temporal)))
+                # Conflicting interpretations and repeated candidate anchors
+                # are not disambiguated using the selected answer value.
+                for cid, raw, spans, temporal in options:
+                    if any(other != cid and any(_overlap(a,b) for a in spans for b in other_spans)
+                            for other,_,other_spans,_ in options):
+                        continue
+                    covered = (*occupied,*aliases,*context,*spans)
+                    if all(word in _GLUE or (word == "during" and temporal) or _covered(span,covered) for word,span in tokens):
+                        accepted.add(((columns[0][1],key.raw),(cid,raw)))
+        return next(iter(accepted)) if len(accepted)==1 else None

@@ -14,9 +14,24 @@ from phase2.pipeline.contracts import CommitPointer, CorruptedArtifactError
 
 _NULL_TOKENS = frozenset({"", "-", "—", "–", "n/a", "na", "null", "none"})
 _NUM_WITH_UNIT_RE = re.compile(
-    r"^\s*(?P<prefix>[$€£¥])?\s*(?P<num>[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?P<suffix>%|percent|million|billion|thousand|usd|eur|gbp|kg|g|m|km|ms|s|mw|kw|gw)?\s*$",
+    r"^\s*(?P<prefix>[$€£¥])?\s*(?P<num>[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?P<suffix>%|percent|million|billion|thousand|usd|eur|gbp|kg|g|mg|cm|mm|m|km|ms|s|h|mw|kw|gw|w|kwh|l|ml|ha|km²|m²|°c|°f)?\s*$",
     re.IGNORECASE,
 )
+
+
+# A metric's printed parenthetic measurement unit is schema, not a synonym.
+# Exclude free-form parentheses (categories, geography or notes).
+_HEADER_UNIT_RE = re.compile(
+    r"^(.+?)\s*\((%|percent|kg|g|mg|m|cm|mm|km|ms|s|h|mw|kw|gw|w|kwh|usd|eur|gbp|l|ml|ha|km²|m²|°c|°f)\)\s*$",
+    re.IGNORECASE,
+)
+
+def metric_header_unit(header: str) -> tuple[str, str | None]:
+    match = _HEADER_UNIT_RE.fullmatch(header)
+    if not match:
+        return header, None
+    metric, unit = match.groups()
+    return metric.strip(), "%" if unit.casefold() == "percent" else unit.casefold()
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,7 +121,8 @@ def parse_grid_cell(
             suffix = (match.group("suffix") or "").casefold()
             if suffix == "percent":
                 suffix = "%"
-            unit = f"{prefix}{suffix}".strip() or header_unit
+            explicit = f"{prefix}{suffix}".strip()
+            unit = explicit or header_unit
             return GridCellValue(
                 raw=cleaned,
                 is_null=False,
@@ -258,7 +274,7 @@ def _extract_block_grid(
                     row_page = cp
                 if cp != row_page or cp < default_page:
                     return "invalid_table_coordinates"
-                cells_out.append(parse_grid_cell(txt, row_number=cr, column_number=cc, page_number=cp))
+                cells_out.append(parse_grid_cell(txt, row_number=cr, column_number=cc, page_number=cp, header_unit=metric_header_unit(headers[c_idx-1])[1]))
                 coords.append((cr, cc, cp))
         elif isinstance(raw_row, list):
             if len(raw_row) != len(headers):
@@ -267,7 +283,7 @@ def _extract_block_grid(
                 txt = _data_cell_text(cell, native_proof=native_proof)
                 if txt is None:
                     return "unverified_table_cell_text"
-                cells_out.append(parse_grid_cell(txt, row_number=row_num, column_number=c_idx, page_number=default_page))
+                cells_out.append(parse_grid_cell(txt, row_number=row_num, column_number=c_idx, page_number=default_page, header_unit=metric_header_unit(headers[c_idx-1])[1]))
                 coords.append((row_num, c_idx, default_page))
         else:
             return "invalid_table_row_structure"

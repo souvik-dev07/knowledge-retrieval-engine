@@ -236,13 +236,14 @@ def _source_scoped_table_lookup(requirement, sources, commits, hard_scoped, *, b
         columns = tuple((str(n),i,(),a) for i,(n,a) in enumerate(
             zip(headers,_header_aliases(block,headers),strict=True),1))
         if target_key is not None:
-            return [c for c in columns if any(_column_key(alias)==target_key for alias in (c[0],*c[3]))]
+            return [c for c in columns if any(_column_key(alias)==target_key for alias in (c[0],*c[3],metric_header_unit(c[0])[0]))]
         return [c for c in columns if c[1]>1 and selector.field_spans(c)]
     from phase2.contracts import CanonicalArtifact
-    from .structured_grid import load_verified_pdf_grid, verified_pdf_data_rows
+    from .structured_grid import load_verified_pdf_grid, verified_pdf_data_rows, metric_header_unit
     found = []
     known = []
     blocked = []
+    missing_schema = False
     partial_selector = False
     # Uniqueness depends on the eligible PDF publications, including ones
     # whose committed map says they have no tables. The delivery fence must
@@ -273,6 +274,10 @@ def _source_scoped_table_lookup(requirement, sources, commits, hard_scoped, *, b
             block = artifact.blocks.get(ref_id)
             if block is None or block.status != ref.status:
                 raise _BindingError("canonical_artifact_unavailable")
+            if not (block.model_extra or {}).get("headers"):
+                if (block.status == "evidence" and (block.model_extra or {}).get("native_grid_proof") == "physical_cells_and_span_occupancy"):
+                    missing_schema = True
+                continue
             if not matching_columns(block):
                 continue
             # Resolve actual continuations through the existing committed
@@ -338,10 +343,17 @@ def _source_scoped_table_lookup(requirement, sources, commits, hard_scoped, *, b
                     direct=bool(value is not None and key.raw.casefold()==value.casefold())
                     anchored=selector.check(column,key.raw,row_header=columns[0][0],context_labels=context) if selector else "none"
                     if anchored=="partial":partial_selector=True
-                    if not direct and anchored!="complete":continue
-                    # Do not use the answer value to choose the source. A null
-                    # matching record can still make a second record ambiguous.
-                    found.append((identity,columns[0][1],column_id,key.raw,row.cells[column_id-1].is_null))
+                    compound = selector.compound_filters(column,row,columns,context_labels=context) if selector else None
+                    if not direct and anchored!="complete" and compound is None:continue
+                    # A more specific compound binding takes precedence over the
+                    # same row's simple binding; competing rows stay ambiguous.
+                    filters = compound or ((columns[0][1],key.raw),)
+                    found.append((identity,column_id,filters,row.cells[column_id-1].is_null))
+    # A known headerless grid cannot establish that another matched row is
+    # unique across the entire authorized scope. Explicit narrower scope is
+    # still available to the caller; never manufacture missing header roles.
+    if missing_schema and found:
+        raise _BindingError("native_table_header_role_unverified")
     if blocked and (found or partial_selector or (selector and (selector.table_hint or selector.direct_row_shape))):
         raise _BindingError(blocked[0])
     if len(found)>1:
@@ -352,7 +364,7 @@ def _source_scoped_table_lookup(requirement, sources, commits, hard_scoped, *, b
         # matching record means this implicit table route has no binding.
         if target_key is not None and hard_scoped and len(known)==1 and known[0][3] and _to_decimal(value) is None:
             identity,row_column,column_id,_=known[0]
-            row_value=value
+            filters=((row_column,value),)
         elif partial_selector:
             raise _BindingError("unbound_structured_selector_qualifier")
         elif known and (target_key is not None or (selector and selector.table_hint)):
@@ -360,14 +372,16 @@ def _source_scoped_table_lookup(requirement, sources, commits, hard_scoped, *, b
             # lexical table support could mistake a printed header row for
             # a record, or substitute an unrelated value.
             raise _BindingError("row_label_not_found")
+        elif missing_schema and selector and selector.table_hint:
+            raise _BindingError("native_table_header_role_unverified")
         else:
             return None
     else:
-        identity,row_column,column_id,row_value,is_null=found[0]
+        identity,column_id,filters,is_null=found[0]
         if is_null:
             raise _BindingError("selected_table_value_null")
     return StructuredPlan(plan_id=requirement.id,operation="select",select_columns=(column_id,),
-        predicates=(ColumnPredicate(column=row_column,op="eq",value=row_value),),
+        predicates=tuple(ColumnPredicate(column=cid,op="eq",value=value) for cid,value in filters),
         unique_selection=True,**identity)
 
 def bind_structured_requirement(

@@ -136,6 +136,14 @@ def bind_named_source(plan: QueryPlan, discovery):
         matched = source_name_matches(source_name, tuple(eligible.values()))
     matching = {key: pair for key, pair in eligible.items() if pair in matched}
     if len(matching) != 1:
+        # A temporal row criterion is not an unnamed numeric document.
+        # Preserve an actual exact source match, quoted identifiers, explicit
+        # extensions and explicit source clauses. An unlabelled four-digit
+        # year following a loose "in/from" does not establish source intent.
+        if (not matching and match is doc_suffix
+                and not match["source"].strip().startswith(('"', '“', "'"))
+                and re.fullmatch(r"(?:year\s+)?[0-9]{4}", label, re.I)):
+            return plan, discovery
         document_like = bool(re.search(r"\d", label) or PurePath(label).suffix.lower() in _FILE_EXTENSIONS
                              or match["source"].strip().startswith(('"', '“')))
         if matching or document_like or figure_source:

@@ -342,7 +342,7 @@ def _execute_rows(
         if err is not None or idx is None:
             return fail("ambiguous" if err == "ambiguous_column" else "unsupported", err or "unknown_column")
         if literal_pdf_row_key:
-            if idx!=0 or pred.op!="eq" or not isinstance(pred.value,str):
+            if pred.op!="eq" or not isinstance(pred.value,str):
                 return fail("unsupported","incompatible_literal_row_selector")
             pred_indices.append((idx,pred,{"literal_pdf_row_key":(" ".join(pred.value.split()).casefold(),)}))
             continue
@@ -533,6 +533,16 @@ def _execute_rows(
                     "ambiguous_row_label" if matched > 1 else "row_label_not_found", scanned)
     if literal_pdf_row_key and any(selected_rows[0].cells[i].is_null for i in select_indices):
         return fail("unsupported","selected_table_value_null",scanned)
+    if literal_pdf_row_key and len(select_indices)==1:
+        from .structured_grid import metric_header_unit
+        cell = selected_rows[0].cells[select_indices[0]]
+        _, declared_unit = metric_header_unit(col_names[select_indices[0]])
+        if declared_unit and cell.unit and declared_unit.casefold() != cell.unit.casefold():
+            return fail("conflicting", "incompatible_units", scanned)
+        if cell.unit:
+            observed_units.add(cell.unit.casefold())
+        if plan.expected_unit and cell.unit and plan.expected_unit.casefold()!=cell.unit.casefold():
+            return fail("conflicting","incompatible_units",scanned)
     if plan.expected_unit and not observed_units:
         return fail("unsupported", "unknown_unit", scanned)
     unit = next(iter(observed_units), None)
@@ -846,13 +856,15 @@ def execute_pdf_grid_plan(
     # mixed text/number labels and exact physical coordinates. No change to
     # generic dataset, aggregate, range or other column comparison semantics.
     literal_key=False
-    if plan.unique_selection and plan.operation=="select" and len(plan.predicates)==len(plan.select_columns)==1:
-        pred=plan.predicates[0]
+    if plan.unique_selection and plan.operation=="select" and plan.predicates and len(plan.select_columns)==1:
         ids=tuple(str(i+1) for i in range(len(grid.headers)))
-        idx,reason=_resolve_column_index(pred.column,col_names=grid.headers,col_ids=ids)
+        filters = [_resolve_column_index(pred.column,col_names=grid.headers,col_ids=ids) for pred in plan.predicates]
+        indexes = [idx for idx,_ in filters]
         target,target_reason=_resolve_column_index(plan.select_columns[0],col_names=grid.headers,col_ids=ids)
-        literal_key=(idx==0 and reason is None and target is not None and target!=0 and target_reason is None
-                     and pred.op=="eq" and isinstance(pred.value,str))
+        literal_key=(0 in indexes and len(set(indexes))==len(indexes)
+                     and all(idx is not None and reason is None for idx,reason in filters)
+                     and target is not None and target not in indexes and target_reason is None
+                     and all(pred.op=="eq" and isinstance(pred.value,str) for pred in plan.predicates))
     data_rows=grid.rows
     if literal_key:
         from phase2.contracts import CanonicalArtifact
