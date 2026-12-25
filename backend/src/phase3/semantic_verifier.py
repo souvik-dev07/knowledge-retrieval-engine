@@ -131,7 +131,14 @@ class BoundedSemanticVerifier:
         using_pool=bool(grouped or pooled)
         numbered=bool(using_pool and getattr(self._client,"numbered_source_spans",False) is True)
 
+        use_entailment = bool(grouped_mode and getattr(self._client, "entailment_contract", False) is True)
         def make_packet():
+            if use_entailment:
+                from .entailment_contract import context_labels
+                return [{"candidate_id":f"C{i+1}",
+                         "sentences":[{"id":sid,"text":text} for sid,_,_,_,text in grouped_sentence_locators(parts)],
+                         "source_group": True, "context":context_labels(ev, parts)}
+                        for i,(ev,parts) in enumerate(grouped)]
             return ([{"candidate_id":f"C{i+1}","sentences":[{"id":sid,"text":text} for sid,_,_,_,text in grouped_sentence_locators(parts)],"source_group":True}
                      for i,(_,parts) in enumerate(grouped)] if grouped else
                     [{"candidate_id":f"C{i+1}","sentences":[{"id":sid,"text":text} for sid,_,_,text in numbered_source_sentences(part.text,part.source_sentence_ranges)]}
@@ -283,6 +290,21 @@ class BoundedSemanticVerifier:
                     return finish("incomplete_sentence_span", (None,"insufficient",confirmed_usage,uncertain_usage,elapsed_ms))
                 idx,span_end=enclosing
             span_text=primary.text[idx:span_end]
+
+        if use_entailment:
+            from .entailment_contract import VERSION as contract, bind_answer_slots
+            if diagnostics is not None:
+                diagnostics["proof_contract"] = contract
+            anchors = bind_answer_slots(raw, selected_group)
+            if not anchors:
+                return finish("answer_slot_unbound", (None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms))
+            verified = tuple(_subspan_passage(p,a,b,"primary",workspace_id) for p,a,b in selected_group)
+            if diagnostics is not None:
+                diagnostics["answer_slot_count"] = str(len(anchors))
+            verified_ev=candidate.model_copy(update={
+                "requirement_id":req.id, "text":"\n".join(p.text for p in verified),
+                "citations":tuple(p.citation for p in verified), "passages":verified, "source_local_proof":None})
+            return finish("supported", (verified_ev,"supported",confirmed_usage,uncertain_usage,elapsed_ms))
 
         local_proof=None
         if family_for_question(req.text) is not None:
