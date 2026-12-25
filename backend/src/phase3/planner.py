@@ -176,8 +176,29 @@ def decompose_query(
     low = cleaned.casefold()
     is_compare = low.startswith("compare ") or bool(re.search(r"\s+(?:vs\.?|versus)\s+", low))
     body = cleaned[8:].strip() if low.startswith("compare ") else cleaned
+    # The grounded/structured entry point distinguishes a request for two
+    # observations from arithmetic. Keep the subject and qualifiers in one
+    # requirement instead of making the right operand a context-free query.
+    value_slots = ()
+    if preserve_structured_operands:
+        calculation = bool(re.search(r"\b(?:calculate|subtract|difference|delta|ratio|percent(?:age)? change)\b", low))
+        if not calculation:
+            if low.startswith("compare "):
+                sides = re.split(r"\s+(?:with|and|against|versus|vs\.?)\s+", body, maxsplit=1, flags=re.I)
+            else:
+                sides = re.split(r"\s+(?:versus|vs\.?)\s+", cleaned, maxsplit=1, flags=re.I)
+                if len(sides) == 1 and "range" in extract_terms(cleaned):
+                    range_parts = re.split(r"\bbetween\s+", cleaned, maxsplit=1, flags=re.I)
+                    if len(range_parts) == 2:
+                        sides = re.split(r"\s+and\s+", range_parts[1], maxsplit=1, flags=re.I)
+            if len(sides) == 2 and all(side.strip(" ?.,") for side in sides):
+                left = re.split(r"\b(?:among|between|for|amongst)\s+", sides[0], flags=re.I)[-1]
+                value_slots = (left.strip(" ?.,") or sides[0].strip(" ?.,"), sides[1].strip(" ?.,"))
+                is_compare, body = False, cleaned
     split = _COMPARE_SPLIT_RE if is_compare else _CLAUSE_SPLIT_RE
-    if preserve_structured_operands and not is_compare:
+    if value_slots:
+        parts = [cleaned]
+    elif preserve_structured_operands and not is_compare:
         parts = []
         for clause in body.split(";"):
             clause = re.sub(r"^\s*and\s+", "", clause, flags=re.I)
@@ -207,13 +228,13 @@ def decompose_query(
             reason = "ambiguous_requirement"
         entities = _extract_entities(text)
         qualifiers = _extract_qualifiers(text)
-        intent: RequirementIntent = "comparison" if is_compare else _classify_intent(text)
+        intent: RequirementIntent = "comparison" if (is_compare or value_slots) else _classify_intent(text)
         reqs.append(Requirement(
             id=f"req-{idx}", text=text, offset_start=start, offset_end=cursor,
             kind="unbound" if reason else _classify_kind(text),
             terms=terms, expected_roles=("evidence",), planning_reason=reason,
             intent=intent, entity_constraints=entities,
-            requested_predicate=" ".join(terms), qualifiers=qualifiers,
+            requested_predicate=" ".join(terms), qualifiers=qualifiers, value_slots=value_slots,
         ))
 
     # Propagate an unambiguous shared entity across compound clauses only when the follow-up

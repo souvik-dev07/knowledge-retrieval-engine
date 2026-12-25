@@ -296,6 +296,8 @@ class BoundedSemanticVerifier:
             if diagnostics is not None:
                 diagnostics["proof_contract"] = contract
             anchors = bind_answer_slots(raw, selected_group)
+            if req.value_slots and anchors and len(anchors) != len(req.value_slots):
+                return finish("incomplete_answer_slots", (None,"insufficient",confirmed_usage,uncertain_usage,elapsed_ms))
             if not anchors:
                 return finish("answer_slot_unbound", (None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms))
             verified = tuple(_subspan_passage(p,a,b,"primary",workspace_id) for p,a,b in selected_group)
@@ -305,6 +307,9 @@ class BoundedSemanticVerifier:
                 "requirement_id":req.id, "text":"\n".join(p.text for p in verified),
                 "citations":tuple(p.citation for p in verified), "passages":verified, "source_local_proof":None})
             return finish("supported", (verified_ev,"supported",confirmed_usage,uncertain_usage,elapsed_ms))
+
+        if req.value_slots:
+            return finish("multi_slot_entailment_required",(None,"insufficient",confirmed_usage,uncertain_usage,elapsed_ms))
 
         local_proof=None
         if family_for_question(req.text) is not None:

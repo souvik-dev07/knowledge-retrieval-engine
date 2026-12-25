@@ -47,6 +47,8 @@ class Requirement(BaseModel, frozen=True):
     requested_predicate: str | None = None
     qualifiers: tuple[str, ...] = ()
     shared_entity: str | None = None
+    # Two requested value slots can be filled by one canonical proposition.
+    value_slots: tuple[str, ...] = ()
 
 
 class QueryPlan(BaseModel, frozen=True):

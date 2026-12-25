@@ -191,7 +191,7 @@ def _sentence_level_support(
 
 def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: str | None = None) -> HydratedEvidence | None:
     """Accept only an exact or bounded typed fact form. Related context is never a free standing claim."""
-    if req.planning_reason:
+    if req.planning_reason or req.value_slots:
         return None
     # A literal-only source fragment is independently bound but is not a
     # proposition. Do not pass it into table, numeric, sentence or context
