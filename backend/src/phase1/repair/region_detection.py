@@ -1,6 +1,7 @@
 """Identify formula, table, fragment, and missing page repair targets."""
 
 import re
+import shutil
 from typing import Literal
 
 from phase1.audit.pages import (
@@ -320,7 +321,7 @@ def add_source_image_pages(source: RepairSource, plan: RepairPlan, changes: Repa
         tid = f"ocr-{page}"
         plan.damaged_regions[:] = [reg for reg in plan.damaged_regions
                                     if reg.kind != "missing_page" or reg.page != page]
-        if tid not in plan.attestations:
+        if tid not in plan.attestations and shutil.which("tesseract") is None:
             changes.issues.append(RepairIssue("ocr", page=page, target_id=tid,
                                               reason="independent_transcription_required"))
             continue

@@ -88,3 +88,55 @@ def test_ocr_text_alone_cannot_certify_generated_graphical_description():
     }
     block = {"id": "fig-1", "page": 1, "bbox": [0.0, 0.0, 100.0, 100.0]}
     assert not verified_visual_description(record, block, "v1", pdf_sha)
+
+
+def test_real_tesseract_ocr_acquires_attestation_in_pdf_repair(tmp_path):
+    """End-to-end PDFRepair test using REAL local Tesseract OCR (no mocked OCR)."""
+    import json
+    import shutil
+    import pytest
+    from PIL import Image, ImageDraw
+    from aws.bedrock import BedrockClient
+    from phase1.extraction.odl import ODLExtractionResult
+    from phase1.repair.service import PDFRepair
+
+    if shutil.which("tesseract") is None:
+        pytest.skip("tesseract binary not installed")
+
+    # Render clear printed text onto an image-only PDF (no embedded text layer).
+    img = Image.new("RGB", (800, 300), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    draw.text((40, 100), "HELLO TESSERACT 2026", fill=(0, 0, 0))
+    pdf_path = tmp_path / "scanned.pdf"
+    img.save(pdf_path, format="PDF")
+
+    from phase1.repair.vision.independent_evidence import tesseract_ocr_bytes
+    from phase1.repair.vision.rendering import CropRequest, inspect_pdf_pages, render_page_crops
+    info = inspect_pdf_pages(pdf_path)[1]
+    crop = render_page_crops(pdf_path, 1, info, [CropRequest("ocr-1", info.cropbox)])[0]["ocr-1"]
+    real_ocr = tesseract_ocr_bytes(crop.image_bytes)
+    assert real_ocr and "HELLO" in real_ocr.upper()
+
+    class StubRuntime:
+        def converse(self, **kwargs):
+            prompt = json.loads(kwargs["messages"][0]["content"][0]["text"])
+            return {
+                "output": {"message": {"content": [{"text": json.dumps({
+                    "status": "repaired",
+                    "target_id": prompt["target_id"],
+                    "workspace_id": prompt["workspace_id"],
+                    "source_version": prompt["source_version"],
+                    "kind": "ocr",
+                    "replacement": real_ocr,
+                    "evidence_text": real_ocr,
+                })}]}},
+                "usage": {"inputTokens": 120, "outputTokens": 20},
+            }
+
+    ext = ODLExtractionResult("doc-scan", "", [], [], {}, {"pages": [1]})
+    res = PDFRepair(lambda: BedrockClient(StubRuntime())).repair(
+        ext, source_pdf=pdf_path, workspace_id="ws", job_id="job-tess", source_version="v1", stubbed=True,
+    )
+    assert "HELLO" in res.markdown.upper()
+    assert not any(i.reason == "independent_transcription_required" for i in res.unresolved)
+

@@ -30,6 +30,9 @@ from phase1.repair.vision.crops import CropBatch
 from phase1.repair.vision.description import (
     FigureDescription,
 )
+from phase1.repair.vision.independent_evidence import (
+    build_local_ocr_attestation,
+)
 from phase1.repair.vision.review import review_structure
 from phase1.repair.vision.structure_requests import (
     _repair_fragment_batch,
@@ -69,7 +72,18 @@ def run_model_repairs(
     queued: set[str] = set()
 
     for reg in pending.pending_regions:
-        if (attestation := plan.attestations.get(reg.target_id)) is None or reg.target_id not in rendered_crops:
+        attestation = plan.attestations.get(reg.target_id)
+        if attestation is None and reg.kind == "ocr" and reg.target_id in rendered_crops and source.source_sha256:
+            # Acquire independent local Tesseract OCR attestation from the exact rendered crop bytes.
+            attestation = build_local_ocr_attestation(
+                pdf_sha256=source.source_sha256,
+                page=reg.page or 0,
+                bbox=tuple(float(v) for v in (reg.bbox or ())),
+                crop_bytes=rendered_crops[reg.target_id],
+            )
+            if attestation is not None:
+                plan.attestations[reg.target_id] = attestation
+        if attestation is None or reg.target_id not in rendered_crops:
             continue
         if (attestation.pdf_sha256 == source.source_sha256 and attestation.page == reg.page
                 and tuple(attestation.bbox) == tuple(reg.bbox or ())
