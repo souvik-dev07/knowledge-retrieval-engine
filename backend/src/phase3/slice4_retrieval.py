@@ -298,7 +298,12 @@ class Slice4Retriever:
                 if monotonic() >= budget.deadline:
                     return make_unavailable("deadline_exceeded")
 
-                skipped = frozenset(structured_by_req.keys() | rejected.keys())
+                # Refusing to assert a cell is not a retrieval failure: a valid
+                # physical row may be discoverable without a proved column role.
+                # Expose its authorized rank only, never narrative claim authority.
+                rank_only = {rid for rid, cov in rejected.items()
+                             if cov.reason == "native_table_header_role_unverified"}
+                skipped = frozenset(structured_by_req.keys() | (rejected.keys() - rank_only))
                 non_structured = [r for r in plan.requirements if r.id not in skipped and can_discover(r)]
                 if non_structured:
                     s3_res = self._slice3._execute(
@@ -314,6 +319,7 @@ class Slice4Retriever:
                         pinned_view=(snapshot, pointers),
                         query_plan=plan,
                         skip_requirements=skipped,
+                        rank_only_requirements=frozenset(rank_only),
                         deadline=budget.deadline,
                         discovery=discovery,
                         allow_paid_embedding=allow_paid_embedding,
@@ -327,6 +333,11 @@ class Slice4Retriever:
                     evidence = s3_res.evidence
                     claim_evidence = s3_res.claim_evidence
                     citations = s3_res.citations
+                    if rank_only:
+                        evidence = tuple(ev for ev in evidence if ev.requirement_id not in rank_only)
+                        claim_evidence = tuple(ev for ev in claim_evidence if ev.requirement_id not in rank_only)
+                        safe_ids = {c.citation_id for ev in (*evidence, *claim_evidence) for c in ev.citations}
+                        citations = tuple(c for c in citations if c.citation_id in safe_ids)
                 else:
                     s3_cov_by_id = {}
                     route_decisions = ()

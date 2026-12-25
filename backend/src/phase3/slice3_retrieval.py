@@ -115,6 +115,7 @@ class Slice3Retriever:
         pinned_view: tuple[WorkspaceSnapshot | None, tuple[CommitPointer, ...]] | None = None,
         query_plan: QueryPlan | None = None,
         skip_requirements: frozenset[str] = frozenset(),
+        rank_only_requirements: frozenset[str] = frozenset(),
         deadline: float | None = None,
         discovery: tuple[dict[str, tuple[CommitPointer, DocumentMap]], dict[str, list[str]], bool] | None = None,
         allow_paid_embedding: bool = True,
@@ -279,7 +280,7 @@ class Slice3Retriever:
                 for req in active:
                     dec = select_requirement_route(
                         req,
-                        mode=request.route,
+                        mode="bm25" if req.id in rank_only_requirements else request.route,
                         dense_available=dense_infra_available,
                         has_pdfs=bool(pdfs),
                         has_datasets=has_datasets,
@@ -362,6 +363,8 @@ class Slice3Retriever:
                                  target: list[HydratedEvidence] | None = None,
                                  staged: bool = False) -> None:
                     nonlocal hydration_ms
+                    if req.id in rank_only_requirements:
+                        return  # canonical metadata absence may expose ranks only
                     started = monotonic()
                     for hit in hits:
                         if monotonic() >= budget.deadline:

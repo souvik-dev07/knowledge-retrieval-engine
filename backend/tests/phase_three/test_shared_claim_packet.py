@@ -1,4 +1,4 @@
-from phase3.semantic_candidates import grouped_source_packet, select_semantic_candidate
+from phase3.semantic_candidates import grouped_source_packet, select_semantic_candidate, reusable_evidence
 from phase3.contracts import HydratedEvidence
 from phase3.planner import decompose_query
 from test_single_entailment_contract import part
@@ -7,7 +7,9 @@ def test_shared_source_can_be_reconsidered_for_another_clause_never_inherits_ver
     p=part("Mia measured the gauge and recorded 12 kPa.")
     ev=HydratedEvidence(requirement_id=a.id,document_id="d",evidence_id="e",input_id="i",pages=(2,),text=p.text,
         evidence_type="narrative",citations=(p.citation,),passages=(p,))
-    selected=select_semantic_candidate(b,(ev,))
+    assert select_semantic_candidate(b,(ev,)) is None  # no trusted plan membership supplied
+    joined=reusable_evidence(b,(ev,),sibling_ids=frozenset((a.id,b.id)))
+    selected=select_semantic_candidate(b,joined)
     assert selected is not None and selected.requirement_id==b.id and selected.citations==ev.citations
     assert len(grouped_source_packet(b,(ev,selected)))==1
     assert not grouped_source_packet(b.model_copy(update={"document_hints":("other",)}),(ev,))

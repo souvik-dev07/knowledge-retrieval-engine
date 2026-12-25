@@ -145,3 +145,19 @@ def test_actual_numeric_source_and_explicit_unknown_source_keep_fence(tmp_path):
             assert out.coverage[0].reason=="ambiguous_requirement"
     finally:
         commits.close();kmap.close()
+
+
+def test_missing_header_can_be_ranked_but_not_used_for_proof(tmp_path):
+    commits, kmap, _, _, _, _, pipeline, engine = _setup(tmp_path)
+    try:
+        _pub(pipeline, tmp_path, "incomplete_schema", (HEADERS, *ROWS), mutation=lambda b:b.pop("headers"))
+        question = "In the table, what is the Mass for Linden in 2020?"
+        r = engine.execute(_auth("ws_1"), Slice4QueryRequest(query=question))
+        assert r.coverage[0].reason == "native_table_header_role_unverified"
+        assert r.candidate_hits and {h.document_id for h in r.candidate_hits} == {"incomplete_schema"}
+        assert not r.claim_evidence and not r.evidence and not r.citations
+        assert not r.structured_results
+        assert r.telemetry.retrieval_telemetry.hydrated_anchors == 0
+        assert r.telemetry.retrieval_telemetry.effective_routes == {"req-1":"bm25"}
+    finally:
+        commits.close(); kmap.close()

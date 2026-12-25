@@ -28,15 +28,15 @@ def _best_primary(req: Requirement, candidate: HydratedEvidence) -> EvidencePass
     )
 
 
-def reusable_evidence(req, candidates):
+def reusable_evidence(req, candidates, *, sibling_ids=frozenset()):
     """Reuse physical source inputs inside this query, never sibling verdicts."""
     own = [ev for ev in candidates if ev.requirement_id == req.id]
-    if req.document_hints or req.section_hint:
+    if req.document_hints or req.section_hint or not sibling_ids:
         return tuple(own)
     seen = {(e.document_id, e.input_id, e.evidence_id) for e in own}
     for ev in candidates:
         key = (ev.document_id, ev.input_id, ev.evidence_id)
-        if key in seen or ev.source_local_proof is not None:
+        if ev.requirement_id not in sibling_ids or key in seen or ev.source_local_proof is not None:
             continue
         if ev.evidence_type not in {"narrative", "caption"} or not any(
                 p.role=="primary" and p.proof_scope=="claim" for p in ev.passages):

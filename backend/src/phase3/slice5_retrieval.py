@@ -28,6 +28,7 @@ from .contracts import QueryPlan, RequirementCoverage, Slice3Telemetry
 from .embedding_seam import QueryEmbedder, SavedVectorQueryEmbedder, TitanQueryEmbedder
 from .planner import decompose_query
 from .semantic_verifier import BoundedSemanticVerifier, select_semantic_candidate
+from .semantic_candidates import reusable_evidence
 from .support_question_guards import semantic_fallback_eligible
 from .slice4_retrieval import Slice4QueryRequest, Slice4QueryResult, Slice4Retriever
 from .synthesis import SynthesisOutcome, build_claim_atoms, full_request_bound, render_answer, synthesize_narrative_claims
@@ -296,9 +297,11 @@ class Slice5Retriever:
             updated_cov = dict(cov_by_id)
             for req_id, cov in cov_by_id.items():
                 req = req_by_id.get(req_id)
-                if req is None or cov.status == "supported" or not semantic_fallback_eligible(req):
+                if (req is None or cov.status == "supported"
+                        or cov.reason == "native_table_header_role_unverified" or not semantic_fallback_eligible(req)):
                     continue
-                cand = select_semantic_candidate(req, result.evidence)
+                local_pool = reusable_evidence(req, result.evidence, sibling_ids=frozenset(req_by_id))
+                cand = select_semantic_candidate(req, local_pool)
                 if cand is None:
                     continue
                 if semantic_parent_scope is None:
@@ -307,7 +310,7 @@ class Slice5Retriever:
                     }
                     continue
                 diagnostic: dict[str,str] = {}
-                pool_kwargs={"candidate_pool": result.evidence, "diagnostics": diagnostic} if isinstance(self.semantic_verifier,BoundedSemanticVerifier) else {}
+                pool_kwargs={"candidate_pool": local_pool, "diagnostics": diagnostic} if isinstance(self.semantic_verifier,BoundedSemanticVerifier) else {}
                 v_ev, verdict, c_u, u_u, s_ms = self.semantic_verifier.verify_with_telemetry(
                     req, cand, workspace, deadline=deadline-DELIVERY_RESERVE_S, parent_scope=semantic_parent_scope, **pool_kwargs,
                 )
