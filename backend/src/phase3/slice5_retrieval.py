@@ -43,6 +43,51 @@ DEFAULT_SHARED_QUERY_BUDGET = Usage(calls=2, input_tokens=16_000, output_tokens=
 _AUTHORITY_ERRORS = (FileNotFoundError, StorageUnavailableError, sqlite3.Error, OSError)
 
 
+def _reported_semantic_gap(reason: str | None) -> str:
+    """Describe a failed decision without granting proof or changing status."""
+    if reason in {"deadline_before_dispatch", "deadline_after_response", "provider_deadline_uncertain"}:
+        return "semantic_timeout"
+    if reason in {"budget_denied", "query_budget_required", "query_budget_conflict",
+                  "separate_semantic_query_budget_required", "separate_provider_global_budget_required",
+                  "semantic_query_budget_conflict", "semantic_query_budget_required"}:
+        return "semantic_budget"
+    if reason in {"provider_error_uncertain", "provider_not_dispatched", "provider_usage_missing",
+                  "provider_usage_over_reservation", "invalid_provider_input_bound"}:
+        return "semantic_provider_failure"
+    if reason in {"no_primary_span", "no_complete_source_window"}:
+        return "retrieved_not_admitted"
+    return "proof_rejected"
+
+
+def _report_narrative_gaps(result, coverage, decisions, *, budget_error, timed_out):
+    """Refine only generic missing narrative coverage after semantic verification.
+
+    Explicit planning, structured, authorization and conflict states retain their
+    original reasons. This reporting does not alter evidence or coverage status.
+    """
+    requirements = {req.id: req for req in result.plan.requirements}
+    hits = {hit.requirement_id for hit in result.candidate_hits}
+    hydrated = {ev.requirement_id for ev in result.evidence}
+    revised = []
+    for entry in coverage:
+        req = requirements.get(entry.requirement_id)
+        if (req is None or req.kind != "narrative" or not semantic_fallback_eligible(req)
+                or entry.status != "missing" or entry.reason != "no_verified_passage"):
+            revised.append(entry)
+            continue
+        if req.id in decisions:
+            reason = _reported_semantic_gap(decisions[req.id].get("reason"))
+        elif select_semantic_candidate(req, result.evidence) is not None:
+            reason = (_reported_semantic_gap(budget_error) if budget_error else
+                      "semantic_timeout" if timed_out else "proof_not_evaluated")
+        elif req.id in hits or req.id in hydrated:
+            reason = "retrieved_not_admitted"
+        else:
+            reason = "not_found"
+        revised.append(entry.model_copy(update={"reason": reason}))
+    return tuple(revised)
+
+
 class Slice5Retriever:
     def __init__(
         self,
@@ -284,6 +329,12 @@ class Slice5Retriever:
                 "claim_evidence": claim_evidence,
                 "citations": tuple(extra_citations),
             })
+
+        if self.semantic_verifier is not None and result.status != "unavailable":
+            raw_coverage = _report_narrative_gaps(
+                result, raw_coverage, semantic_decisions, budget_error=semantic_budget_error,
+                timed_out=monotonic() >= deadline - DELIVERY_RESERVE_S,
+            )
 
         structured_refs = {}
         if result.status != "unavailable":
