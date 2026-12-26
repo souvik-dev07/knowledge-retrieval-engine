@@ -181,6 +181,42 @@ def detect_regions(
             plan.consumed_lines.update(range(start, end))
             above_captions.add(index)
 
+    # Also recover tables where ODL merged the flattened table body and its trailing "Table N:" caption onto one line.
+    _inline_cap = re.compile(r"^(.+?)\s+(Table\s+\d+\s*:.+)$", re.IGNORECASE)
+    for index, raw in source.active:
+        if index in plan.consumed_lines or index in above_captions or index not in source.matched_blocks:
+            continue
+        match = _inline_cap.match(raw.strip())
+        if not match:
+            continue
+        body_prefix, cap_text = match[1], match[2]
+        ordinal = source.matched_blocks[index]
+        block = source.structured[ordinal]
+        pg, blk_bbox = block["page"], block["bbox"]
+        layout = source.page_layout(pg)
+        if layout is None or not blk_bbox or len(blk_bbox) != 4:
+            continue
+        cap_prefix = cap_text[:20].lower()
+        cap_row = next(
+            (r for r in layout.rows if cap_prefix in " ".join(s.text for s in r).lower()),
+            None,
+        )
+        if cap_row is None:
+            continue
+        cap_y_top = layout.height - min(s.y for s in cap_row)
+        cap_y_bot = layout.height - max(s.y + s.height for s in cap_row)
+        cap_bbox = (float(blk_bbox[0]), cap_y_bot, float(blk_bbox[2]), cap_y_top)
+        grid = table_above_caption(layout, cap_bbox)
+        if grid is None:
+            continue
+        if table_extraction_glyphs(body_prefix) != table_extraction_glyphs(grid.extraction_text or ""):
+            continue
+        tid = f"table-{index + 1}"
+        changes.local_tables[tid] = grid
+        plan.damaged_regions.append(_DamagedRegion(tid, "table", index, index + 1, body_prefix, pg, cap_bbox))
+        plan.consumed_lines.add(index)
+        above_captions.add(index)
+
     # Detect flattened tables: generic "Table N:" caption followed by non-Markdown tabular rows.
     for pos, (index, raw) in enumerate(source.active):
         if index in plan.consumed_lines or index in above_captions or not _TABLE_CAPTION.match(raw):
