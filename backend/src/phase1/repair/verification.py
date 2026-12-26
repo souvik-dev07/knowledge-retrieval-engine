@@ -76,6 +76,12 @@ def verify_source_patch(
         return (True, None) if proposed == expected else (False, "table_cell_position_mismatch")
 
     source_pool = f"{original}\n{independent_source_text}".strip()
+    if patch.kind == "ocr":
+        if not source_pool:
+            return False, "independent_transcription_required"
+        if " ".join(patch.replacement.split()) != " ".join(source_pool.split()):
+            return False, "independent_transcription_mismatch"
+        return True, None
     equations = extracted_equations(original) if patch.kind == "formula" else ()
     if equations and proposal_equations(patch.replacement) == equations:
         return True, None

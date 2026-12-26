@@ -96,13 +96,32 @@ def run_model_repairs(
                 and attestation.transcription.strip()):
             plan.verified_regions.add(reg.target_id)
             if acquired_locally and reg.kind == "ocr" and not run.deterministic_only:
-                # High-confidence local OCR is already independently verified; avoid a redundant LLM call.
+                # High-confidence local OCR is already independently verified; honor custom verifier
+                # before publishing directly and skipping a redundant LLM call.
                 replacement = _escape_description(" ".join(attestation.transcription.split()))
                 if replacement.startswith(("#", "!", ">", "-", "+")):
                     replacement = "\\" + replacement
-                changes.range_edits.append((reg.start_line, reg.end_line, replacement))
-                published_regions[reg.target_id] = replacement.rstrip("\r\n")
-                local_ocr_published.add(reg.target_id)
+                local_patch = RepairPatch(
+                    target_id=reg.target_id,
+                    workspace_id=run.workspace_id,
+                    source_version=run.active_version,
+                    kind="ocr",
+                    replacement=replacement,
+                    evidence_text=attestation.transcription,
+                )
+                if verify_patch is not None and not verify_patch(local_patch, reg.suspect_text):
+                    changes.issues.append(RepairIssue(
+                        reg.kind,
+                        reg.start_line + 1 if reg.start_line < len(source.lines) else None,
+                        reg.page,
+                        reg.target_id,
+                        "custom_verifier_rejected",
+                    ))
+                    local_ocr_published.add(reg.target_id)
+                else:
+                    changes.range_edits.append((reg.start_line, reg.end_line, replacement))
+                    published_regions[reg.target_id] = replacement.rstrip("\r\n")
+                    local_ocr_published.add(reg.target_id)
         else:
             rendered_crops.pop(reg.target_id)
             render_failures[reg.target_id] = "source_attestation_mismatch"
