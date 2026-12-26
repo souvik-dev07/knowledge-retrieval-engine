@@ -104,3 +104,23 @@ def test_five_exact_false_acceptances_are_rejected(kind: str, original: str, rep
     assert not ok, f"Expected rejection for {kind}: {original!r} -> {replacement!r}"
     assert reason is not None
 
+
+@pytest.mark.parametrize("kind,original,replacement,expected_reason", [
+    ("heading", "Revenue did not increase", "Revenue did increase", "unsupported_negation_change"),
+    ("paragraph", "Threshold x < 5", "Threshold x > 5", "comparison_operator_mismatch"),
+    ("key_value", "Threshold x <= 5", "Threshold x >= 5", "comparison_operator_mismatch"),
+    ("heading", "Threshold x <= 5", "Threshold x >= 5", "comparison_operator_mismatch"),
+    ("key_value", "Latency 5 s", "Latency 5 m", "comparison_operator_mismatch"),
+])
+def test_heading_negation_and_operator_flips_are_rejected(kind, original, replacement, expected_reason):
+    ok, reason = verify_source_patch(
+        _patch(kind, replacement),
+        original,
+        expected_target_id="t-1",
+        expected_workspace_id="ws",
+        expected_source_version="v1",
+    )
+    assert not ok, f"Expected rejection for {kind}: {original!r} -> {replacement!r}"
+    assert reason is not None
+
+

@@ -13,10 +13,12 @@ __all__ = [
 
 _NUMBER_TOKEN = re.compile(r"\b\d+(?:\.\d+)?\b")
 _SIGNED_UNIT_NUMBER = re.compile(r"(?<![A-Za-z0-9])([+−-]?\$?\d+(?:\.\d+)?%?)")
+_COMPARISON_OPERATOR = re.compile(r"<=|>=|!=|==|[<>≤≥≠=]")
 _KV_LINE = re.compile(r"^\s*([^:\n]{1,60}):\s*(.+?)\s*$", re.M)
 _NEGATION_TOKENS = frozenset({"no", "not", "never", "none", "without", "cannot", "neither", "nor"})
 _FORMULA_TOKEN = re.compile(r"\\[A-Za-z]+|[^\s]")
 _WORD_TOKEN = re.compile(r"[A-Za-z0-9]{2,}")
+_UNIT_TOKEN = re.compile(r"[A-Za-z0-9]+")
 
 
 def _table_signature(markdown: str) -> tuple | None:
@@ -114,6 +116,17 @@ def verify_source_patch(
             return False, "formula_operator_or_operand_mismatch"
         return True, None
 
+    if patch.kind in ("paragraph", "heading", "key_value") and original.strip() and not (
+        patch.kind == "key_value" and expected_target_id.startswith("fragment-")
+    ):
+        # Preserve comparison operators (<, >, <=, >=, ≤, ≥, ≠, =) across all text repair kinds.
+        if _COMPARISON_OPERATOR.findall(original) != _COMPARISON_OPERATOR.findall(patch.replacement):
+            return False, "comparison_operator_mismatch"
+        orig_unit_seq = [t.lower() for t in _UNIT_TOKEN.findall(original)]
+        rep_unit_seq = [t.lower() for t in _UNIT_TOKEN.findall(patch.replacement)]
+        if {w for w in orig_unit_seq if w in _NEGATION_TOKENS} != {w for w in rep_unit_seq if w in _NEGATION_TOKENS}:
+            return False, "unsupported_negation_change"
+
     if patch.kind == "paragraph" and original.strip():
         orig_words = [w.lower() for w in _WORD_TOKEN.findall(original)]
         rep_words = [w.lower() for w in _WORD_TOKEN.findall(patch.replacement)]
@@ -139,8 +152,8 @@ def verify_source_patch(
         if orig_pairs and rep_pairs and orig_pairs != rep_pairs:
             return False, "key_value_pair_mismatch"
         if not expected_target_id.startswith("fragment-"):
-            orig_seq = [t.lower().replace("−", "-") for t in _WORD_TOKEN.findall(original)]
-            rep_seq = [t.lower().replace("−", "-") for t in _WORD_TOKEN.findall(patch.replacement)]
+            orig_seq = [t.lower().replace("−", "-") for t in _UNIT_TOKEN.findall(original)]
+            rep_seq = [t.lower().replace("−", "-") for t in _UNIT_TOKEN.findall(patch.replacement)]
             orig_nums = [tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(original)]
             rep_nums = [tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(patch.replacement)]
             if orig_nums != rep_nums:
