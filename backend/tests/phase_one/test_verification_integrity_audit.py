@@ -81,3 +81,26 @@ def test_contradictory_word_introduced_in_key_value_is_rejected():
     )
     assert not ok
     assert reason == "ungrounded_text_rewrite"
+
+
+import pytest
+
+
+@pytest.mark.parametrize("kind,original,replacement", [
+    ("key_value", "Unemployment rate 4.2, PCE inflation 2.5", "Unemployment rate 2.5, PCE inflation 4.2"),
+    ("key_value", "Policy rates unchanged", "Policy rates drastically increased"),
+    ("paragraph", "Margin changed by -10%", "Margin changed by 10"),
+    ("paragraph", "Revenue did not increase", "Revenue did increase"),
+    ("paragraph", "Loss 20 and gain 30", "Loss 20 and gain 30. Loss 30."),
+])
+def test_five_exact_false_acceptances_are_rejected(kind: str, original: str, replacement: str):
+    ok, reason = verify_source_patch(
+        _patch(kind, replacement),
+        original,
+        expected_target_id="t-1",
+        expected_workspace_id="ws",
+        expected_source_version="v1",
+    )
+    assert not ok, f"Expected rejection for {kind}: {original!r} -> {replacement!r}"
+    assert reason is not None
+

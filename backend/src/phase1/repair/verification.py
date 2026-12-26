@@ -122,8 +122,15 @@ def verify_source_patch(
             return False, "paragraph_content_loss"
         orig_negs = {w for w in orig_words if w in _NEGATION_TOKENS}
         rep_negs = {w for w in rep_words if w in _NEGATION_TOKENS}
-        if rep_negs - orig_negs:
+        if rep_negs != orig_negs:
             return False, "unsupported_negation_change"
+        # Reject dropped signs/units (e.g. "-10%" -> "10") and appended duplicate/extra claims.
+        orig_signed = [tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(original)]
+        rep_signed = [tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(patch.replacement)]
+        if orig_signed != rep_signed:
+            return False, "numeric_sign_or_unit_mismatch"
+        if orig_words != rep_words:
+            return False, "source_content_mismatch"
 
     if patch.kind == "key_value" and original.strip():
         # Compare ordered (key, value) pairs so duplicate keys cannot be silently collapsed or swapped.
@@ -131,6 +138,15 @@ def verify_source_patch(
         rep_pairs = [(k.strip().lower(), " ".join(v.split())) for k, v in _KV_LINE.findall(patch.replacement)]
         if orig_pairs and rep_pairs and orig_pairs != rep_pairs:
             return False, "key_value_pair_mismatch"
+        if not expected_target_id.startswith("fragment-"):
+            orig_seq = [t.lower().replace("−", "-") for t in _WORD_TOKEN.findall(original)]
+            rep_seq = [t.lower().replace("−", "-") for t in _WORD_TOKEN.findall(patch.replacement)]
+            orig_nums = [tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(original)]
+            rep_nums = [tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(patch.replacement)]
+            if orig_nums != rep_nums:
+                return False, "numeric_sign_or_unit_mismatch"
+            if orig_seq and rep_seq != orig_seq:
+                return False, "source_content_mismatch"
 
     if patch.kind in ("heading", "key_value") and original.strip():
         orig_tokens = {t.lower() for t in _WORD_TOKEN.findall(original)}
