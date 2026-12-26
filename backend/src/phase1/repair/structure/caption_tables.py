@@ -137,11 +137,15 @@ def table_below_caption(layout: PageLayout | None, bbox: tuple[float, ...] | lis
     return SourceTable(tuple(" ".join(parts) for parts in headings), tuple(result_rows), extraction_text)
 
 
-def table_above_caption(layout: PageLayout | None, bbox) -> SourceTable | None:
-    """Read a grid bounded by its following caption and a gap above the header."""
-    if layout is None or not text_rows_in_box(layout, bbox):
-        return None
-    caption_y = layout.height - bbox[3]
+def _table_above_caption_pass(
+    layout: PageLayout,
+    bbox,
+    *,
+    scope_to_caption: bool,
+    allow_center: bool,
+) -> SourceTable | None:
+    left, _, right, top = (float(v) for v in bbox)
+    caption_y = layout.height - top
     preceding = []
     next_y = caption_y
     for row in reversed(layout.rows):
@@ -150,7 +154,13 @@ def table_above_caption(layout: PageLayout | None, bbox) -> SourceTable | None:
             continue
         if next_y - y > (45 if not preceding else 23):
             break
-        preceding.append(_cells(row))
+        if scope_to_caption:
+            scoped = tuple(span for span in row if left - 3 <= span.x and span.right <= right + 3)
+            if not scoped:
+                continue
+            preceding.append(_cells(scoped))
+        else:
+            preceding.append(_cells(row))
         next_y = y
     grid = list(reversed(preceding))
     if len(grid) < 3 or len(grid[0]) < 2:
@@ -159,28 +169,35 @@ def table_above_caption(layout: PageLayout | None, bbox) -> SourceTable | None:
     header = list(grid[0])
     alignments = []
     body = []
+    checks = (("x", 5), ("right", 5), ("center", 8)) if allow_center else (("x", 3), ("right", 3))
     for row in grid[1:]:
         if len(row) == len(header):
             if not any(char.isdecimal() for cell in row for char in cell.text):
                 return None
             if not alignments:
                 alignments = [{
-                    side for side in ("x", "right") if abs(getattr(h, side) - getattr(cell, side)) <= 3
+                    side for side, tol in checks if abs(getattr(h, side) - getattr(cell, side)) <= tol
                 } for h, cell in zip(header, row, strict=True)]
             for sides, h, cell in zip(alignments, header, row, strict=True):
-                sides.intersection_update(side for side in ("x", "right") if abs(getattr(h, side) - getattr(cell, side)) <= 3)
+                sides.intersection_update(
+                    side for side, tol in checks if abs(getattr(h, side) - getattr(cell, side)) <= tol
+                )
             if not all(alignments):
                 return None
             body.append([cell.text for cell in row])
         elif not body:
             for cell in row:
-                matches = [i for i, h in enumerate(header) if abs(cell.right - h.right) <= 3]
+                matches = [
+                    i for i, h in enumerate(header)
+                    if abs(cell.right - h.right) <= (5 if allow_center else 3)
+                    or (allow_center and abs(cell.center - h.center) <= 8)
+                ]
                 if len(matches) != 1:
                     return None
                 i = matches[0]
                 h = header[i]
                 header[i] = SourceText(h.text + " " + cell.text, h.x, h.y, h.width, h.height)
-        elif len(row) == 1 and abs(row[0].x - header[-1].x) <= 3 and "x" in alignments[-1]:
+        elif len(row) == 1 and abs(row[0].x - header[-1].x) <= (5 if allow_center else 3) and "x" in alignments[-1]:
             body[-1][-1] += " " + row[0].text
         else:
             return None
@@ -189,4 +206,16 @@ def table_above_caption(layout: PageLayout | None, bbox) -> SourceTable | None:
     return SourceTable(
         tuple(cell.text for cell in header), tuple(tuple(TableCell(cell) for cell in row) for row in body),
         extraction_text=extraction_text,
+    )
+
+
+def table_above_caption(layout: PageLayout | None, bbox) -> SourceTable | None:
+    """Read a grid bounded by its following caption and a gap above the header."""
+    if layout is None or bbox is None or len(bbox) != 4 or not text_rows_in_box(layout, bbox):
+        return None
+    # Preserve full-row recovery for tables wider than their caption; fall back to
+    # caption-column scoping + center alignment for side-by-side booktabs tables.
+    return (
+        _table_above_caption_pass(layout, bbox, scope_to_caption=False, allow_center=False)
+        or _table_above_caption_pass(layout, bbox, scope_to_caption=True, allow_center=True)
     )
