@@ -580,6 +580,34 @@ class Slice3Retriever:
                     ]
                     for req in active
                 }
+                escalate_dense = [
+                    req
+                    for req in active
+                    if decision_by_req[req.id].effective_route == "bm25"
+                    and not initial_claims[req.id]
+                    and embed_outcome.vector is not None
+                    and any(k in dense_gen_map for k in scoped[req.id])
+                ]
+                if escalate_dense and not budget.exhausted:
+                    esc_reqs: list[Requirement] = []
+                    esc_lists: list[list[SearchHit]] = []
+                    for req in escalate_dense:
+                        d_hits, d_fail = search_dense(req, scoped[req.id])
+                        if d_hits:
+                            used_dense.add(req.id)
+                            record_hits(req, d_hits)
+                            esc_reqs.append(req)
+                            esc_lists.append(d_hits)
+                        elif d_fail:
+                            fallback_reasons.setdefault(req.id, []).append(d_fail)
+                    if esc_lists:
+                        hydrate_round(esc_reqs, esc_lists)
+                        for req in esc_reqs:
+                            initial_claims[req.id] = [
+                                claim
+                                for ev in verified[req.id]
+                                if (claim := verify_claim(req, ev, workspace)) is not None
+                            ]
                 wider = [
                     req
                     for req in active

@@ -214,11 +214,18 @@ class Slice5Retriever:
             updated_cov = dict(cov_by_id)
             for req_id, cov in cov_by_id.items():
                 req = req_by_id.get(req_id)
-                if req is None or cov.status == "supported" or req.kind != "narrative" or req.planning_reason is not None:
+                if (
+                    req is None
+                    or cov.status == "supported"
+                    or req.kind not in {"narrative", "lookup"}
+                    or req.planning_reason is not None
+                ):
                     continue
+                checked = 0
                 for cand in result.evidence:
                     if cand.requirement_id != req_id:
                         continue
+                    checked += 1
                     parent_scope = (
                         scope
                         if budget_error is None and getattr(self.semantic_verifier, "_ledger", None) is self.ledger
@@ -239,7 +246,8 @@ class Slice5Retriever:
                             "reason": None,
                         })
                         break
-                    break
+                    if checked >= 3 or monotonic() >= deadline:
+                        break
             claim_evidence = tuple(extra_claims)
             raw_coverage = tuple(updated_cov[c.requirement_id] for c in raw_coverage)
             result = result.model_copy(update={

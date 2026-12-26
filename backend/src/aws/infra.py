@@ -141,3 +141,28 @@ class AWSClient:
 
 
 AWSClinet = AWSClient
+
+_DEFAULT_AWS_CLIENT: AWSClient | None = None
+
+
+def _default_client() -> AWSClient:
+    global _DEFAULT_AWS_CLIENT
+    if _DEFAULT_AWS_CLIENT is None:
+        _DEFAULT_AWS_CLIENT = AWSClient()
+    return _DEFAULT_AWS_CLIENT
+
+
+def get_client(service: str) -> Any:
+    """Return a cached boto3 client via the unified AWSClient factory."""
+    return _default_client()._get_client(AWSService(service))
+
+
+def get_resource(service: str) -> Any:
+    """Return a boto3 resource using the unified AWSClient session and endpoint settings."""
+    client = _default_client()
+    endpoint = client.endpoint_url
+    return (
+        client.session.resource(service, endpoint_url=endpoint)
+        if endpoint
+        else client.session.resource(service)
+    )

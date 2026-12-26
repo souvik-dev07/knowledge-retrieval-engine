@@ -83,16 +83,44 @@ def validate_dag(requirements: Sequence[Requirement]) -> tuple[str, ...]:
     return tuple(order)
 
 
+_EXACT_REF_LOOKUP_RE = re.compile(
+    r"\b(?:table|figure|chart|section|appendix)\s+\d+[a-z]?(?:\.\d+)*\b",
+    re.IGNORECASE,
+)
+_STRICT_CODE_LOOKUP_RE = re.compile(
+    r"\b(?:[A-Za-z]+[-_]\d+[A-Za-z0-9-]*|[A-Z]{2,}\d+[A-Z0-9-]*)\b"
+)
+
+
+_QUESTION_LEAD_RE = re.compile(
+    r"^(?:what|how|why|which|who|when|where|does|did|do|is|are|was|were|can|could|would|should|explain|describe)\b",
+    re.IGNORECASE,
+)
+
+
 def _classify_kind(text: str) -> RequirementKind:
-    low = text.casefold()
-    if any(ch.isdigit() for ch in text) or "table" in low or "figure" in low:
+    stripped = text.strip()
+    if '"' in stripped or "“" in stripped or "”" in stripped:
+        return "lookup"
+    if _STRICT_CODE_LOOKUP_RE.search(stripped) or _EXACT_REF_LOOKUP_RE.search(stripped):
+        return "lookup"
+    # Bare non-question phrases containing numbers (e.g. "window size 4096 tokens")
+    # are exact-value lookups, unlike NL questions mentioning a model name ("Mistral 7B").
+    if (
+        not stripped.endswith("?")
+        and not _QUESTION_LEAD_RE.match(stripped)
+        and re.search(r"\b\d+(?:[.,]\d+)?\b", stripped)
+    ):
         return "lookup"
     return "narrative"
 
 
 def _classify_intent(text: str) -> RequirementIntent:
     low = text.casefold().strip()
-    if re.search(r"\b(?:what should|do next|recovery action|recommended action|how to)\b", low):
+    if re.search(
+        r"\b(?:what should|do next|recovery action|recommended action|action is required|required action|what action|how to)\b",
+        low,
+    ):
         return "action"
     if re.match(r"^(?:why\b|what happened\b|what causes?\b|what caused\b|how does\b)", low):
         return "cause"

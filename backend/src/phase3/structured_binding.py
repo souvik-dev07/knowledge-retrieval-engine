@@ -132,7 +132,7 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
     text = _START.sub("", text.strip().rstrip("?")).strip()
     if leading_src := re.match(r"^(?:in|from)\s+([^,]+?),\s*(.+)$", text, re.I):
         src_part, rest_part = leading_src[1].strip(), _START.sub("", leading_src[2].strip()).strip()
-        if re.match(r"^(?:group\s+by\b|" + _OPERATION.pattern[1:], rest_part, re.I):
+        if re.match(r"^(?:group\s+by\b|" + _OPERATION.pattern[1:] + ")", rest_part, re.I):
             text = f"{rest_part} from {src_part}"
     if schema_q := re.fullmatch(
         r"(?:which|what)\s+(?:columns|fields|headers)(?:\s+(?:are|exist))?\s+(?:in|of|on)\s+(.+)"
@@ -160,6 +160,13 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
     count_question = re.fullmatch(r"how many (?:data )?(rows|records) (?:are there |are )?(in|from) (.+)", text, re.I)
     if count_question:
         text = f"count {count_question[1]} {count_question[2]} {count_question[3]}"
+    elif nl_count := re.fullmatch(
+        r"(?:the )?(?:(?:total )?(?:number|count) of (?:data )?(?:rows|records)|(?:total )?(?:row|record) count)\s+(in|from|of)\s+(.+)",
+        text,
+        re.I,
+    ):
+        conn = "from" if nl_count[1].casefold() == "of" else nl_count[1]
+        text = f"count rows {conn} {nl_count[2]}"
     operation = _OPERATION.match(text)
     if not operation:
         return None

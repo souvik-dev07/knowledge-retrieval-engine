@@ -20,6 +20,7 @@ from uuid import uuid4
 DEFAULT_MANIFEST = Path(__file__).resolve().parents[2] / "docs/reviews/fixtures/2026-12-22-phase3-live-canary.json"
 DEFAULT_CANARY_TEXT_DIR = Path(__file__).resolve().parents[2] / "docs/reviews/fixtures/canary_sources"
 HARD_BUDGET_USD = Decimal("0.10")
+SCORER_VERSION = "2.0"
 
 COST_ESTIMATE = {
     "odl_lambda_invocations_max": 3,
@@ -61,8 +62,10 @@ def _resolve_source_path(source: dict[str, Any], sources_dir: Path, text_dir: Pa
 def score_canary_case(case: dict[str, Any], result: Any, authorized_doc_ids: set[str]) -> dict[str, Any]:
     """Score actual rendered answer text, citations, operations, and forbidden attributions."""
     errors: list[str] = []
+    rendered = getattr(result, "rendered_answer", None)
+    base_answer = rendered if rendered is not None else getattr(result, "answer", "")
     answer_text = " ".join(
-        [str(getattr(result, "answer", "") or "")]
+        [str(base_answer or "")]
         + [str(getattr(c, "text", "") or "") for c in (getattr(result, "claims", ()) or ())]
     )
     folded = answer_text.casefold()
@@ -83,6 +86,7 @@ def score_canary_case(case: dict[str, Any], result: Any, authorized_doc_ids: set
             "case_id": case["case_id"],
             "category": case["category"],
             "answerable": False,
+            "scorer_version": SCORER_VERSION,
             "status": result.status,
             "passed": not errors,
             "errors": errors,
@@ -98,21 +102,47 @@ def score_canary_case(case: dict[str, Any], result: Any, authorized_doc_ids: set
             if str(fact).casefold() not in folded:
                 errors.append(f"missing_required_fact:{fact}")
         exp_doc = case.get("expected_doc")
+        structured = tuple(getattr(result, "structured_results", ()) or ())
         if exp_doc and exp_doc not in cited_docs:
-            # Structured results carry lineage on structured_results instead of PDF citations
+            # Structured results carry document_id and lineage instead of PDF citations
             lineage_docs = {
                 str(getattr(ln, "document_id", ""))
-                for sr in (getattr(result, "structured_results", ()) or ())
+                for sr in structured
                 for ln in (getattr(sr, "lineage", ()) or ())
+            } | {
+                str(getattr(sr, "document_id", ""))
+                for sr in structured
+                if getattr(sr, "document_id", None)
             }
             if exp_doc not in lineage_docs:
                 errors.append(f"missing_expected_source_citation:{exp_doc}")
+        exp_op = case.get("expected_operation")
+        if exp_op:
+            matching_ops = [
+                sr for sr in structured
+                if getattr(sr, "status", None) == "supported"
+                and getattr(sr, "operation", None) == exp_op
+                and (
+                    not exp_doc
+                    or getattr(sr, "document_id", None) == exp_doc
+                    or any(getattr(ln, "document_id", None) == exp_doc for ln in (getattr(sr, "lineage", ()) or ()))
+                )
+            ]
+            if not matching_ops:
+                errors.append(f"missing_expected_operation:{exp_op}")
         loc = case.get("source_locator") or {}
         if loc.get("page") is not None:
             exp_page = int(loc["page"])
             if not any(
                 getattr(c, "document_id", None) == exp_doc
-                and (getattr(c, "page_start", None) or 0) <= exp_page <= (getattr(c, "page_end", None) or 0)
+                and (
+                    getattr(c, "page", None) == exp_page
+                    or (
+                        getattr(c, "page_start", None) is not None
+                        and getattr(c, "page_end", None) is not None
+                        and int(getattr(c, "page_start")) <= exp_page <= int(getattr(c, "page_end"))
+                    )
+                )
                 for c in (getattr(result, "citations", ()) or ())
             ):
                 errors.append(f"missing_expected_page:{exp_page}")
@@ -129,6 +159,7 @@ def score_canary_case(case: dict[str, Any], result: Any, authorized_doc_ids: set
         "case_id": case["case_id"],
         "category": case["category"],
         "answerable": True,
+        "scorer_version": SCORER_VERSION,
         "status": result.status,
         "passed": not errors,
         "errors": errors,

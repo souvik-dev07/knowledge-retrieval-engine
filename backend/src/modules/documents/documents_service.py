@@ -294,13 +294,16 @@ class DocumentsService:
                     extraction = odl_extractor.extract_pdf(
                         bucket, s3_key, doc_id, confidential=confidential, source_version=incoming_version,
                     )
+                    deterministic_only = str(os.environ.get("PHASE1_DETERMINISTIC_ONLY", "false")).strip().lower() in {
+                        "1", "true", "yes",
+                    }
                     repair_res = PDFRepair().repair(
                         extraction,
                         source_pdf=temp_path,
                         workspace_id=workspace_id,
                         source_version=incoming_version,
                         ledger=shared_ledger,
-                        deterministic_only=True,
+                        deterministic_only=deterministic_only,
                         stubbed=False,
                     )
                     markdown = repair_res.markdown
