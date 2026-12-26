@@ -2,6 +2,7 @@
 
 import re
 import shutil
+from collections import Counter
 from typing import Literal
 
 from phase1.audit.pages import (
@@ -172,6 +173,28 @@ def detect_regions(
                     continue
                 if table_extraction_glyphs(source.lines[cand]) == expected:
                     matched_span = (cand, cand + 1)
+                    break
+        if matched_span is None and expected:
+            # Handle ODL reordering table header fragments while keeping all table glyphs intact.
+            acc = ""
+            expected_counts = Counter(expected)
+            for start in range(index - 1, max(-1, index - 30), -1):
+                if start in plan.consumed_lines:
+                    break
+                line_pg = source.line_pages.get(start)
+                if line_pg is not None and line_pg != pg:
+                    break
+                acc = table_extraction_glyphs(source.lines[start]) + acc
+                if len(acc) == len(expected) and Counter(acc) == expected_counts:
+                    # Also verify every body row cell text is present in the matched span.
+                    span_glyphs = acc
+                    if all(
+                        table_extraction_glyphs(cell.text) in span_glyphs
+                        for row in grid.rows for cell in row if cell.text.strip()
+                    ):
+                        matched_span = (start, index)
+                        break
+                if len(acc) > len(expected):
                     break
         if matched_span is not None:
             start, end = matched_span
