@@ -146,3 +146,17 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - Phase 3 offline suite: `138 passed, 0 failed` (`5.10s` + `test_canary_cross_phase_fixes.py` `5 passed in 0.78s`).
   - Shim-free `DocumentsService` import verified on host with zero paid calls.
 - **Remaining limitations:** Live execution (fresh full-Phase-1 ingestion, semantic ON/OFF ablation, frozen 64-case benchmark `cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156`, and a separately curated untouched blind holdout) awaits explicit budget approval before paid provider calls.
+
+## 2026-12-27 — Live fresh-ingestion + semantic ON/OFF canary at `698c0df`
+
+- **Production fix uncovered during live run:** `DocumentsService._publish_to_phase3_store` passed `ledger=shared_ledger` to `PDFRepair().repair(...)` without a per-document `budget`, causing `KeyError: Scope(...)` before Bedrock dispatch when `deterministic_only=False`. Fixed by passing bounded `repair_budget` (`$0.05` doc cap, governed by `$0.10` global ceiling) and deterministic `job_id=f"phase1_repair:{doc_id}"`.
+- **Fresh full-Phase-1 ingestion outcome (zero runtime shims, `2m53s`):**
+  - `irs_tax_tables`: `unresolved: 7 -> 0`, `40` tables, `1` image request (`$0.00024915`).
+  - `unseen_mistral_7b`: `unresolved: 6 -> 0`, `5/5` tables, `6` image requests (`$0.00064428`).
+  - `unseen_fomc_sep_20241218`: `unresolved: 32 -> 7`, `11` image requests (`$0.00238590`).
+  - All `6/6` sources passed `validate_publication_readiness`.
+- **Semantic ON/OFF canary ablation (`SCORER_VERSION = "3.0"`, `LAYA_ENABLED=false`):**
+  - Semantic OFF: **`6/12` passed** (`LC01`, `LC08`, `LC09`, `LC10`, `LC11`, `LC12`; `0` crashes, `0` false acceptances). Lazy BM25-to-dense escalation verified live (`LC10` stayed on `bm25` with 0 dense calls; `LC01`/`LC03`/`LC07` escalated to `dense`; `LC02`/`LC05` used `dense_with_bm25_fallback`; `LC06` used `hybrid_rrf`).
+  - Semantic ON: **`6/12` passed** — identical score because all **`8` semantic verifier Bedrock calls failed/ended as `uncertain`** (`$0.00058698`, `0` confirmed `output_tokens` on `phase3_query:*`).
+- **Cumulative ledger spend:** `$0.00628785` confirmed + `$0.00058698` uncertain = **`$0.00687483`** (under `$0.10` ceiling).
+- **Remaining blocker:** Diagnose the `8/8` `uncertain` calls in `backend/src/phase3/semantic_verifier.py` before running the frozen 64-case live benchmark (`2026-12-15-pre-phase3-benchmark-64.json`, SHA-256 `cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156`).
