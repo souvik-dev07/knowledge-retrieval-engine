@@ -132,3 +132,17 @@ Dates follow the cited commits or verification reports. Design decisions, histor
 - **Prior limitation:** Canary failed at `3/12` (`LC03`/`LC04` regex crash, `LC01` scorer reading `page_start`/`page_end` instead of `page`, `LC08` unbound row-count query, `LC10` misclassified as `lookup` instead of `action`, `deterministic_only=True` hardcoded in ingestion, `aws.infra.get_resource` missing).
 - **Verified outcome:** `pytest tests/phase_three/` → `136 passed, 0 failed` (`5.11s`). Offline replay of `phase3_live_canary_ea73722` (zero paid calls) → **`6/12` passed** (`LC01`, `LC08`, `LC09`, `LC10`, `LC11`, `LC12`; `0` crashes, `0` false acceptances). Remaining `6` (`LC02`–`LC07`) abstain with `no_verified_passage` when semantic verification and live dense embeddings are disabled.
 - **Remaining limitations:** Fresh ingestion with full Phase 1 repair (`deterministic_only=false`) and live Phase 3 benchmark (64-case `docs/reviews/2026-12-15-pre-phase3-benchmark-64.json`, SHA-256 `cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156`) with semantic verification ON require explicit budget approval before paid calls. `LAYA_ENABLED` remains `false`.
+
+## 2026-12-27 — Lazy BM25-to-dense escalation, scorer v3.0, and shim-free imports (after `4c318ff`)
+
+- **What changed:**
+  - `backend/src/phase3/slice3_retrieval.py`: made BM25-to-dense escalation genuinely lazy — generates a single query embedding per query **only** when `route="adaptive"`, a BM25 requirement remains unsupported (`not initial_claims`), dense capability exists, and budget/deadline allow. Explicit `bm25`-only mode never escalates.
+  - `backend/scripts/run_live_canary.py` (`SCORER_VERSION = "3.0"`): added explicit `--semantic-mode {off,on}` arm (default `off`, `LAYA_ENABLED=true` still hard-blocked) and `--skip-ingest`. Added boundary-aware exact numeric matching (`_value_present`), versioned lineage + `scalar_value` checks on structured results, and partial-claim rejection (`unanswerable_emitted_claims`) on unanswerable cases.
+  - `backend/src/modules/workspaces/workspaces_repository.py`, `backend/src/modules/query/query_repository.py`, `backend/src/config.py`: removed remaining hard dependencies on absent `settings.QDRANT_URL`/`QDRANT_API_KEY` and restored `CACHE_MIN_CONFIDENCE=0.5` / `CACHE_TTL_SECONDS=3600` defaults so `DocumentsService` imports with zero runtime shims.
+  - `backend/tests/phase_three/test_canary_cross_phase_fixes.py`: added exact numeric boundary tests, unanswerable partial-claim tests, versioned lineage/scalar mismatch tests, and an unrelated-domain (`inverter_manual` / `INV-904`) lazy BM25-to-dense escalation test.
+- **Verified outcome:**
+  - Phase 1 offline suite: `393 passed, 1 skipped, 0 failed` (`117.03s`).
+  - Phase 2 offline suite: `99 passed, 2 skipped, 0 failed` (`43.69s`).
+  - Phase 3 offline suite: `138 passed, 0 failed` (`5.10s` + `test_canary_cross_phase_fixes.py` `5 passed in 0.78s`).
+  - Shim-free `DocumentsService` import verified on host with zero paid calls.
+- **Remaining limitations:** Live execution (fresh full-Phase-1 ingestion, semantic ON/OFF ablation, frozen 64-case benchmark `cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156`, and a separately curated untouched blind holdout) awaits explicit budget approval before paid provider calls.

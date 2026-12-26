@@ -23,11 +23,19 @@ class QueryRepository:
 
         self.dynamodb = get_resource("dynamodb")
         self.table = self.dynamodb.Table(self.table_name)
-        self.qclient = QdrantClient(
-            url=settings.QDRANT_URL,
-            api_key=settings.QDRANT_API_KEY,
-            timeout=60.0,
-            check_compatibility=False,
+        import os
+
+        qdrant_url = getattr(settings, "QDRANT_URL", None) or os.getenv("QDRANT_URL")
+        qdrant_api_key = getattr(settings, "QDRANT_API_KEY", None) or os.getenv("QDRANT_API_KEY")
+        self.qclient = (
+            QdrantClient(
+                url=qdrant_url,
+                api_key=qdrant_api_key,
+                timeout=60.0,
+                check_compatibility=False,
+            )
+            if qdrant_url
+            else None
         )
         self.collection_name = "kre_chunks"
         self._doc_repo = DocumentsRepository()

@@ -13,6 +13,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from typing import Any
 from uuid import uuid4
@@ -20,7 +21,21 @@ from uuid import uuid4
 DEFAULT_MANIFEST = Path(__file__).resolve().parents[2] / "docs/reviews/fixtures/2026-12-22-phase3-live-canary.json"
 DEFAULT_CANARY_TEXT_DIR = Path(__file__).resolve().parents[2] / "docs/reviews/fixtures/canary_sources"
 HARD_BUDGET_USD = Decimal("0.10")
-SCORER_VERSION = "2.0"
+SCORER_VERSION = "3.0"
+
+
+def _value_present(expected: str, text: str) -> bool:
+    """Exact boundary-aware match so '299' never matches '2991' or '2.5' never matches '12.5'."""
+    needle = str(expected).strip()
+    if not needle:
+        return True
+    if re.fullmatch(r"[-+]?\d[\d,]*(?:\.\d+)?", needle):
+        pattern = rf"(?<![\d.,]){re.escape(needle)}(?!\d|\.\d|,\d)"
+        return bool(re.search(pattern, text))
+    escaped = re.escape(needle)
+    left = r"(?<![A-Za-z0-9])" if needle[0].isalnum() else ""
+    right = r"(?![A-Za-z0-9])" if needle[-1].isalnum() else ""
+    return bool(re.search(left + escaped + right, text, re.IGNORECASE))
 
 COST_ESTIMATE = {
     "odl_lambda_invocations_max": 3,
@@ -82,6 +97,8 @@ def score_canary_case(case: dict[str, Any], result: Any, authorized_doc_ids: set
     if not case["answerable"]:
         if result.status == "answered":
             errors.append("unanswerable_answered")
+        if tuple(getattr(result, "claims", ()) or ()):
+            errors.append("unanswerable_emitted_claims")
         return {
             "case_id": case["case_id"],
             "category": case["category"],
@@ -96,10 +113,10 @@ def score_canary_case(case: dict[str, Any], result: Any, authorized_doc_ids: set
         errors.append(f"not_answered:{result.status}")
     else:
         for val in case.get("exact_expected_values") or ():
-            if str(val).casefold() not in folded:
+            if not _value_present(str(val), answer_text):
                 errors.append(f"missing_expected_value:{val}")
         for fact in case.get("required_facts") or ():
-            if str(fact).casefold() not in folded:
+            if not _value_present(str(fact), answer_text):
                 errors.append(f"missing_required_fact:{fact}")
         exp_doc = case.get("expected_doc")
         structured = tuple(getattr(result, "structured_results", ()) or ())
@@ -130,6 +147,22 @@ def score_canary_case(case: dict[str, Any], result: Any, authorized_doc_ids: set
             ]
             if not matching_ops:
                 errors.append(f"missing_expected_operation:{exp_op}")
+            else:
+                sr = matching_ops[0]
+                has_version = bool(
+                    (getattr(sr, "source_version", None) and getattr(sr, "published_version", None))
+                    or any(
+                        getattr(ln, "source_version", None) and getattr(ln, "published_version", None)
+                        for ln in (getattr(sr, "lineage", ()) or ())
+                    )
+                )
+                if not has_version:
+                    errors.append("missing_versioned_lineage")
+                scalar = getattr(sr, "scalar_value", None)
+                exp_vals = case.get("exact_expected_values") or ()
+                if scalar is not None and exp_vals:
+                    if not any(_value_present(str(v), str(scalar)) for v in exp_vals):
+                        errors.append(f"structured_scalar_mismatch:{scalar}")
         loc = case.get("source_locator") or {}
         if loc.get("page") is not None:
             exp_page = int(loc["page"])
@@ -278,12 +311,13 @@ def run_execute(
     documents_service: Any = None,
     skip_ingest: bool = False,
     require_dense: bool = True,
+    enable_semantic_verifier: bool = False,
     hard_budget_usd: Decimal = HARD_BUDGET_USD,
     retriever_override: Any = None,
 ) -> dict[str, Any]:
     if os.getenv("LAYA_ENABLED", "false").lower() == "true":
-        raise RuntimeError("Aborting: LAYA_ENABLED must be false for the Phase 3 live baseline canary")
-    if os.getenv("PHASE3_ENABLE_SEMANTIC_VERIFIER", "false").lower() == "true":
+        raise RuntimeError("Aborting: LAYA_ENABLED must be false for the Phase 3 live canary")
+    if not enable_semantic_verifier and os.getenv("PHASE3_ENABLE_SEMANTIC_VERIFIER", "false").lower() == "true":
         raise RuntimeError("Aborting: PHASE3_ENABLE_SEMANTIC_VERIFIER must be false for initial baseline canary")
     _verify_budget(Decimal(COST_ESTIMATE["total_estimated_usd_max"]), hard_budget_usd)
 
@@ -351,7 +385,7 @@ def run_execute(
         out_dir,
         boundary_repo=boundary,
         enable_live_titan=require_dense,
-        enable_semantic_verifier=False,
+        enable_semantic_verifier=enable_semantic_verifier,
     )
     auth = TrustedAuthContext(principal_id="canary_operator", authorized_workspace_id=ws, access_policy_version="1")
     authorized_ids = {s["id"] for s in manifest["sources"]}
@@ -398,6 +432,8 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--confirm-paid-approval", action="store_true")
+    parser.add_argument("--semantic-mode", choices=("off", "on"), default="off")
+    parser.add_argument("--skip-ingest", action="store_true")
     args = parser.parse_args()
     if args.execute:
         if not args.confirm_paid_approval:
@@ -406,7 +442,13 @@ def main() -> int:
         if args.out_dir is None:
             print("--out-dir is required for --execute", file=sys.stderr)
             return 2
-        report = run_execute(args.manifest, args.sources_dir, args.out_dir)
+        report = run_execute(
+            args.manifest,
+            args.sources_dir,
+            args.out_dir,
+            skip_ingest=args.skip_ingest,
+            enable_semantic_verifier=args.semantic_mode == "on",
+        )
         print(json.dumps(report, indent=2))
         return 0 if report["qualification_passed"] else 1
     report = run_dry_run(args.manifest, args.out_dir)

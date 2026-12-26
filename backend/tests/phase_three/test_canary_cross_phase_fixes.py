@@ -68,7 +68,7 @@ def test_canary_scorer_reads_rendered_answer_citation_page_and_operation():
     )
     scored = rlc.score_canary_case(case_pdf, res_pdf, {"unseen_mistral_7b"})
     assert scored["passed"] is True
-    assert scored["scorer_version"] == "2.0"
+    assert scored["scorer_version"] == "3.0"
 
     case_csv = {
         "case_id": "LC08",
@@ -86,10 +86,32 @@ def test_canary_scorer_reads_rendered_answer_citation_page_and_operation():
         answer=None,
         claims=(),
         citations=(),
-        structured_results=(SimpleNamespace(status="supported", operation="schema", document_id="unseen_gdp", lineage=()),),
+        structured_results=(SimpleNamespace(status="supported", operation="schema", document_id="unseen_gdp", lineage=(), source_version="v1", published_version="p1", scalar_value=14786),),
         telemetry=SimpleNamespace(retrieval_telemetry=SimpleNamespace(effective_routes={})),
     )
     assert "missing_expected_operation:count" in rlc.score_canary_case(case_csv, res_csv_wrong_op, {"unseen_gdp"})["errors"]
+
+    res_csv_no_version = SimpleNamespace(
+        status="answered",
+        rendered_answer="count rows on unseen_gdp: 14786",
+        answer=None,
+        claims=(),
+        citations=(),
+        structured_results=(SimpleNamespace(status="supported", operation="count", document_id="unseen_gdp", lineage=(), source_version=None, published_version=None, scalar_value=14786),),
+        telemetry=SimpleNamespace(retrieval_telemetry=SimpleNamespace(effective_routes={})),
+    )
+    assert "missing_versioned_lineage" in rlc.score_canary_case(case_csv, res_csv_no_version, {"unseen_gdp"})["errors"]
+
+    res_csv_wrong_scalar = SimpleNamespace(
+        status="answered",
+        rendered_answer="count rows on unseen_gdp: 14786",
+        answer=None,
+        claims=(),
+        citations=(),
+        structured_results=(SimpleNamespace(status="supported", operation="count", document_id="unseen_gdp", lineage=(), source_version="v1", published_version="p1", scalar_value=999),),
+        telemetry=SimpleNamespace(retrieval_telemetry=SimpleNamespace(effective_routes={})),
+    )
+    assert any(e.startswith("structured_scalar_mismatch:") for e in rlc.score_canary_case(case_csv, res_csv_wrong_scalar, {"unseen_gdp"})["errors"])
 
     res_csv_ok = SimpleNamespace(
         status="answered",
@@ -97,7 +119,88 @@ def test_canary_scorer_reads_rendered_answer_citation_page_and_operation():
         answer=None,
         claims=(),
         citations=(),
-        structured_results=(SimpleNamespace(status="supported", operation="count", document_id="unseen_gdp", lineage=()),),
+        structured_results=(SimpleNamespace(status="supported", operation="count", document_id="unseen_gdp", lineage=(), source_version="v1", published_version="p1", scalar_value=14786),),
         telemetry=SimpleNamespace(retrieval_telemetry=SimpleNamespace(effective_routes={})),
     )
     assert rlc.score_canary_case(case_csv, res_csv_ok, {"unseen_gdp"})["passed"] is True
+
+
+def test_scorer_v3_exact_numeric_boundaries_and_unanswerable_partial_claims():
+    assert rlc._value_present("299", "Tax due is 299 dollars.") is True
+    assert rlc._value_present("299", "Order ID 2991 shipped.") is False
+    assert rlc._value_present("2.5", "Projection is 2.5 percent.") is True
+    assert rlc._value_present("2.5", "Projection is 12.5 percent.") is False
+    assert rlc._value_present("2.5", "Projection is 2.50 percent.") is False
+    assert rlc._value_present("2,975", "Income at least 2,975.") is True
+    assert rlc._value_present("2,975", "Income at least 2,9750.") is False
+
+    unans_case = {
+        "case_id": "U01",
+        "category": "unanswerable",
+        "answerable": False,
+        "forbidden_attributions": [],
+    }
+    res_partial = SimpleNamespace(
+        status="insufficient_evidence",
+        rendered_answer="",
+        claims=(SimpleNamespace(text="Speculative partial claim"),),
+        citations=(),
+    )
+    scored = rlc.score_canary_case(unans_case, res_partial, set())
+    assert scored["passed"] is False
+    assert "unanswerable_emitted_claims" in scored["errors"]
+
+
+def test_lazy_bm25_to_dense_escalation_unrelated_domain(tmp_path: Path):
+    """Adaptive BM25 query generates 0 embeddings when covered and exactly 1 lazily when uncovered."""
+    from phase3.contracts import Slice3QueryRequest
+    from phase3.embedding_seam import QueryEmbeddingOutcome
+    from phase3.slice3_retrieval import Slice3Retriever
+    from tests.phase_three.test_slice3_retrieval import _auth, _build_env, _publish_pdf_with_dense, _unit_vec
+
+    commits, knowledge, lexical, dense, cache_path, pipeline, boundary = _build_env(tmp_path, with_dense=True)
+    ws = "ws_1"
+    md = (
+        "INV-904: Thermal cutout activated. Action: Check cooling fan and clear intake vents.\n\n"
+        "Overvoltage protection trips automatically when grid voltage exceeds nominal limits."
+    )
+    _publish_pdf_with_dense(
+        pipeline, tmp_path / "docs", cache_path,
+        workspace_id=ws, doc_id="inverter_manual", filename="inverter_manual.pdf",
+        md=md,
+        blocks=[
+            {"id": "p1", "type": "paragraph", "page": 1, "content": "INV-904: Thermal cutout activated. Action: Check cooling fan and clear intake vents.", "status": "evidence"},
+            {"id": "p2", "type": "paragraph", "page": 2, "content": "Overvoltage protection trips automatically when grid voltage exceeds nominal limits.", "status": "evidence"},
+        ],
+        vectors_by_substring={"INV-904": _unit_vec(1), "Overvoltage": _unit_vec(2)},
+        default_vec=_unit_vec(3),
+    )
+
+    class _CountingEmbedder:
+        def __init__(self):
+            self.calls = 0
+
+        def embed_query(self, query: str, **_kw) -> QueryEmbeddingOutcome:
+            self.calls += 1
+            return QueryEmbeddingOutcome(status="cached", vector=_unit_vec(2), latency_ms=1.0)
+
+    embedder = _CountingEmbedder()
+    retriever = Slice3Retriever(commits, knowledge, lexical, boundary, dense=dense, embedder=embedder)
+
+    # 1. Covered by BM25 -> 0 embedding calls
+    r_cov = retriever.execute(_auth(ws), Slice3QueryRequest(query="What action is required for INV-904?", route="adaptive"))
+    assert r_cov.status == "answered"
+    assert embedder.calls == 0
+
+    # 2. Uncovered in explicit bm25 mode -> 0 embedding calls (never escalates)
+    r_bm25_only = retriever.execute(_auth(ws), Slice3QueryRequest(query='What does "ZZZ-999" say about surge trips?', route="bm25"))
+    assert embedder.calls == 0
+    assert r_bm25_only.telemetry.effective_routes["req-1"] == "bm25"
+
+    # 3. Uncovered in adaptive mode -> generates exactly 1 embedding lazily & tries dense
+    retriever.execute(_auth(ws), Slice3QueryRequest(query='What does "ZZZ-999" say about surge trips?', route="adaptive"))
+    assert embedder.calls == 1
+
+    commits.close()
+    knowledge.close()
+    dense.close()

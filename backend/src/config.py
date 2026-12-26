@@ -54,3 +54,6 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+CACHE_MIN_CONFIDENCE: float = 0.5
+CACHE_TTL_SECONDS: int = 3600

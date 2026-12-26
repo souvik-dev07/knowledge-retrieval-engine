@@ -583,31 +583,59 @@ class Slice3Retriever:
                 escalate_dense = [
                     req
                     for req in active
-                    if decision_by_req[req.id].effective_route == "bm25"
+                    if request.route == "adaptive"
+                    and decision_by_req[req.id].effective_route == "bm25"
                     and not initial_claims[req.id]
-                    and embed_outcome.vector is not None
+                    and dense_infra_available
                     and any(k in dense_gen_map for k in scoped[req.id])
                 ]
-                if escalate_dense and not budget.exhausted:
-                    esc_reqs: list[Requirement] = []
-                    esc_lists: list[list[SearchHit]] = []
-                    for req in escalate_dense:
-                        d_hits, d_fail = search_dense(req, scoped[req.id])
-                        if d_hits:
-                            used_dense.add(req.id)
-                            record_hits(req, d_hits)
-                            esc_reqs.append(req)
-                            esc_lists.append(d_hits)
-                        elif d_fail:
-                            fallback_reasons.setdefault(req.id, []).append(d_fail)
-                    if esc_lists:
-                        hydrate_round(esc_reqs, esc_lists)
-                        for req in esc_reqs:
-                            initial_claims[req.id] = [
-                                claim
-                                for ev in verified[req.id]
-                                if (claim := verify_claim(req, ev, workspace)) is not None
-                            ]
+                if escalate_dense and not budget.exhausted and monotonic() < budget.deadline:
+                    if embed_outcome.status == "not_needed" and self.embedder is not None:
+                        remaining_s = max(0.0, budget.deadline - monotonic())
+                        if not allow_paid_embedding and isinstance(self.embedder, TitanQueryEmbedder):
+                            embed_outcome = QueryEmbeddingOutcome(status="unavailable", reason="embedding_budget_conflict")
+                        else:
+                            embed_outcome = self.embedder.embed_query(
+                                plan.original_query,
+                                workspace_id=workspace,
+                                query_id=execution_id,
+                                deadline=perf_counter() + remaining_s,
+                            )
+                        embedding_ms = embed_outcome.latency_ms
+                    if embed_outcome.vector is not None:
+                        esc_reqs: list[Requirement] = []
+                        esc_lists: list[list[SearchHit]] = []
+                        for req in escalate_dense:
+                            if monotonic() >= budget.deadline:
+                                fallback_reasons.setdefault(req.id, []).append("dense_deadline_exceeded")
+                                break
+                            d_hits, d_fail = search_dense(req, scoped[req.id])
+                            if d_hits:
+                                used_dense.add(req.id)
+                                record_hits(req, d_hits)
+                                esc_reqs.append(req)
+                                esc_lists.append(d_hits)
+                            elif d_fail:
+                                fallback_reasons.setdefault(req.id, []).append(d_fail)
+                        if esc_lists:
+                            hydrate_round(esc_reqs, esc_lists)
+                            for req in esc_reqs:
+                                initial_claims[req.id] = [
+                                    claim
+                                    for ev in verified[req.id]
+                                    if (claim := verify_claim(req, ev, workspace)) is not None
+                                ]
+                    else:
+                        esc_reason = (
+                            embed_outcome.reason
+                            if embed_outcome.reason in (
+                                "embedding_ledger_required", "embedding_budget_required",
+                                "embedding_budget_conflict", "embedding_pricing_required",
+                            )
+                            else embed_outcome.status
+                        )
+                        for req in escalate_dense:
+                            fallback_reasons.setdefault(req.id, []).append(esc_reason)
                 wider = [
                     req
                     for req in active
