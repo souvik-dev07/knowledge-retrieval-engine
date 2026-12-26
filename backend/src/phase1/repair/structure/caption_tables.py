@@ -163,10 +163,27 @@ def _table_above_caption_pass(
             preceding.append(_cells(row))
         next_y = y
     grid = list(reversed(preceding))
+    if len(grid) < 3:
+        return None
+    # Skip leading 1-cell super-header rows when promoting the primary multi-column header.
+    super_headers: list[SourceText] = []
+    while len(grid) >= 3 and len(grid[0]) == 1 and len(grid[1]) >= 2:
+        super_headers.extend(grid.pop(0))
     if len(grid) < 3 or len(grid[0]) < 2:
         return None
-    extraction_text = " ".join(re.sub(r"[_^]\{([^{}]*)\}", r"\1", cell.text) for row in grid for cell in row)
+    extraction_text = " ".join(
+        re.sub(r"[_^]\{([^{}]*)\}", r"\1", cell.text)
+        for row in ([super_headers] + grid if super_headers else grid)
+        for cell in row
+    )
     header = list(grid[0])
+    for cell in super_headers:
+        matches = [i for i, h in enumerate(header) if abs(cell.center - h.center) <= 12]
+        if len(matches) != 1:
+            return None
+        i = matches[0]
+        h = header[i]
+        header[i] = SourceText(cell.text + " " + h.text, h.x, h.y, h.width, h.height)
     alignments = []
     body = []
     checks = (("x", 5), ("right", 5), ("center", 8)) if allow_center else (("x", 3), ("right", 3))
