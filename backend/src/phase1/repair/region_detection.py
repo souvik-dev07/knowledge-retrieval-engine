@@ -176,25 +176,29 @@ def detect_regions(
                     break
         if matched_span is None and expected:
             # Handle ODL reordering table header fragments while keeping all table glyphs intact.
+            # Also tolerate Markdown heading markers/backticks emitted around table headers or code tokens.
+            def _norm_tbl_glyphs(s: str) -> str:
+                return table_extraction_glyphs(re.sub(r"^\s*#{1,6}\s+", "", s).replace("`", ""))
+
+            norm_expected = _norm_tbl_glyphs(expected)
             acc = ""
-            expected_counts = Counter(expected)
+            expected_counts = Counter(norm_expected)
             for start in range(index - 1, max(-1, index - 30), -1):
                 if start in plan.consumed_lines:
                     break
                 line_pg = source.line_pages.get(start)
                 if line_pg is not None and line_pg != pg:
                     break
-                acc = table_extraction_glyphs(source.lines[start]) + acc
-                if len(acc) == len(expected) and Counter(acc) == expected_counts:
+                acc = _norm_tbl_glyphs(source.lines[start]) + acc
+                if len(acc) == len(norm_expected) and Counter(acc) == expected_counts:
                     # Also verify every body row cell text is present in the matched span.
-                    span_glyphs = acc
                     if all(
-                        table_extraction_glyphs(cell.text) in span_glyphs
+                        Counter(_norm_tbl_glyphs(cell.text)) <= expected_counts
                         for row in grid.rows for cell in row if cell.text.strip()
                     ):
                         matched_span = (start, index)
                         break
-                if len(acc) > len(expected):
+                if len(acc) > len(norm_expected):
                     break
         if matched_span is not None:
             start, end = matched_span

@@ -226,13 +226,126 @@ def _table_above_caption_pass(
     )
 
 
+def _dense_aligned_table_above_caption(layout: PageLayout, bbox) -> SourceTable | None:
+    """Recover dense multi-column numeric tables where pdftohtml merges adjacent column spans."""
+    left, _, right, top = (float(v) for v in bbox)
+    caption_y = layout.height - top
+    preceding = []
+    next_y = caption_y
+    for row in reversed(layout.rows):
+        y = _row_y(row)
+        if y >= caption_y - 2:
+            continue
+        if next_y - y > (45 if not preceding else 23):
+            break
+        scoped = tuple(span for span in row if left - 5 <= span.x and span.right <= right + 5)
+        if not scoped:
+            continue
+        preceding.append(" ".join(span.text for span in scoped))
+        next_y = y
+    lines = list(reversed(preceding))
+    if len(lines) < 3:
+        return None
+    header_tokens = lines[0].split()
+    # Require a dense wide header (>= 5 single-token headers) and matching trailing numeric/unit cells.
+    if len(header_tokens) < 5:
+        return None
+    measurement = re.compile(r"^[+−-]?\d+(?:[.,]\d+)*%?\*?$")
+    body_rows: list[tuple[TableCell, ...]] = []
+    for line in lines[1:]:
+        tokens = line.split()
+        if len(tokens) < len(header_tokens):
+            return None
+        tail_count = len(header_tokens) - 2
+        stub_and_second = tokens[:len(tokens) - tail_count]
+        tail = tokens[len(tokens) - tail_count:]
+        if len(stub_and_second) < 2 or not all(measurement.fullmatch(t) for t in tail):
+            return None
+        stub = " ".join(stub_and_second[:-1])
+        second = stub_and_second[-1]
+        body_rows.append(tuple(TableCell(c) for c in (stub, second, *tail)))
+    if len(body_rows) < 2:
+        return None
+    extraction_text = " ".join(lines)
+    return SourceTable(tuple(header_tokens), tuple(body_rows), extraction_text=extraction_text)
+
+
+def _multiline_text_table_above_caption(layout: PageLayout, bbox) -> SourceTable | None:
+    """Recover 2-column multiline text tables separated by a clean vertical gutter."""
+    left, _, right, top = (float(v) for v in bbox)
+    caption_y = layout.height - top
+    preceding = []
+    next_y = caption_y
+    for row in reversed(layout.rows):
+        y = _row_y(row)
+        if y >= caption_y - 2:
+            continue
+        if next_y - y > (45 if not preceding else 23):
+            break
+        scoped = tuple(span for span in row if left - 5 <= span.x and span.right <= right + 5)
+        if not scoped:
+            continue
+        preceding.append(scoped)
+        next_y = y
+    rows = list(reversed(preceding))
+    if len(rows) < 4:
+        return None
+    header = _cells(rows[0])
+    if len(header) != 2 or any(len(h.text.split()) > 3 for h in header):
+        return None
+    gutter_left, gutter_right = header[0].right, header[1].x
+    if gutter_right - gutter_left < 30.0:
+        return None
+    split_x = (gutter_left + gutter_right) / 2.0
+
+    # Partition body lines into right-column paragraph blocks using vertical gaps (>= 11pt).
+    right_blocks: list[list[tuple[float, str]]] = []
+    left_labels: list[tuple[float, str]] = []
+    prev_right_y: float | None = None
+    for row in rows[1:]:
+        y = _row_y(row)
+        l_spans = sorted((s for s in row if s.right <= split_x + 15.0), key=lambda s: (round(s.y, 1), s.x))
+        r_spans = sorted((s for s in row if s.x >= split_x - 15.0), key=lambda s: (round(s.y, 1), s.x))
+        if any(s.x < gutter_left and s.right > gutter_right for s in row):
+            return None
+        if r_spans:
+            r_text = " ".join(s.text for s in r_spans)
+            r_min_y = min(s.y for s in r_spans)
+            r_max_y = max(s.y for s in r_spans)
+            if prev_right_y is None or (r_min_y - prev_right_y) >= 11.0:
+                right_blocks.append([])
+            right_blocks[-1].append((r_min_y, r_text))
+            prev_right_y = r_max_y
+        if l_spans:
+            left_labels.append((min(s.y for s in l_spans), " ".join(s.text for s in l_spans)))
+    if len(right_blocks) < 2 or not left_labels:
+        return None
+    # Group consecutive left-column stub lines belonging to the same vertical block.
+    matched_rows: list[tuple[TableCell, ...]] = []
+    for block in right_blocks:
+        y_min, y_max = block[0][0], block[-1][0]
+        stub_parts = [txt for ly, txt in left_labels if y_min - 5.0 <= ly <= y_max + 20.0]
+        if not stub_parts:
+            return None
+        body_text = " ".join(txt for _, txt in block)
+        matched_rows.append((TableCell(" ".join(stub_parts)), TableCell(body_text)))
+    extraction_text = " ".join(s.text for row in rows for s in row)
+    return SourceTable(
+        (header[0].text, header[1].text),
+        tuple(matched_rows),
+        extraction_text=extraction_text,
+    )
+
+
 def table_above_caption(layout: PageLayout | None, bbox) -> SourceTable | None:
     """Read a grid bounded by its following caption and a gap above the header."""
     if layout is None or bbox is None or len(bbox) != 4 or not text_rows_in_box(layout, bbox):
         return None
     # Preserve full-row recovery for tables wider than their caption; fall back to
-    # caption-column scoping + center alignment for side-by-side booktabs tables.
+    # caption-column scoping + center alignment, dense numeric columns, and 2-col multiline text tables.
     return (
         _table_above_caption_pass(layout, bbox, scope_to_caption=False, allow_center=False)
         or _table_above_caption_pass(layout, bbox, scope_to_caption=True, allow_center=True)
+        or _dense_aligned_table_above_caption(layout, bbox)
+        or _multiline_text_table_above_caption(layout, bbox)
     )
