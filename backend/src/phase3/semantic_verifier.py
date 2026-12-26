@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from decimal import Decimal
@@ -11,6 +12,43 @@ from typing import Any, Literal, Protocol
 
 from aws.payroll import BudgetExceeded, Pricing, Scope, Usage, UsageLedger
 from pydantic import BaseModel, ConfigDict
+
+logger = logging.getLogger(__name__)
+
+_FENCED_JSON_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL | re.IGNORECASE)
+
+
+class SemanticVerificationError(RuntimeError):
+    """Structured non-content error metadata for semantic verifier failures."""
+
+    def __init__(
+        self,
+        error_kind: Literal["provider_error", "timeout", "parse_error", "truncated_response", "schema_error"],
+        *,
+        stop_reason: str | None = None,
+        provider_code: str | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+    ) -> None:
+        super().__init__(error_kind)
+        self.error_kind = error_kind
+        self.stop_reason = stop_reason
+        self.provider_code = provider_code
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+
+
+def _parse_json_object(text: str) -> dict[str, Any]:
+    """Parse a JSON object, safely stripping a single surrounding markdown code fence."""
+    raw = (text or "").strip()
+    if not raw:
+        raise ValueError("empty_response")
+    if fenced := _FENCED_JSON_RE.match(raw):
+        raw = fenced.group(1).strip()
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("non_object_json")
+    return data
 
 from .contracts import CitationRef, EvidencePassage, HydratedEvidence
 from .planner import Requirement
@@ -65,16 +103,59 @@ class BedrockSemanticVerifierClient:
             "\"polarity\": \"affirmative|negative\", \"causal_relation_present\": true|false}.\n\n"
             f"Question: {question}\nCanonical Evidence: {evidence_text}"
         )
-        resp = self._bedrock.converse(
-            modelId=self._model_id,
-            messages=[{"role": "user", "content": [{"text": prompt}]}],
-            inferenceConfig={"maxTokens": 256, "temperature": 0.0},
-        )
-        text = resp["output"]["message"]["content"][0]["text"]
-        data = json.loads(text)
+        try:
+            resp = self._bedrock.converse(
+                modelId=self._model_id,
+                messages=[{"role": "user", "content": [{"text": prompt}]}],
+                inferenceConfig={"maxTokens": 256, "temperature": 0.0},
+            )
+        except TimeoutError as exc:
+            raise SemanticVerificationError("timeout", provider_code=type(exc).__name__) from exc
+        except Exception as exc:
+            err_resp = getattr(exc, "response", None) or {}
+            err_meta = err_resp.get("Error") if isinstance(err_resp, dict) else None
+            code = (
+                str(err_meta.get("Code"))
+                if isinstance(err_meta, dict) and err_meta.get("Code")
+                else type(exc).__name__
+            )
+            kind: Literal["timeout", "provider_error"] = (
+                "timeout" if "timeout" in code.lower() or "timedout" in type(exc).__name__.lower() else "provider_error"
+            )
+            raise SemanticVerificationError(kind, provider_code=code) from exc
+
+        # Capture provider usage and stop reason BEFORE parsing so confirmed spend is never lost.
         usage = resp.get("usage") or {}
-        data.setdefault("input_tokens", usage.get("inputTokens"))
-        data.setdefault("output_tokens", usage.get("outputTokens"))
+        in_tok = int(usage["inputTokens"]) if usage.get("inputTokens") is not None else None
+        out_tok = int(usage["outputTokens"]) if usage.get("outputTokens") is not None else None
+        stop_reason = resp.get("stopReason")
+
+        if stop_reason == "max_tokens":
+            raise SemanticVerificationError(
+                "truncated_response",
+                stop_reason=str(stop_reason),
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+            )
+
+        try:
+            text = resp["output"]["message"]["content"][0]["text"]
+            data = _parse_json_object(text)
+        except Exception as exc:
+            raise SemanticVerificationError(
+                "parse_error",
+                stop_reason=str(stop_reason) if stop_reason is not None else None,
+                provider_code=type(exc).__name__,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+            ) from exc
+
+        if in_tok is not None:
+            data.setdefault("input_tokens", in_tok)
+        if out_tok is not None:
+            data.setdefault("output_tokens", out_tok)
+        if stop_reason is not None:
+            data.setdefault("stop_reason", str(stop_reason))
         return data
 
 
@@ -95,6 +176,29 @@ class BoundedSemanticVerifier:
         self._scope_id = scope_id
         self._budget = budget or Usage(calls=50, input_tokens=100_000, output_tokens=10_000, cost_usd=Decimal("0.05"))
         self._pricing = pricing or Pricing(Decimal("0.06"), Decimal("0.24"))
+        self.last_error: dict[str, Any] | None = None
+
+    def _record_error(
+        self,
+        *,
+        error_kind: str,
+        stop_reason: str | None = None,
+        provider_code: str | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+    ) -> None:
+        meta = {
+            "error_kind": error_kind,
+            "stop_reason": stop_reason,
+            "provider_code": provider_code,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+        }
+        self.last_error = meta
+        logger.warning(
+            "semantic_verifier.error error_kind=%s provider_code=%s stop_reason=%s input_tokens=%s output_tokens=%s",
+            error_kind, provider_code, stop_reason, input_tokens, output_tokens,
+        )
 
     def verify_with_telemetry(
         self,
@@ -106,6 +210,7 @@ class BoundedSemanticVerifier:
         parent_scope: Scope | None = None,
     ) -> tuple[HydratedEvidence | None, SemanticVerdict, Usage, Usage, float]:
         t0 = time.monotonic()
+        self.last_error = None
         if deadline is not None and t0 >= deadline:
             return None, "insufficient", Usage(), Usage(), 0.0
         primary = next((p for p in candidate.passages if p.role == "primary"), None)
@@ -130,13 +235,29 @@ class BoundedSemanticVerifier:
         try:
             ticket = self._ledger._reserve(scope, reservation)
             raw = self._client.verify(question=req.text, evidence_text=primary.text)
-            in_tok = int(raw.get("input_tokens") or est_in)
-            out_tok = int(raw.get("output_tokens") or 64)
+            in_tok = int(raw.get("input_tokens") if raw.get("input_tokens") is not None else est_in)
+            out_tok = int(raw.get("output_tokens") if raw.get("output_tokens") is not None else 64)
             actual = self._pricing.usage(in_tok, out_tok)
             confirmed_usage = actual
         except BudgetExceeded:
+            self._record_error(error_kind="budget_exceeded")
             return None, "insufficient", Usage(), Usage(), (time.monotonic() - t0) * 1000.0
-        except Exception:
+        except SemanticVerificationError as exc:
+            self._record_error(
+                error_kind=exc.error_kind,
+                stop_reason=exc.stop_reason,
+                provider_code=exc.provider_code,
+                input_tokens=exc.input_tokens,
+                output_tokens=exc.output_tokens,
+            )
+            if exc.input_tokens is not None and exc.output_tokens is not None:
+                actual = self._pricing.usage(exc.input_tokens, exc.output_tokens)
+                confirmed_usage = actual
+                return None, "insufficient", confirmed_usage, Usage(), (time.monotonic() - t0) * 1000.0
+            uncertain_usage = reservation
+            return None, "insufficient", Usage(), uncertain_usage, (time.monotonic() - t0) * 1000.0
+        except Exception as exc:
+            self._record_error(error_kind="provider_error", provider_code=type(exc).__name__)
             uncertain_usage = reservation
             return None, "insufficient", Usage(), uncertain_usage, (time.monotonic() - t0) * 1000.0
         finally:
@@ -155,7 +276,14 @@ class BoundedSemanticVerifier:
                 polarity=raw.get("polarity", "affirmative"),
                 causal_relation_present=bool(raw.get("causal_relation_present", False)),
             )
-        except Exception:
+        except Exception as exc:
+            self._record_error(
+                error_kind="schema_error",
+                provider_code=type(exc).__name__,
+                stop_reason=raw.get("stop_reason"),
+                input_tokens=raw.get("input_tokens"),
+                output_tokens=raw.get("output_tokens"),
+            )
             return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
         if parsed.verdict != "supported":

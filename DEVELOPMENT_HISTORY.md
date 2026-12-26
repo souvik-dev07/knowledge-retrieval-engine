@@ -160,3 +160,14 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - Semantic ON: **`6/12` passed** — identical score because all **`8` semantic verifier Bedrock calls failed/ended as `uncertain`** (`$0.00058698`, `0` confirmed `output_tokens` on `phase3_query:*`).
 - **Cumulative ledger spend:** `$0.00628785` confirmed + `$0.00058698` uncertain = **`$0.00687483`** (under `$0.10` ceiling).
 - **Remaining blocker:** Diagnose the `8/8` `uncertain` calls in `backend/src/phase3/semantic_verifier.py` before running the frozen 64-case live benchmark (`2026-12-15-pre-phase3-benchmark-64.json`, SHA-256 `cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156`).
+
+## 2026-12-27 — Semantic verifier reliability and accounting fix (after `87bb8ab`)
+
+- **Root cause:** In `backend/src/phase3/semantic_verifier.py`, `BedrockSemanticVerifierClient.verify` ran `json.loads(text)` **before** capturing `resp["usage"]` and `resp["stopReason"]`, did not strip markdown JSON fences, and `BoundedSemanticVerifier.verify_with_telemetry` swallowed all exceptions silently, settling every parse/truncation failure as `uncertain` with the full `256` output-token reservation (explaining all `8/8` `uncertain` accounts in `phase3_live_canary_698c0df/provider_budget.json`). Historical raw error strings were not recoverable because they were never logged.
+- **Additional defect caught by unrelated adversarial control:** `backend/src/phase3/planner.py` `_STRICT_ID_RE` required `[A-Z]{2,}`, missing single-letter prefix identifiers like `P-402` / `P-999` and letting a wrong-entity span pass semantic verification.
+- **What changed:**
+  - `backend/src/phase3/semantic_verifier.py`: added `SemanticVerificationError` (metadata only, never logs document/question content), `_parse_json_object` (safe single markdown fence stripping, rejects malformed/non-object JSON), `stopReason == "max_tokens"` truncation rejection, usage capture **before** parsing so confirmed tokens settle as `confirmed` rather than `uncertain`, structured `semantic_verifier.error` logging, and `self.last_error`.
+  - `backend/src/phase3/planner.py`: extended `_STRICT_ID_RE` to recognize `[A-Z]+[_-][A-Z0-9_-]*\d[A-Z0-9_-]*` (e.g. `P-402`, `T-7`, `C-8`).
+  - Added `backend/tests/phase_three/test_semantic_verifier_reliability.py` covering fenced JSON, supported/insufficient verdicts, malformed/truncated JSON (confirmed usage + no secret leak in logs), timeout/provider errors (no retry, uncertain settlement), wrong entity, expired deadline, and shared parent budget exhaustion.
+- **Verified outcome:** `uv run pytest tests/phase_three/ -q --tb=short` → **`144 passed, 0 failed`** (`5.17s`). Zero paid calls made.
+- **Remaining limitations:** One bounded live smoke test (`~$0.0002` USD) and `--skip-ingest --semantic-mode on` canary rerun on `phase3_live_canary_698c0df` await approval before running the frozen 64-case benchmark.

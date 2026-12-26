@@ -19,7 +19,7 @@ _STOPWORDS = frozenset({
 
 _TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.,/%±+-]*")
 _STRICT_ID_RE = re.compile(
-    r"\b(?:[A-Z]{2,}[_-][A-Z0-9_-]+|[A-Z]{2,}[0-9]+[A-Za-z0-9-]*|[A-Za-z]+\d+[A-Za-z0-9._-]*|\d+\.\d+|\d+(?:[.,]\d+)?%)\b"
+    r"\b(?:[A-Z]{2,}[_-][A-Z0-9_-]+|[A-Z]+[_-][A-Z0-9_-]*\d[A-Z0-9_-]*|[A-Z]{2,}[0-9]+[A-Za-z0-9-]*|[A-Za-z]+\d+[A-Za-z0-9._-]*|\d+\.\d+|\d+(?:[.,]\d+)?%)\b"
 )
 _PROPER_PHRASE_RE = re.compile(
     r"\b([A-Z][a-z0-9]+(?:-[A-Z][a-z0-9]+)*(?:\s+[A-Z][a-z0-9]+(?:-[A-Z][a-z0-9]+)*)+)\b"
