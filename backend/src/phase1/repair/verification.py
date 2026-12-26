@@ -12,6 +12,8 @@ __all__ = [
 ]
 
 _NUMBER_TOKEN = re.compile(r"\b\d+(?:\.\d+)?\b")
+_SIGNED_UNIT_NUMBER = re.compile(r"(?<![A-Za-z0-9])([+−-]?\$?\d+(?:\.\d+)?%?)")
+_KV_LINE = re.compile(r"^\s*([^:\n]{1,60}):\s*(.+?)\s*$", re.M)
 _FORMULA_TOKEN = re.compile(r"\\[A-Za-z]+|[^\s]")
 _WORD_TOKEN = re.compile(r"[A-Za-z0-9]{2,}")
 
@@ -82,14 +84,22 @@ def verify_source_patch(
         if " ".join(patch.replacement.split()) != " ".join(source_pool.split()):
             return False, "independent_transcription_mismatch"
         return True, None
+    if patch.kind == "missing_page" and not source_pool:
+        return False, "independent_source_required"
     equations = extracted_equations(original) if patch.kind == "formula" else ()
     if equations and proposal_equations(patch.replacement) == equations:
         return True, None
     source_nums = set(_NUMBER_TOKEN.findall(source_pool))
-    if patch.kind != "missing_page":
-        for num in _NUMBER_TOKEN.findall(patch.replacement):
-            if num not in source_nums and num not in source_pool:
-                return False, "ungrounded_numeric_value"
+    for num in _NUMBER_TOKEN.findall(patch.replacement):
+        if num not in source_nums and num not in source_pool:
+            return False, "ungrounded_numeric_value"
+    # Preserve explicit signs (+, -, −) and attached currency/percent units ($, %).
+    if patch.kind != "formula":
+        source_signed = {tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(source_pool)}
+        for tok in _SIGNED_UNIT_NUMBER.findall(patch.replacement):
+            norm_tok = tok.replace("−", "-")
+            if any(ch in norm_tok for ch in "+-$%") and norm_tok not in source_signed:
+                return False, "numeric_sign_or_unit_mismatch"
 
     if patch.kind == "formula":
         if equations:
@@ -106,10 +116,21 @@ def verify_source_patch(
         if orig_words and not all(w in it for w in orig_words):
             return False, "paragraph_content_loss"
 
+    if patch.kind == "key_value" and original.strip():
+        orig_kv = {k.strip().lower(): " ".join(v.split()) for k, v in _KV_LINE.findall(original)}
+        rep_kv = {k.strip().lower(): " ".join(v.split()) for k, v in _KV_LINE.findall(patch.replacement)}
+        if orig_kv and rep_kv and any(k in orig_kv and orig_kv[k] != v for k, v in rep_kv.items()):
+            return False, "key_value_pair_mismatch"
+
     if patch.kind in ("heading", "key_value") and original.strip():
         orig_tokens = {t.lower() for t in _WORD_TOKEN.findall(original)}
         rep_tokens = {t.lower() for t in _WORD_TOKEN.findall(patch.replacement)}
         if orig_tokens and not (orig_tokens & rep_tokens):
             return False, "ungrounded_text_rewrite"
+        if patch.kind == "heading":
+            # Reject heading rewrites that introduce ungrounded words (e.g. "increased" -> "decreased").
+            source_tokens = {t.lower() for t in _WORD_TOKEN.findall(source_pool)}
+            if rep_tokens - source_tokens:
+                return False, "ungrounded_text_rewrite"
 
     return True, None
