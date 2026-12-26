@@ -237,7 +237,16 @@ class BedrockClient:
                 is_throttle = code in {"ThrottlingException", "TooManyRequestsException"}
                 if is_throttle and limiter is not None:
                     limiter.on_throttle()
-                retryable = is_throttle or code == "ServiceUnavailableException" or isinstance(exc, BotoCoreError)
+                error_msg = exc.response.get("Error", {}).get("Message", "").casefold() if isinstance(exc, ClientError) else ""
+                is_transient_model_error = (
+                    code == "ModelErrorException" and "unexpected error during processing" in error_msg
+                )
+                retryable = (
+                    is_throttle
+                    or code == "ServiceUnavailableException"
+                    or is_transient_model_error
+                    or isinstance(exc, BotoCoreError)
+                )
                 if retryable and attempt + 1 < max_attempts:
                     delay = 0.5 * (2 ** attempt) + random.uniform(0.0, 0.35)
                     logger.warning("aws.bedrock.retry model=%s attempt=%d code=%s delay=%.2fs", resolved_model.value, attempt + 1, code or type(exc).__name__, delay)

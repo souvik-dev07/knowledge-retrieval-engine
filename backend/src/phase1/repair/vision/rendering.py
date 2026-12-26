@@ -151,6 +151,17 @@ def _encode_bounded_png(
 ) -> tuple[bytes, int, int]:
     current = image
     w, h = current.size
+    # Pad extreme aspect ratios onto a white canvas (safe margin below Nova Lite's 20:1 limit)
+    # without stretching or cropping any source pixels.
+    max_ratio = 16.0
+    if w > 0 and h > 0 and (w / h > max_ratio or h / w > max_ratio):
+        new_w = max(w, math.ceil(h * (1.0 / max_ratio)))
+        new_h = max(h, math.ceil(w / max_ratio))
+        canvas = Image.new("RGB", (new_w, new_h), (255, 255, 255))
+        paste_src = current.convert("RGB") if current.mode != "RGB" else current
+        canvas.paste(paste_src, ((new_w - w) // 2, (new_h - h) // 2))
+        current = canvas
+        w, h = current.size
     if w > MAX_BEDROCK_IMAGE_DIMENSION or h > MAX_BEDROCK_IMAGE_DIMENSION or w * h > max_pixels:
         scale = min(
             MAX_BEDROCK_IMAGE_DIMENSION / max(w, 1),
