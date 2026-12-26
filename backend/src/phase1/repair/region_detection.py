@@ -157,17 +157,29 @@ def detect_regions(
             continue
         expected = table_extraction_glyphs(grid.extraction_text or "")
         body = ""
+        matched_span: tuple[int, int] | None = None
         for start in range(index - 1, max(-1, index - 250), -1):
             body = table_extraction_glyphs(source.lines[start]) + body
             if not expected.endswith(body) or start in plan.consumed_lines:
                 break
             if body == expected:
-                tid = f"table-{index + 1}"
-                changes.local_tables[tid] = grid
-                plan.damaged_regions.append(_DamagedRegion(tid, "table", start, index, "".join(source.lines[start:index]), pg, bbox))
-                plan.consumed_lines.update(range(start, index))
-                above_captions.add(index)
+                matched_span = (start, index)
                 break
+        if matched_span is None and expected:
+            # Handle side-by-side layouts where ODL interleaves prose between the flattened table line and caption.
+            for cand in range(index - 1, max(-1, index - 10), -1):
+                if cand in plan.consumed_lines or source.line_pages.get(cand) != pg:
+                    continue
+                if table_extraction_glyphs(source.lines[cand]) == expected:
+                    matched_span = (cand, cand + 1)
+                    break
+        if matched_span is not None:
+            start, end = matched_span
+            tid = f"table-{index + 1}"
+            changes.local_tables[tid] = grid
+            plan.damaged_regions.append(_DamagedRegion(tid, "table", start, end, "".join(source.lines[start:end]), pg, bbox))
+            plan.consumed_lines.update(range(start, end))
+            above_captions.add(index)
 
     # Detect flattened tables: generic "Table N:" caption followed by non-Markdown tabular rows.
     for pos, (index, raw) in enumerate(source.active):
