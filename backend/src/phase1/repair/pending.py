@@ -1,5 +1,6 @@
 """Select bounded residual repair work in dispatch priority order."""
 
+import shutil
 from dataclasses import dataclass, replace
 
 from aws.payroll import Scope, UsageLedger
@@ -40,10 +41,11 @@ def available_image_requests(ledger: UsageLedger | None, scope: Scope) -> int | 
     return min(bounds) if bounds else None
 
 
-def _select_images(source, figures, changes, regions, figure_ids, assets, capacity):
+def _select_images(source, figures, changes, regions, figure_ids, assets, capacity, *, local_ocr_ids=()):
     """Rank source regions before rendering and account for page-batched repairs."""
     used = set()
     kept_regions, kept_figures, kept_assets = [], [], []
+    local_ocr = set(local_ocr_ids)
 
     def defer(key):
         if key in used:
@@ -54,6 +56,10 @@ def _select_images(source, figures, changes, regions, figure_ids, assets, capaci
         return None
 
     def add_region(reg):
+        if reg.target_id in local_ocr:
+            # Deterministic local Tesseract OCR uses zero paid provider image quota.
+            kept_regions.append(reg)
+            return
         batch = reg.target_id.startswith("fragment-")
         key = ("page_batch", reg.page) if batch else (
             reg.kind, reg.page, tuple(reg.bbox or ()), reg.start_line, reg.end_line
@@ -150,8 +156,17 @@ def select_pending_targets(
         changes.issues.extend(replace(issue, reason="pending_limit_exceeded")
                       for asset in deferred_assets for issue in figures_to_repair.images[asset])
 
+        local_ocr_ids = (
+            {
+                reg.target_id for reg in pending_regions
+                if reg.kind == "ocr" and reg.target_id not in plan.attestations
+            }
+            if shutil.which("tesseract") is not None
+            else set()
+        )
         pending_regions, pending_source_figures, pending_assets = _select_images(
             source, figures_to_repair, changes, pending_regions, pending_source_figures, pending_assets, image_capacity,
+            local_ocr_ids=local_ocr_ids,
         )
     return PendingTargets(
         pending_headings=pending_headings,

@@ -14,6 +14,7 @@ __all__ = [
 _NUMBER_TOKEN = re.compile(r"\b\d+(?:\.\d+)?\b")
 _SIGNED_UNIT_NUMBER = re.compile(r"(?<![A-Za-z0-9])([+−-]?\$?\d+(?:\.\d+)?%?)")
 _KV_LINE = re.compile(r"^\s*([^:\n]{1,60}):\s*(.+?)\s*$", re.M)
+_NEGATION_TOKENS = frozenset({"no", "not", "never", "none", "without", "cannot", "neither", "nor"})
 _FORMULA_TOKEN = re.compile(r"\\[A-Za-z]+|[^\s]")
 _WORD_TOKEN = re.compile(r"[A-Za-z0-9]{2,}")
 
@@ -84,8 +85,12 @@ def verify_source_patch(
         if " ".join(patch.replacement.split()) != " ".join(source_pool.split()):
             return False, "independent_transcription_mismatch"
         return True, None
-    if patch.kind == "missing_page" and not source_pool:
-        return False, "independent_source_required"
+    if patch.kind == "missing_page":
+        if not source_pool:
+            return False, "independent_source_required"
+        if " ".join(patch.replacement.split()) != " ".join(source_pool.split()):
+            return False, "independent_source_mismatch"
+        return True, None
     equations = extracted_equations(original) if patch.kind == "formula" else ()
     if equations and proposal_equations(patch.replacement) == equations:
         return True, None
@@ -115,11 +120,16 @@ def verify_source_patch(
         it = iter(rep_words)
         if orig_words and not all(w in it for w in orig_words):
             return False, "paragraph_content_loss"
+        orig_negs = {w for w in orig_words if w in _NEGATION_TOKENS}
+        rep_negs = {w for w in rep_words if w in _NEGATION_TOKENS}
+        if rep_negs - orig_negs:
+            return False, "unsupported_negation_change"
 
     if patch.kind == "key_value" and original.strip():
-        orig_kv = {k.strip().lower(): " ".join(v.split()) for k, v in _KV_LINE.findall(original)}
-        rep_kv = {k.strip().lower(): " ".join(v.split()) for k, v in _KV_LINE.findall(patch.replacement)}
-        if orig_kv and rep_kv and any(k in orig_kv and orig_kv[k] != v for k, v in rep_kv.items()):
+        # Compare ordered (key, value) pairs so duplicate keys cannot be silently collapsed or swapped.
+        orig_pairs = [(k.strip().lower(), " ".join(v.split())) for k, v in _KV_LINE.findall(original)]
+        rep_pairs = [(k.strip().lower(), " ".join(v.split())) for k, v in _KV_LINE.findall(patch.replacement)]
+        if orig_pairs and rep_pairs and orig_pairs != rep_pairs:
             return False, "key_value_pair_mismatch"
 
     if patch.kind in ("heading", "key_value") and original.strip():
