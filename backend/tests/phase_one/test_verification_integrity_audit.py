@@ -105,6 +105,76 @@ def test_five_exact_false_acceptances_are_rejected(kind: str, original: str, rep
     assert reason is not None
 
 
+def test_paragraph_single_char_unit_change_is_rejected():
+    ok, reason = verify_source_patch(
+        _patch("paragraph", "Latency was 5 m."),
+        "Latency was 5 s.",
+        expected_target_id="t-1",
+        expected_workspace_id="ws",
+        expected_source_version="v1",
+    )
+    assert not ok
+    assert reason in {"paragraph_content_loss", "source_content_mismatch"}
+
+
+def test_independently_grounded_dehyphenation_passes_and_ungrounded_fails():
+    ok, reason = verify_source_patch(
+        _patch("paragraph", "This document explains retrieval."),
+        "This docu-\nment explains retrieval.",
+        expected_target_id="t-1",
+        expected_workspace_id="ws",
+        expected_source_version="v1",
+        independent_source_text="This document explains retrieval.",
+    )
+    assert ok and reason is None
+
+    bad_ok, bad_reason = verify_source_patch(
+        _patch("paragraph", "This document explains retrieval."),
+        "This docu-\nment explains retrieval.",
+        expected_target_id="t-1",
+        expected_workspace_id="ws",
+        expected_source_version="v1",
+        independent_source_text="This documentary explains retrieval.",
+    )
+    assert not bad_ok
+    assert bad_reason is not None
+
+
+def test_pdf_repair_production_path_rejects_heading_negation_drop(tmp_path):
+    import json
+    from PIL import Image
+    from aws.bedrock import BedrockClient
+    from phase1.extraction.odl import ODLExtractionResult
+    from phase1.repair.service import PDFRepair
+
+    pdf_path = tmp_path / "neg.pdf"
+    Image.new("RGB", (400, 300), (255, 255, 255)).save(pdf_path, format="PDF")
+
+    class FlipRuntime:
+        def converse(self, **kwargs):
+            return {
+                "output": {"message": {"content": [{"text": json.dumps({
+                    "patches": [{"target_id": "h-1", "level": 2, "title": "Revenue did increase"}]
+                })}]}},
+                "usage": {"inputTokens": 60, "outputTokens": 20},
+            }
+
+    ext = ODLExtractionResult(
+        "doc-neg",
+        "###### Revenue did not increase\n\nBody text.\n",
+        [{"type": "heading", "id": "h-1", "content": "Revenue did not increase", "page number": 1}],
+        [],
+        {},
+        {"pages": [1]},
+    )
+    res = PDFRepair(lambda: BedrockClient(FlipRuntime())).repair(
+        ext, source_pdf=pdf_path, workspace_id="ws", job_id="job-neg", source_version="v1", stubbed=True,
+    )
+    assert "Revenue did not increase" in res.markdown
+    assert "Revenue did increase" not in res.markdown
+
+
+
 @pytest.mark.parametrize("kind,original,replacement,expected_reason", [
     ("heading", "Revenue did not increase", "Revenue did increase", "unsupported_negation_change"),
     ("paragraph", "Threshold x < 5", "Threshold x > 5", "comparison_operator_mismatch"),
@@ -122,5 +192,75 @@ def test_heading_negation_and_operator_flips_are_rejected(kind, original, replac
     )
     assert not ok, f"Expected rejection for {kind}: {original!r} -> {replacement!r}"
     assert reason is not None
+
+
+def test_paragraph_single_char_unit_change_is_rejected():
+    ok, reason = verify_source_patch(
+        _patch("paragraph", "Latency was 5 m."),
+        "Latency was 5 s.",
+        expected_target_id="t-1",
+        expected_workspace_id="ws",
+        expected_source_version="v1",
+    )
+    assert not ok
+    assert reason in {"paragraph_content_loss", "source_content_mismatch"}
+
+
+def test_independently_grounded_dehyphenation_passes_and_ungrounded_fails():
+    ok, reason = verify_source_patch(
+        _patch("paragraph", "This document explains retrieval."),
+        "This docu-\nment explains retrieval.",
+        expected_target_id="t-1",
+        expected_workspace_id="ws",
+        expected_source_version="v1",
+        independent_source_text="This document explains retrieval.",
+    )
+    assert ok and reason is None
+
+    bad_ok, bad_reason = verify_source_patch(
+        _patch("paragraph", "This document explains retrieval."),
+        "This docu-\nment explains retrieval.",
+        expected_target_id="t-1",
+        expected_workspace_id="ws",
+        expected_source_version="v1",
+        independent_source_text="This documentary explains retrieval.",
+    )
+    assert not bad_ok
+    assert bad_reason is not None
+
+
+def test_pdf_repair_production_path_rejects_heading_negation_drop(tmp_path):
+    import json
+    from PIL import Image
+    from aws.bedrock import BedrockClient
+    from phase1.extraction.odl import ODLExtractionResult
+    from phase1.repair.service import PDFRepair
+
+    pdf_path = tmp_path / "neg.pdf"
+    Image.new("RGB", (400, 300), (255, 255, 255)).save(pdf_path, format="PDF")
+
+    class FlipRuntime:
+        def converse(self, **kwargs):
+            return {
+                "output": {"message": {"content": [{"text": json.dumps({
+                    "patches": [{"target_id": "h-1", "level": 2, "title": "Revenue did increase"}]
+                })}]}},
+                "usage": {"inputTokens": 60, "outputTokens": 20},
+            }
+
+    ext = ODLExtractionResult(
+        "doc-neg",
+        "###### Revenue did not increase\n\nBody text.\n",
+        [{"type": "heading", "id": "h-1", "content": "Revenue did not increase", "page number": 1}],
+        [],
+        {},
+        {"pages": [1]},
+    )
+    res = PDFRepair(lambda: BedrockClient(FlipRuntime())).repair(
+        ext, source_pdf=pdf_path, workspace_id="ws", job_id="job-neg", source_version="v1", stubbed=True,
+    )
+    assert "Revenue did not increase" in res.markdown
+    assert "Revenue did increase" not in res.markdown
+
 
 

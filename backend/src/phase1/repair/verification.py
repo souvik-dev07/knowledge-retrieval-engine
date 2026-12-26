@@ -19,6 +19,11 @@ _NEGATION_TOKENS = frozenset({"no", "not", "never", "none", "without", "cannot",
 _FORMULA_TOKEN = re.compile(r"\\[A-Za-z]+|[^\s]")
 _WORD_TOKEN = re.compile(r"[A-Za-z0-9]{2,}")
 _UNIT_TOKEN = re.compile(r"[A-Za-z0-9]+")
+_LINE_BREAK_HYPHEN = re.compile(r"([A-Za-z])-\s*\r?\n\s*([A-Za-z])")
+
+
+def _dehyphenate(text: str) -> str:
+    return _LINE_BREAK_HYPHEN.sub(r"\1\2", text)
 
 
 def _table_signature(markdown: str) -> tuple | None:
@@ -128,11 +133,19 @@ def verify_source_patch(
             return False, "unsupported_negation_change"
 
     if patch.kind == "paragraph" and original.strip():
-        orig_words = [w.lower() for w in _WORD_TOKEN.findall(original)]
-        rep_words = [w.lower() for w in _WORD_TOKEN.findall(patch.replacement)]
-        it = iter(rep_words)
-        if orig_words and not all(w in it for w in orig_words):
-            return False, "paragraph_content_loss"
+        dehyph_original = _dehyphenate(original)
+        orig_words = [w.lower() for w in _UNIT_TOKEN.findall(original)]
+        dehyph_words = [w.lower() for w in _UNIT_TOKEN.findall(dehyph_original)]
+        rep_words = [w.lower() for w in _UNIT_TOKEN.findall(patch.replacement)]
+        # Allow line-break dehyphenation only when grounded in original or independent_source_text.
+        indep_words = [w.lower() for w in _UNIT_TOKEN.findall(independent_source_text)] if independent_source_text else []
+        valid_dehyph = (rep_words == dehyph_words and dehyph_words != orig_words and (
+            not indep_words or all(w in indep_words for w in dehyph_words if w not in orig_words)
+        ))
+        if not valid_dehyph:
+            it = iter(rep_words)
+            if orig_words and not all(w in it for w in orig_words):
+                return False, "paragraph_content_loss"
         orig_negs = {w for w in orig_words if w in _NEGATION_TOKENS}
         rep_negs = {w for w in rep_words if w in _NEGATION_TOKENS}
         if rep_negs != orig_negs:
@@ -142,7 +155,7 @@ def verify_source_patch(
         rep_signed = [tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(patch.replacement)]
         if orig_signed != rep_signed:
             return False, "numeric_sign_or_unit_mismatch"
-        if orig_words != rep_words:
+        if not valid_dehyph and orig_words != rep_words:
             return False, "source_content_mismatch"
 
     if patch.kind == "key_value" and original.strip():
