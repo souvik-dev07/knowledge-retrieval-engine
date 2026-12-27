@@ -210,3 +210,14 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - Updated `HANDOFF.md` with Phase 2 integrity metrics and exact `LC02`–`LC07` trace matrix.
 - **Verified outcome:** Phase 3 offline suite **`151 passed, 0 failed`** (`4.87s`). Zero paid calls made.
 - **Next step:** Await approval to run `--skip-ingest --semantic-mode on --diagnostic-verifier-budget` on the cloned committed store (`~$0.001`–`$0.002` USD, cumulative spend stays well under `$0.10`).
+
+## 2026-12-27 — Frozen 64-case Phase 3 baseline benchmark at `4e5364c`
+
+- **Benchmark:** `docs/reviews/2026-12-15-pre-phase3-benchmark-64.json` (SHA-256 `cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156`), zero production code changes, `LAYA_ENABLED=false`, semantic verifier ON (`maxTokens=512`), diagnostic budget (`calls=5`, `output_tokens=2048`).
+- **Verified outcome:**
+  - Overall: **`12 / 64` passed** (`8 / 60` answerable grounded, **`4 / 4` unanswerable abstained**, **`0` false acceptances**).
+  - PDF retrieval (`n=48`): R@1 `0.6875`, R@3 `0.7500`, R@5 `0.7708`, R@10 `0.7917`, MRR `0.7248`, nDCG@10 `0.7406`.
+  - Latency: P50 `1,144.2 ms`, P95 `3,016.1 ms`.
+  - Spend delta: `94` confirmed (`$0.00175514`) + `93` uncertain (`ThrottlingException`). Global cumulative hit `500 / 500` calls (`$0.02617435 / $0.10`, `blocked: false`).
+- **Failure breakdown (52 failures):** `deterministic_or_semantic_verification: 30`, `structured_binding_or_execution: 10`, `passage_ranking_or_chunking: 7`, `ranking_outside_verifier_top3: 3`, `retrieval_miss: 2`.
+- **Note:** STAIR (`https://arxiv.org/abs/2609.03874`) remains `DEFERRED`.

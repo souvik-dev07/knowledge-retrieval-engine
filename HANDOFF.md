@@ -59,3 +59,22 @@
 | `LC05` | Yes (`#1`) | `[1]` | Verifier / truncation (`cand #1` `chunk-532e557f` has `W = 4` & `i mod W`, p2) |
 | `LC06` | Yes (`#2`) | `[2]` | Per-query `calls=2` cap (`cand #2` is `table-158`: `6.84 ± 0.07`, p5) |
 | `LC07` | No (`#8`) | `[8]` | Retrieval rank / chunking (`blk-48` Figure 3 ranked `#1`; `blk-15` Figure 1 at `#8`) |
+
+## Frozen Pre-Remediation 64-Case Baseline (`4e5364c`, diagnostic budget)
+
+- **Manifest:** `docs/reviews/2026-12-15-pre-phase3-benchmark-64.json`
+- **SHA-256:** `cd8c953df996669bf1b0b8b6d57ce319eb94b3543cebd4f2a87f86e5e6a16156`
+- **Raw results:** `scratch/phase3_bench64_4e5364c/bench64_results.json`
+- **Config:** `LAYA_ENABLED=false`, semantic verifier ON (`maxTokens=512`), diagnostic budget `calls=5`, `output_tokens=2048` (distinct from production default `calls=2`).
+- **Sources:** `irs_tax_tables`, `unseen_fomc_sep_20241218`, `unseen_mistral_7b`, `unseen_gdp` (upstream drift `14,786` rows), `unseen_sp500` (exact SHA `fbc16004...`), `world_bank_population` (exact SHA `6d7c008a...`).
+- **Overall:** **`12 / 64` passed** (`8 / 60` answerable grounded, **`4 / 4` unanswerable abstained**, **`0` false acceptances**).
+- **PDF retrieval (`n=48`):** Recall@1 `0.6875`, Recall@3 `0.7500`, Recall@5 `0.7708`, Recall@10 `0.7917`, MRR `0.7248`, nDCG@10 `0.7406`.
+- **Latency:** P50 `1,144.2 ms`, P95 `3,016.1 ms`.
+- **Ledger:** Delta `94` confirmed (`$0.00175514`) + `93` uncertain (`ThrottlingException`, no retry/backoff). Global cumulative: `399` confirmed (`$0.00938959`) + `101` uncertain (`$0.01678476`) = `500 / 500` calls (`$0.02617435 / $0.10`, `blocked: false`).
+- **Prioritized Phase 2/3 Blockers (52 failed cases):**
+  1. `deterministic_or_semantic_verification`: **`30`** (includes `^how does` → `cause` over-rejection, table `±` uncertainty / row-label `"no"` polarity over-rejection, plus `ThrottlingException` / `budget_exceeded_global` on later queries).
+  2. `structured_binding_or_execution`: **`10`** (`csv_schema_or_row` natural-language queries).
+  3. `passage_ranking_or_chunking`: **`7`** (expected passage/anchor absent from hydrated set).
+  4. `ranking_outside_verifier_top3`: **`3`** (expected passage ranked `#4`–`#10`).
+  5. `retrieval_miss`: **`2`**.
+- **STAIR:** Remains **`DEFERRED`** until post-remediation baseline is qualified.
