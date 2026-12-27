@@ -138,3 +138,13 @@
   - Variable-based formula operator reversal (`W mod i`, `y - x = 10`) — hardened `_OP_EXPR_RE` for both numeric and variable operands.
 - **Offline verification:** Phase 3 **`167 passed, 0 failed`** (`5.25s`, all `13/13` P0 controls green).
 - **Cumulative ledger remaining:** **`38 / 1,000` calls**, `103,783 / 250,000` output tokens, **`$0.044373 / $0.10` USD**. Extension approval required before next live canary + 64-case benchmark.
+
+## Paced `2.0s` Frozen 64-Case Benchmark (`586cedc`, All `13` P0 Controls Enforced)
+
+- **Raw results:** `scratch/phase3_bench64_586cedc/bench64_results.json`
+- **12-query canary (`586cedc`, `2.0s` pacing):** **`7 / 12`** (`0` throttling, `0` schema errors, `0` uncertain, `0` false acceptances).
+- **64-case benchmark:** **`22 / 64` passed** (`18 / 60` answerable, **`4 / 4` unanswerable abstained**, **`0` false acceptances**). Delta vs `23 / 64` (`8f2be08`): `exact_table_value` `3 -> 2/14` under stricter ordered `(num, unit)` / single-row guards.
+- **Provider reliability:** **`187` confirmed calls** (`$0.00501686`), **`36` uncertain calls** (down from `93` at `4e5364c`, `-61%`), `0` `budget_exceeded_global`, `0` `schema_error`.
+- **Global cumulative ledger:** `953` confirmed (`$0.02274741`) + `263` uncertain (`$0.04513254`) = **`1,216 / 1,400` calls** (`$0.06787995 / $0.10`, `blocked: false`).
+- **Remaining stages (42 failures):** `deterministic_or_semantic_verification: 22`, `retrieval_miss: 8` (deadline cutoffs under `2.0s` pacing), `structured_binding_or_execution: 7`, `passage_ranking_or_chunking: 3`, `ranking_outside_verifier_top3: 2`.
+- **STAIR:** Remains **`DEFERRED`**.

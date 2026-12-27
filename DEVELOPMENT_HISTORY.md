@@ -281,3 +281,13 @@ Dates follow the cited commits or verification reports. Design decisions, histor
 - **What changed:** `backend/src/phase3/support.py` added `_NUM_WITH_UNIT_RE`, `_extract_num_unit_pairs`, `_ordered_subseq`, explicit `±` check in `_exact_numeric_lookup_supported`, and extended `_OP_EXPR_RE` to variable/modulo operands.
 - **Verified outcome:** Phase 3 offline suite **`167 passed, 0 failed`** (`5.25s`). Zero paid calls made.
 - **Ledger status:** `38` calls remaining (`962 / 1,000`), `$0.044373` remaining (`$0.055627 / $0.10`). Awaiting approval for call-ceiling extension (`1,000` → `1,400` calls, keeping `$0.10` USD hard ceiling intact) before live 12-query canary + 64-case benchmark.
+
+## 2026-12-27 — Paced `2.0s` canary and frozen 64-case benchmark at `586cedc`
+
+- **12-query canary (`2.0s` pacing):** **`7 / 12`** (`0` throttling, `0` errors, `0` new uncertain, `0` false acceptances, `45s`).
+- **Frozen 64-case benchmark (`cd8c953d...`, `2.0s` pacing, `LAYA_ENABLED=false`, all `13` P0 controls active):**
+  - **`22 / 64` passed** (`18 / 60` answerable, **`4 / 4` unanswerable abstained**, **`0` false acceptances**).
+  - Run delta: **`187` confirmed** (`$0.00501686`, up `+99%` vs `4e5364c`) + **`36` uncertain** (`-61%` vs `93` at `4e5364c`).
+  - Global cumulative: `1,216 / 1,400` calls (`$0.06787995 / $0.10`, `blocked: false`).
+  - Categories: `narrative_paraphrase: 5/12`, `exact_table_value: 2/14`, `formula: 1/6`, `figure: 3/8`, `csv_schema_or_row: 5/12`, `ambiguous: 2/4`, `cross_document: 0/4`, `unanswerable_or_absent: 4/4`.
+- **Next milestone:** `586cedc` is the cleanest, strictest, P0-hardened baseline (`22 / 64`, `0` false acceptances, `36` throttles). Ready to evaluate the deferred **STAIR** (`https://arxiv.org/abs/2609.03874`) Knowledge Map soft section-ranking experiment and bare CSV row binding next.
