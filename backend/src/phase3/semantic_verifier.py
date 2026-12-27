@@ -44,6 +44,18 @@ class SemanticVerificationError(RuntimeError):
         self.output_tokens = output_tokens
 
 
+def _table_header_text(table_text: str) -> str:
+    """Extract only the markdown table header row so other data rows never leak into match context."""
+    for line in table_text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("|") and not re.fullmatch(r"[\|\s:-]+", stripped):
+            return stripped
+        break
+    return ""
+
+
 def _parse_json_object(text: str) -> dict[str, Any]:
     """Parse a JSON object, safely stripping a single surrounding markdown code fence."""
     raw = (text or "").strip()
@@ -497,12 +509,19 @@ class BoundedSemanticVerifier:
                 and not (has_unc_sym and t in _UNCERTAINTY_WORDS)
                 and not (is_table_ev and t in _TABLE_GENERIC_VALUE_WORDS)
             ]
-            match_ctx = f"{span_low} {normalized(primary.text)}" if is_table_ev else span_low
+            # Use only the candidate span plus the table header row (NEVER other data rows)
+            # so a wrong-row or wrong-column value can never borrow another row's label.
+            match_ctx = f"{span_low} {normalized(_table_header_text(primary.text))}" if is_table_ev else span_low
             if req_nouns and not all(_stem_match(n, match_ctx) for n in req_nouns):
                 return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
         # Distinguish clause-level negation ("not", "never", "without") from noun-label qualifiers ("no system prompt").
         is_table_ev = str(getattr(candidate.evidence_type, "value", candidate.evidence_type)) == "table"
+        if is_table_ev:
+            for no_label in re.finditer(r"\bno\s+([a-z0-9]+(?:\s+[a-z0-9]+)?)\b", req.text.casefold()):
+                phrase = f"no {no_label.group(1)}"
+                if phrase not in span_low:
+                    return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
         req_neg = any(t in _CLAUSE_NEG_WORDS for t in req.terms) or (
             not is_table_ev and any(t in _NEG_WORDS for t in req.terms)
         )

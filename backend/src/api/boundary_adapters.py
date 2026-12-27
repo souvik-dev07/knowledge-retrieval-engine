@@ -77,6 +77,7 @@ def build_phase3_retriever(
         from phase3.semantic_verifier import BedrockSemanticVerifierClient, BoundedSemanticVerifier
 
         client_obj = semantic_verifier_client
+        is_live_client = client_obj is None
         if client_obj is None:
             from aws.infra import AWSClient
             from botocore.config import Config
@@ -85,9 +86,13 @@ def build_phase3_retriever(
                 AWSClient(config=Config(read_timeout=10, connect_timeout=5, retries={"max_attempts": 1})).bedrock(),
                 model_id=getattr(settings, "PROD_LLM_MODEL", "apac.amazon.nova-lite-v1:0"),
             )
+        min_interval_s = float(os.getenv("PHASE3_SEMANTIC_MIN_INTERVAL_S", "0.4" if is_live_client else "0.0"))
+        max_throttle_retries = int(os.getenv("PHASE3_SEMANTIC_MAX_THROTTLE_RETRIES", "2" if is_live_client else "0"))
         sem_verifier = BoundedSemanticVerifier(
             client_obj,
             ledger=shared_ledger,
+            min_interval_s=min_interval_s,
+            max_throttle_retries=max_throttle_retries,
         )
     boundary = boundary_repo or get_workspace_boundary_repo()
     return Slice5Retriever(

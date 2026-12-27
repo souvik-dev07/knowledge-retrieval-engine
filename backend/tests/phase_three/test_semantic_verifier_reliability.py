@@ -325,6 +325,55 @@ def test_mechanism_vs_causal_and_table_uncertainty_and_negation():
     ev_t, verdict_t, _, _, _ = v_tbl.verify_with_telemetry(req_tbl, tbl_cand, "ws_1")
     assert verdict_t == "supported" and ev_t is not None
 
+    # 4. Adversarial WRONG-ROW: proposing "Full coolant" row for "no coolant" query MUST be rejected!
+    wrong_row = "| Full coolant | 18.0 ± 0.4 |"
+    fb_wrong_row = _FakeBedrock(_converse_resp(json.dumps({
+        "verdict": "supported",
+        "supporting_span": wrong_row,
+        "claimed_entity": "",
+        "claimed_predicate": "thermal",
+        "polarity": "affirmative",
+        "causal_relation_present": False,
+    }), in_tok=120, out_tok=40))
+    v_wr = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb_wrong_row), ledger=_ledger())
+    ev_wr, verdict_wr, _, _, _ = v_wr.verify_with_telemetry(req_tbl, tbl_cand, "ws_1")
+    assert ev_wr is None and verdict_wr == "insufficient"
+
+    # 5. Adversarial WRONG-COLUMN: asking about "voltage" when table only has "Thermal" header MUST be rejected!
+    req_wrong_col = decompose_query("What is the voltage score and uncertainty with no coolant?").requirements[0]
+    fb_wrong_col = _FakeBedrock(_converse_resp(json.dumps({
+        "verdict": "supported",
+        "supporting_span": row,
+        "claimed_entity": "",
+        "claimed_predicate": "voltage",
+        "polarity": "affirmative",
+        "causal_relation_present": False,
+    }), in_tok=120, out_tok=40))
+    v_wc = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb_wrong_col), ledger=_ledger())
+    ev_wc, verdict_wc, _, _, _ = v_wc.verify_with_telemetry(req_wrong_col, tbl_cand, "ws_1")
+    assert ev_wc is None and verdict_wc == "insufficient"
+
+
+def test_boundary_adapters_wires_pacing_and_throttle_retries(tmp_path, monkeypatch):
+    from api.boundary_adapters import build_phase3_retriever
+    from src.db.workspace_boundary_repo import SQLiteWorkspaceBoundaryRepository
+
+    store = tmp_path / "p3_wire"
+    store.mkdir()
+    boundary = SQLiteWorkspaceBoundaryRepository(store / "boundary.sqlite")
+    monkeypatch.setenv("PHASE3_SEMANTIC_MIN_INTERVAL_S", "0.35")
+    monkeypatch.setenv("PHASE3_SEMANTIC_MAX_THROTTLE_RETRIES", "3")
+    ret = build_phase3_retriever(
+        store,
+        boundary_repo=boundary,
+        enable_live_titan=False,
+        enable_semantic_verifier=True,
+        semantic_verifier_client=_FakeBedrock(_converse_resp('{"verdict":"insufficient","polarity":"neutral"}')),
+    )
+    assert ret.semantic_verifier is not None
+    assert ret.semantic_verifier._min_interval_s == 0.35
+    assert ret.semantic_verifier._max_throttle_retries == 3
+
 
 def test_model_json_cannot_override_provider_usage_or_stop_reason():
     span = "Pump P-402 shuts down automatically when intake pressure drops below 18 bar."

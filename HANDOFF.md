@@ -86,3 +86,11 @@
 - `planner.py`: reclassified `^how does\b` / `^how do\b` mechanism questions as `intent="definition"` while keeping `why` / `what happened` / `what causes` / `what caused` as `intent="cause"`.
 - Offline suites: Phase 2 `99 passed, 2 skipped, 0 failed` (`42.68s`); Phase 3 `153 passed, 0 failed` (`4.90s`). Zero paid calls made.
 - Next step: Obtain approval for a call-ceiling extension (cumulative global currently at `500 / 500` calls, `$0.02617435 / $0.10`) before executing the paced 12-query canary and 64-case rerun.
+
+## Post-`3321df8` Hardening (Zero Paid Calls)
+
+- **Factory pacing & throttle wiring:** `build_phase3_retriever` (`backend/src/api/boundary_adapters.py`) now wires `PHASE3_SEMANTIC_MIN_INTERVAL_S` (default `0.4s` live, `0.0s` injected doubles) and `PHASE3_SEMANTIC_MAX_THROTTLE_RETRIES` (default `2` live, `0` injected doubles) into `BoundedSemanticVerifier`, keeping Bedrock SDK `retries={"max_attempts": 1}`.
+- **Header-only table context & row-label `"no <noun>"` guard:** Fixed whole-table `match_ctx` leakage by extracting only the markdown table header row (`_table_header_text`) plus the candidate `span_low`, and enforced explicit `"no <label>"` presence in `span_low` on table evidence (rejecting wrong-row proposals like `| Full coolant | 18.0 ± 0.4 |` for a `"no coolant"` query and wrong-column `"voltage"` proposals against a `"Thermal"` header).
+- **Schema-aware dataset keyword lookup:** `backend/src/phase3/structured_binding.py` now dynamically binds `"<dataset_id> <col1> <col2> ..."` against committed dataset schemas without hardcoding any dataset or column names.
+- **Offline tests:** Phase 3 **`154 passed, 0 failed`** (`4.85s`).
+- **Authorized ceiling extension proposal (awaiting approval):** Keep all `500` historical calls (`399` confirmed `$0.00938959` + `101` uncertain `$0.01678476` = `$0.02617435`) intact and extend global call ceiling from `500` → **`1,000`** calls while keeping **`$0.10` USD** hard ceiling.

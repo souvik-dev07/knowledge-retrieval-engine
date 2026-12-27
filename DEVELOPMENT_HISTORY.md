@@ -234,3 +234,13 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - Phase 3 offline suite: **`153 passed, 0 failed`** (`4.90s`).
   - Zero paid calls made. Historical `12/64` baseline (`4e5364c`) and cumulative ledger preserved untouched.
 - **Remaining limitation:** Cumulative global call count is at `500 / 500` calls (`$0.02617435 / $0.10`). Awaiting approval for call-ceiling extension before running the paced 12-query canary and 64-case rerun.
+
+## 2026-12-27 — Factory pacing wiring, wrong-row/wrong-column table guards, and schema-aware binding (after `3321df8`)
+
+- **What changed:**
+  - `backend/src/api/boundary_adapters.py`: wired `PHASE3_SEMANTIC_MIN_INTERVAL_S` (`0.4s` live default) and `PHASE3_SEMANTIC_MAX_THROTTLE_RETRIES` (`2` live default) into `BoundedSemanticVerifier` (`0.0` / `0` for injected test doubles; Bedrock SDK keeps `retries={"max_attempts": 1}`).
+  - `backend/src/phase3/semantic_verifier.py`: replaced whole-table `match_ctx` with `_table_header_text(primary.text)` + `span_low` so other data rows cannot leak labels into a wrong-row proposal, and required `"no <label>"` phrases from the query to appear in `span_low` on table evidence (closing the `_qualifier_present("no", ...)` bypass caught by the new adversarial wrong-row test).
+  - `backend/src/phase3/structured_binding.py`: added dynamic schema-aware keyword lookup binding `"<dataset_id> <col1> <col2> ..."` to `operation="schema"` against committed dataset metadata (zero hardcoded dataset/column names).
+  - `backend/tests/phase_three/test_semantic_verifier_reliability.py`: added wrong-row, wrong-column, and `build_phase3_retriever` pacing/retry wiring tests.
+- **Verified outcome:** Phase 3 offline suite **`154 passed, 0 failed`** (`4.85s`). Zero paid calls made.
+- **Next step:** Awaiting approval for call-ceiling extension (`500` → `1,000` calls, keeping `$0.10` USD ceiling and all `500` historical calls intact) before executing the paced 12-query canary and 64-case rerun.
