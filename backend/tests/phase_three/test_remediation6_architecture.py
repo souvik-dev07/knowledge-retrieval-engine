@@ -404,7 +404,7 @@ def test_semantic_verification_causal_consequence_temporal_circular_and_meta_con
 
     # BoundedSemanticVerifier handles paraphrases ONLY with valid verbatim canonical span and rejects fabricated/contradicted ones
     from phase3.provider_budget import shared_provider_ledger
-    from phase3.semantic_verifier import BoundedSemanticVerifier
+    from phase3.semantic_verifier import BoundedSemanticVerifier, SemanticProviderResult
 
     class _StubSemClient:
         def __init__(self, verdict: str, span: str, *, causal: bool = True, entity: str = "") -> None:
@@ -414,15 +414,18 @@ def test_semantic_verification_causal_consequence_temporal_circular_and_meta_con
             self.entity = entity
 
         def verify(self, *, question: str, evidence_text: str):
-            return {
-                "verdict": self.verdict,
-                "supporting_span": self.span,
-                "claimed_entity": self.entity,
-                "causal_relation_present": self.causal,
-                "polarity": "affirmative",
-                "input_tokens": 20,
-                "output_tokens": 12,
-            }
+            return SemanticProviderResult(
+                payload={
+                    "verdict": self.verdict,
+                    "supporting_span": self.span,
+                    "claimed_entity": self.entity,
+                    "causal_relation_present": self.causal,
+                    "polarity": "affirmative",
+                },
+                input_tokens=20,
+                output_tokens=12,
+                stop_reason="end_turn",
+            )
 
     ledger = shared_provider_ledger(None)
     ev_para = _ev("The backup service stops working because its database becomes unreachable.")
@@ -487,17 +490,22 @@ def test_semantic_verifier_reconciles_parent_budget_tokens_and_deadline():
             self.calls = 0
 
         def verify(self, *, question: str, evidence_text: str):
+            from phase3.semantic_verifier import SemanticProviderResult
+
             self.calls += 1
-            return {
-                "verdict": "supported",
-                "supporting_span": evidence_text,
-                "claimed_entity": "backup service",
-                "claimed_predicate": "fails",
-                "polarity": "affirmative",
-                "causal_relation_present": True,
-                "input_tokens": 20,
-                "output_tokens": 30,
-            }
+            return SemanticProviderResult(
+                payload={
+                    "verdict": "supported",
+                    "supporting_span": evidence_text,
+                    "claimed_entity": "backup service",
+                    "claimed_predicate": "fails",
+                    "polarity": "affirmative",
+                    "causal_relation_present": True,
+                },
+                input_tokens=20,
+                output_tokens=30,
+                stop_reason="end_turn",
+            )
 
     req = decompose_query("Why does the backup service fail?").requirements[0]
     cit = CitationRef(
@@ -616,16 +624,21 @@ def test_coordinator_semantic_verifier_end_to_end_answer_and_telemetry(tmp_path:
 
     class _SemStub:
         def verify(self, *, question: str, evidence_text: str):
-            return {
-                "verdict": "supported",
-                "supporting_span": "The backup service stops working because its database becomes unreachable.",
-                "claimed_entity": "backup service",
-                "claimed_predicate": "stops working",
-                "polarity": "affirmative",
-                "causal_relation_present": True,
-                "input_tokens": 30,
-                "output_tokens": 15,
-            }
+            from phase3.semantic_verifier import SemanticProviderResult
+
+            return SemanticProviderResult(
+                payload={
+                    "verdict": "supported",
+                    "supporting_span": "The backup service stops working because its database becomes unreachable.",
+                    "claimed_entity": "backup service",
+                    "claimed_predicate": "stops working",
+                    "polarity": "affirmative",
+                    "causal_relation_present": True,
+                },
+                input_tokens=30,
+                output_tokens=15,
+                stop_reason="end_turn",
+            )
 
     # Disabled by default -> deterministic abstention
     ret_off = build_phase3_retriever(store_root, boundary_repo=boundary)

@@ -167,3 +167,78 @@ def test_shared_parent_budget_exceeded_makes_zero_calls():
     ev, verdict, conf, unc, _ = v.verify_with_telemetry(req, _candidate("Unit C-8 cooling interval is 15 minutes."), "ws_1", parent_scope=parent)
     assert ev is None and verdict == "insufficient" and fb.calls == 0 and conf.calls == 0 and unc.calls == 0
     assert v.last_error is not None and v.last_error["error_kind"] == "budget_exceeded"
+
+
+def test_model_json_cannot_override_provider_usage_or_stop_reason():
+    span = "Pump P-402 shuts down automatically when intake pressure drops below 18 bar."
+    spoofed = json.dumps({
+        "verdict": "supported",
+        "supporting_span": span,
+        "claimed_entity": "P-402",
+        "claimed_predicate": "shuts down",
+        "polarity": "affirmative",
+        "causal_relation_present": True,
+        "input_tokens": 1,
+        "output_tokens": 0,
+        "stop_reason": "end_turn",
+    })
+    fb = _FakeBedrock(_converse_resp(spoofed, in_tok=140, out_tok=55, stop="end_turn"))
+    v = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb), ledger=_ledger())
+    req = decompose_query("Why does P-402 shut down?").requirements[0]
+    ev, verdict, conf, unc, _ = v.verify_with_telemetry(req, _candidate(span), "ws_1")
+    assert ev is None and verdict == "insufficient"
+    assert v.last_error is not None and v.last_error["error_kind"] == "schema_error"
+    # Trusted provider counts (140, 55) are settled as confirmed, never spoofed (1, 0).
+    assert conf.calls == 1 and conf.input_tokens == 140 and conf.output_tokens == 55
+    assert unc.calls == 0
+
+
+def test_missing_or_invalid_provider_usage_settles_as_uncertain():
+    span = "Unit C-8 cooling interval is 15 minutes."
+    valid_payload = json.dumps({"verdict": "insufficient", "supporting_span": ""})
+    for bad_usage in [
+        {},
+        {"inputTokens": None, "outputTokens": 10},
+        {"inputTokens": True, "outputTokens": 10},
+        {"inputTokens": 12.5, "outputTokens": 10},
+        {"inputTokens": "100", "outputTokens": 10},
+        {"inputTokens": -5, "outputTokens": 10},
+    ]:
+        resp = {
+            "output": {"message": {"content": [{"text": valid_payload}]}},
+            "usage": bad_usage,
+            "stopReason": "end_turn",
+        }
+        fb = _FakeBedrock(resp)
+        v = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb), ledger=_ledger())
+        req = decompose_query("What is the cooling interval for unit C-8?").requirements[0]
+        ev, verdict, conf, unc, _ = v.verify_with_telemetry(req, _candidate(span), "ws_1")
+        assert ev is None and verdict == "insufficient"
+        assert conf.calls == 0 and unc.calls == 1
+        assert v.last_error is not None and v.last_error["error_kind"] == "missing_provider_usage"
+
+
+def test_strict_schema_rejects_bool_and_type_coercion():
+    span = "Pump P-402 shuts down automatically when intake pressure drops below 18 bar."
+    for bad_fields in [
+        {"causal_relation_present": "true"},
+        {"causal_relation_present": 1},
+        {"supporting_span": 12345},
+    ]:
+        payload = {
+            "verdict": "supported",
+            "supporting_span": span,
+            "claimed_entity": "P-402",
+            "claimed_predicate": "shuts down",
+            "polarity": "affirmative",
+            "causal_relation_present": True,
+            **bad_fields,
+        }
+        fb = _FakeBedrock(_converse_resp(json.dumps(payload), in_tok=110, out_tok=30))
+        v = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb), ledger=_ledger())
+        req = decompose_query("Why does P-402 shut down?").requirements[0]
+        ev, verdict, conf, unc, _ = v.verify_with_telemetry(req, _candidate(span), "ws_1")
+        assert ev is None and verdict == "insufficient"
+        assert conf.calls == 1 and conf.input_tokens == 110 and conf.output_tokens == 30
+        assert unc.calls == 0
+        assert v.last_error is not None and v.last_error["error_kind"] == "schema_error"

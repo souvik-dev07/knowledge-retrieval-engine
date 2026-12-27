@@ -171,3 +171,12 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - Added `backend/tests/phase_three/test_semantic_verifier_reliability.py` covering fenced JSON, supported/insufficient verdicts, malformed/truncated JSON (confirmed usage + no secret leak in logs), timeout/provider errors (no retry, uncertain settlement), wrong entity, expired deadline, and shared parent budget exhaustion.
 - **Verified outcome:** `uv run pytest tests/phase_three/ -q --tb=short` → **`144 passed, 0 failed`** (`5.17s`). Zero paid calls made.
 - **Remaining limitations:** One bounded live smoke test (`~$0.0002` USD) and `--skip-ingest --semantic-mode on` canary rerun on `phase3_live_canary_698c0df` await approval before running the frozen 64-case benchmark.
+
+## 2026-12-27 — Separate trusted provider metadata and strict semantic validation (after `18cc95d`)
+
+- **What changed:**
+  - `backend/src/phase3/semantic_verifier.py`: introduced `SemanticProviderResult` to isolate trusted provider usage metadata (`input_tokens`, `output_tokens`, `stop_reason`) from untrusted model JSON (`payload`). Added `_valid_token_count` rejecting `bool`, `float`, `str`, `None`, and negative values. Missing or invalid provider usage now settles strictly as `uncertain` (`missing_provider_usage`) rather than estimated confirmed usage. Set `ConfigDict(frozen=True, extra="forbid", strict=True)` on `SemanticVerdictResponse` and replaced manual coercions with `SemanticVerdictResponse.model_validate(payload)`.
+  - `backend/tests/phase_three/test_remediation6_architecture.py`: updated semantic test doubles to return `SemanticProviderResult`.
+  - `backend/tests/phase_three/test_semantic_verifier_reliability.py`: added adversarial tests proving spoofed model JSON cannot override provider usage or `stopReason`, missing/invalid provider usage settles as `uncertain`, and strict schema rejects `"true"` / `1` / `12345` coercion.
+- **Verified outcome:** `uv run pytest tests/phase_three/ -q --tb=short` → **`147 passed, 0 failed`** (`4.99s`). Zero paid calls made.
+- **Next step:** Await approval for the bounded two-call live smoke test (1 supported, 1 deliberately unsupported on unrelated synthetic evidence, `~$0.0001` USD) before rerunning the semantic-ON canary with `--skip-ingest`.
