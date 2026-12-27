@@ -1,6 +1,7 @@
 """Regression tests for fragment bbox derivation, union batch crops, and output integrity."""
 
 from hashlib import sha256
+import pytest
 from pathlib import Path
 from PIL import Image
 
@@ -133,3 +134,78 @@ def test_fragment_batch_falls_back_to_full_page_when_any_bbox_missing(tmp_path: 
     assert captured[0].bbox is None
     assert batch.paths["fragment-1"] == "full_page"
     assert batch.paths["fragment-10"] == "full_page"
+
+
+@pytest.mark.parametrize(
+    "frag_lines,replacement,expected_reason",
+    [
+        (
+            ["Alpha", "10", "Beta", "20", "Gamma", "x", "Delta", "y", "Eps", "z"],
+            "Alpha 20 Beta 10 Gamma x Delta y Eps z",
+            "numeric_sign_or_unit_mismatch",
+        ),
+        (
+            ["Rate", "10%", "Term", "yes", "Mode", "low", "Unit", "pct", "Band", "mid"],
+            "Rate 10 Term yes Mode low Unit pct Band mid",
+            "numeric_sign_or_unit_mismatch",
+        ),
+        (
+            ["Policy", "rates", "unchanged", "today", "here", "for", "all", "new", "bank", "runs"],
+            "Policy rates drastically increased today here for all new bank runs",
+            "source_content_mismatch",
+        ),
+        (
+            ["Limit", "x<5", "bar", "foo", "for", "all", "new", "bank", "runs", "now"],
+            "Limit x>5 bar foo for all new bank runs now",
+            "comparison_operator_mismatch",
+        ),
+    ],
+)
+def test_fragment_key_value_rejects_semantic_and_numeric_tampering_in_pdfrepair(
+    tmp_path, frag_lines, replacement, expected_reason
+):
+    """PDFRepair.repair() must reject tampered fragment- key_value patches without bypass."""
+    import json
+    from aws.bedrock import BedrockClient
+    from phase1.repair.service import PDFRepair
+    from tests.phase_one.test_phase1_comprehensive import _bedrock_ok, _make_pdf_from_quadrant_image
+
+    frag_lines_12 = [*frag_lines, "end", "row"]
+    pdf_path = _make_pdf_from_quadrant_image(tmp_path / "frag_p0.pdf", pages=1)
+    md = "# Title\n\n" + "\n".join(frag_lines_12) + "\n"
+    extraction = ODLExtractionResult(
+        document_id="doc-frag-p0",
+        markdown=md,
+        elements=[{"type": "heading", "content": "Title", "page number": 1}],
+        image_s3_keys=[],
+        raw_json={},
+        page_metadata={"pages": [1]},
+        source_version="v1",
+    )
+
+    called = []
+
+    class Runtime:
+        def converse(self, **kwargs):
+            called.append(True)
+            meta = json.loads(kwargs["messages"][0]["content"][0]["text"])
+            frag = meta["fragments"][0]
+            return _bedrock_ok(json.dumps({
+                "patches": [{
+                    "status": "repaired",
+                    "target_id": frag["target_id"],
+                    "replacement": replacement + " end row",
+                }]
+            }))
+
+    res = PDFRepair(lambda: BedrockClient(Runtime())).repair(
+        extraction,
+        source_pdf=pdf_path,
+        workspace_id="ws1",
+        source_version="v1",
+        stubbed=True,
+    )
+    assert called, "Expected fragment target to be dispatched to PDFRepair"
+    assert (replacement + " end row") not in res.markdown
+    assert any(o["outcome"] == "rejected" and o["target_id"].startswith("fragment-") for o in res.target_outcomes)
+    assert any(i.reason == expected_reason for i in res.unresolved)

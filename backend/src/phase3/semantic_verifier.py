@@ -45,15 +45,62 @@ class SemanticVerificationError(RuntimeError):
 
 
 def _table_header_text(table_text: str) -> str:
-    """Extract only the markdown table header row so other data rows never leak into match context."""
+    """Extract only the table header line (canonical 'Headers: ...' or markdown '| ... |').
+
+    Never returns data rows so wrong-row or wrong-column values cannot borrow another row's label.
+    """
     for line in table_text.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
+        if stripped.startswith("Headers:"):
+            return stripped
         if stripped.startswith("|") and not re.fullmatch(r"[\|\s:-]+", stripped):
             return stripped
-        break
+        if stripped.startswith("Row "):
+            return ""
     return ""
+
+
+def _select_primary_passage(
+    req: Requirement,
+    candidate: HydratedEvidence,
+) -> tuple[EvidencePassage | None, str]:
+    """Select the single most relevant primary passage without merging unrelated rows/passages."""
+    primaries = [p for p in candidate.passages if p.role == "primary" and p.text.strip()]
+    if not primaries:
+        return None, ""
+    table_header = ""
+    for p in primaries:
+        hdr = _table_header_text(p.text)
+        if hdr:
+            table_header = hdr
+            break
+    if len(primaries) == 1:
+        return primaries[0], table_header
+    req_nums = set(re.findall(r"(?<![A-Za-z0-9])[+−-]?\d+(?:\.\d+)?%?", req.text))
+    substantive = [t for t in req.terms if len(t) >= 2 and t not in _NL_STOP]
+    req_entities = tuple(e.casefold() for e in req.entity_constraints)
+
+    best_idx = 0
+    best_score: tuple[int, int, int, int, int] = (-1, -1, -1, -1, 0)
+    for idx, p in enumerate(primaries):
+        # Score only the row/body text (strip shared 'Headers:' prefix) so Row 1 never
+        # wins solely because the table header line is attached to it.
+        body_text = "\n".join(
+            ln for ln in p.text.splitlines() if not ln.strip().startswith("Headers:")
+        ) or p.text
+        p_low = normalized(body_text)
+        p_nums = set(re.findall(r"(?<![A-Za-z0-9])[+−-]?\d+(?:\.\d+)?%?", body_text))
+        num_hits = sum(1 for n in req_nums if n in p_nums)
+        ent_hits = sum(1 for e in req_entities if _entity_present(e, p_low))
+        qual_hits = sum(1 for q in req.qualifiers if _qualifier_present(q, p_low))
+        term_hits = sum(1 for t in substantive if _stem_match(t, p_low))
+        score = (num_hits, ent_hits, qual_hits, term_hits, -idx)
+        if score > best_score:
+            best_score = score
+            best_idx = idx
+    return primaries[best_idx], table_header
 
 
 def _parse_json_object(text: str) -> dict[str, Any]:
@@ -310,9 +357,16 @@ class BoundedSemanticVerifier:
         self.last_error = None
         if deadline is not None and t0 >= deadline:
             return None, "insufficient", Usage(), Usage(), 0.0
-        primary = next((p for p in candidate.passages if p.role == "primary"), None)
+        primary, table_header = _select_primary_passage(req, candidate)
         if primary is None or not primary.text.strip():
             return None, "insufficient", Usage(), Usage(), 0.0
+
+        is_table_candidate = str(getattr(candidate.evidence_type, "value", candidate.evidence_type)) == "table"
+        verifier_evidence_text = (
+            f"{table_header}\n{primary.text}"
+            if (is_table_candidate and table_header and table_header not in primary.text)
+            else primary.text
+        )
 
         if parent_scope is not None:
             scope = Scope(parent_scope.workspace_id, f"{parent_scope.job_id}:{self._scope_id}")
@@ -325,7 +379,7 @@ class BoundedSemanticVerifier:
 
         # Conservative UTF-8 byte-based upper bound over the exact prompt (+ framing slack)
         # so dense tokenization never exceeds reservation and blocks the shared ledger.
-        prompt_bytes = len(build_semantic_prompt(req.text, primary.text).encode("utf-8"))
+        prompt_bytes = len(build_semantic_prompt(req.text, verifier_evidence_text).encode("utf-8"))
         est_in = max(64, prompt_bytes + 64)
         client_max_out = int(getattr(self._client, "_max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS))
         reservation = self._pricing.usage(est_in, client_max_out)
@@ -349,7 +403,7 @@ class BoundedSemanticVerifier:
             try:
                 ticket = self._ledger._reserve(scope, reservation)
                 self._last_dispatch_monotonic = time.monotonic()
-                raw = self._client.verify(question=req.text, evidence_text=primary.text)
+                raw = self._client.verify(question=req.text, evidence_text=verifier_evidence_text)
                 if isinstance(raw, SemanticProviderResult):
                     payload = raw.payload
                     provider_in = _valid_token_count(raw.input_tokens)
@@ -509,9 +563,9 @@ class BoundedSemanticVerifier:
                 and not (has_unc_sym and t in _UNCERTAINTY_WORDS)
                 and not (is_table_ev and t in _TABLE_GENERIC_VALUE_WORDS)
             ]
-            # Use only the candidate span plus the table header row (NEVER other data rows)
+            # Use only the candidate span plus the table header line (NEVER other data rows)
             # so a wrong-row or wrong-column value can never borrow another row's label.
-            match_ctx = f"{span_low} {normalized(_table_header_text(primary.text))}" if is_table_ev else span_low
+            match_ctx = f"{span_low} {normalized(table_header or _table_header_text(primary.text))}" if is_table_ev else span_low
             if req_nouns and not all(_stem_match(n, match_ctx) for n in req_nouns):
                 return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 

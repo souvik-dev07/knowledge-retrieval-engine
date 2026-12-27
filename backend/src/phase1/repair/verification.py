@@ -59,6 +59,7 @@ def verify_source_patch(
     independent_source_text: str = "",
     source_table_markdown: str | None = None,
     custom_verifier: Callable[[RepairPatch, str], bool] | None = None,
+    is_figure_fragment: bool = False,
 ) -> tuple[bool, str | None]:
     """Verify scope, source version, format, and source-only grounding (ignoring model evidence_text)."""
     if patch.target_id != expected_target_id:
@@ -121,11 +122,18 @@ def verify_source_patch(
             return False, "formula_operator_or_operand_mismatch"
         return True, None
 
-    if patch.kind in ("paragraph", "heading", "key_value") and original.strip() and not (
-        patch.kind == "key_value" and expected_target_id.startswith("fragment-")
-    ):
-        # Preserve comparison operators (<, >, <=, >=, ≤, ≥, ≠, =) across all text repair kinds.
-        if _COMPARISON_OPERATOR.findall(original) != _COMPARISON_OPERATOR.findall(patch.replacement):
+    is_fig_desc = (
+        patch.kind == "key_value"
+        and expected_target_id.startswith("fragment-")
+        and (is_figure_fragment or patch.replacement.lstrip().startswith("> **Figure "))
+    )
+
+    if patch.kind in ("paragraph", "heading", "key_value") and original.strip() and not is_fig_desc:
+        # Strip leading markdown blockquote prefix ('> ') so diagram-label blockquotes
+        # aren't confused with mathematical greater-than comparison operators.
+        orig_cmp_text = re.sub(r"^\s*>+\s*", "", original, flags=re.M)
+        rep_cmp_text = re.sub(r"^\s*>+\s*", "", patch.replacement, flags=re.M)
+        if _COMPARISON_OPERATOR.findall(orig_cmp_text) != _COMPARISON_OPERATOR.findall(rep_cmp_text):
             return False, "comparison_operator_mismatch"
         orig_unit_seq = [t.lower() for t in _UNIT_TOKEN.findall(original)]
         rep_unit_seq = [t.lower() for t in _UNIT_TOKEN.findall(patch.replacement)]
@@ -164,7 +172,7 @@ def verify_source_patch(
         rep_pairs = [(k.strip().lower(), " ".join(v.split())) for k, v in _KV_LINE.findall(patch.replacement)]
         if orig_pairs and rep_pairs and orig_pairs != rep_pairs:
             return False, "key_value_pair_mismatch"
-        if not expected_target_id.startswith("fragment-"):
+        if not is_fig_desc:
             orig_seq = [t.lower().replace("−", "-") for t in _UNIT_TOKEN.findall(original)]
             rep_seq = [t.lower().replace("−", "-") for t in _UNIT_TOKEN.findall(patch.replacement)]
             orig_nums = [tok.replace("−", "-") for tok in _SIGNED_UNIT_NUMBER.findall(original)]

@@ -82,6 +82,7 @@ def review_structure(
                 independent_source_text=source.independent_page_texts.get(reg.page or 0, ""),
                 source_table_markdown=grid.markdown() if (grid := plan.local_table_candidates.get(reg.target_id)) else None,
                 custom_verifier=verify_patch,
+                is_figure_fragment=reg.target_id in plan.fragment_figures,
             )
         if patch.kind != reg.kind:
             ok, reject_reason = False, "patch_kind_mismatch"

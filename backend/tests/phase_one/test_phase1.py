@@ -268,7 +268,7 @@ def test_repeated_diagram_headings_route_fragments_to_their_own_pdf_pages(tmp_pa
             seen[meta["page"]] = [fragment["suspect_text"] for fragment in meta["fragments"]]
             return _bedrock_ok(json.dumps({"patches": [
                 {"status": "repaired", "target_id": fragment["target_id"],
-                 "replacement": "Colored lines connect the attention heads across the diagram."}
+                 "replacement": "> **Figure description:** Colored lines connect the attention heads across the diagram."}
                 for fragment in meta["fragments"]
             ]}))
 

@@ -556,8 +556,9 @@ def _exact_numeric_lookup_supported(
         and t not in _NL_STOP
     ]
 
-    # 3. Markdown table row locality & column order: every queried signed (num, unit)
-    # and row-specific label must appear in exact order within ONE single data row.
+    # 3. Table row locality & column order (supports both markdown '| ... |' tables
+    # and canonical serialized 'Headers: [...] / Row N: [...]' tables): every queried
+    # signed (num, unit) and row-specific label must appear in exact order within ONE single data row.
     table_lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("|")]
     data_rows = [ln for ln in table_lines if not re.fullmatch(r"[\|\s:-]+", ln)]
     if data_rows:
@@ -565,6 +566,31 @@ def _exact_numeric_lookup_supported(
         body_rows = data_rows[1:] or data_rows
         row_only_terms = [t for t in substantive if not _stem_match(t, header_low) and not (heading_ctx and _stem_match(t, heading_ctx))]
         for row in body_rows:
+            row_low = normalized(row)
+            if (
+                _row_has_signed_nums(num_tokens, row)
+                and _ordered_subseq(num_unit_need, _extract_num_unit_pairs(row))
+                and all(_stem_match(t, row_low) for t in row_only_terms)
+            ):
+                return True
+        return False
+
+    canonical_rows = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("Row ")]
+    if canonical_rows:
+        header_line = ""
+        for p in candidate.passages:
+            if p.role != "primary":
+                continue
+            for ln in p.text.splitlines():
+                s = ln.strip()
+                if s.startswith("Headers:"):
+                    header_line = s
+                    break
+            if header_line:
+                break
+        header_low = normalized(header_line)
+        row_only_terms = [t for t in substantive if not (header_low and _stem_match(t, header_low)) and not (heading_ctx and _stem_match(t, heading_ctx))]
+        for row in canonical_rows:
             row_low = normalized(row)
             if (
                 _row_has_signed_nums(num_tokens, row)
