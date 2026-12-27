@@ -466,8 +466,21 @@ def _sentence_level_support(
     return None
 
 
-_NUMERIC_TOKEN_RE = re.compile(r"\b\d[\d,]*(?:\.\d+)?%?\b")
+from collections import Counter
+
+_SIGNED_NUM_RE = re.compile(r"(?<![A-Za-z0-9.,])[-+]?\d[\d,]*(?:\.\d+)?%?(?!\d|\.\d|,\d)")
+_OP_EXPR_RE = re.compile(r"(?<![\d.])[-+]?\d[\d,]*(?:\.\d+)?%?\s*[-+−/*=]\s*[-+]?\d[\d,]*(?:\.\d+)?%?")
 _LOOKUP_IGNORE_TOKENS = frozenset({"table", "figure", "chart", "section", "appendix", "vs", "versus", "plus", "minus", "or", "and", "of", "the", "in", "for", "with"})
+
+
+def _row_has_signed_nums(raw_nums: list[str], target_text: str) -> bool:
+    """Verify exact signed+unit multiset containment (never strips '-', '+', or '%')."""
+    target_nums = _SIGNED_NUM_RE.findall(target_text)
+    if not target_nums:
+        return False
+    need = Counter(raw_nums)
+    have = Counter(target_nums)
+    return all(have[k] >= v for k, v in need.items())
 
 
 def _exact_numeric_lookup_supported(
@@ -475,45 +488,68 @@ def _exact_numeric_lookup_supported(
     part: EvidencePassage,
     candidate: HydratedEvidence,
 ) -> bool:
-    """Strictly verify bare non-question multi-numeric lookups against a single canonical passage.
+    """Strictly verify bare non-question multi-numeric lookups with typed row/sign/unit/order checks.
 
-    Requires >= 2 numeric tokens, exact boundary matches for 100% of numeric tokens,
-    and every substantive non-numeric token present in the passage or same-page heading context.
-    Never fires on NL questions or single-number guesses.
+    Never accepts bag-of-numbers co-occurrence across table rows, sign changes,
+    percentage removal, operator reversals, or reused duplicate numeric values.
     """
     raw = req.text.strip()
     if req.kind != "lookup" or raw.endswith("?") or _NL_PREFIX.match(raw):
         return False
     if any(t in _NEG_WORDS for t in req.terms) or any(t in _NEG_WORDS for t in req.qualifiers):
         return False
-    num_tokens = _NUMERIC_TOKEN_RE.findall(raw)
+    num_tokens = _SIGNED_NUM_RE.findall(raw)
     if len(num_tokens) < 2:
         return False
     text = part.text
-    for tok in num_tokens:
-        pat = rf"(?<![\d.,]){re.escape(tok)}(?!\d|\.\d|,\d)"
-        if not re.search(pat, text):
-            return False
-    low_raw = raw.casefold()
     text_low = normalized(text)
     if re.search(r"\b(?:never|not|cannot|can't|does\s+not|doesn't|do\s+not|don't|is\s+not|are\s+not|without)\b", text_low):
         return False
+    low_raw = raw.casefold()
     if ("plus minus" in low_raw or "plus or minus" in low_raw) and not re.search(r"(?:±|\+/-|plus\s+(?:or\s+)?minus)", text_low):
         return False
+
+    # 1. Exact multiset containment over signed numeric tokens (preserves '-', '+', '%').
+    if not _row_has_signed_nums(num_tokens, text):
+        return False
+
+    # 2. Exact ordered operator expression check (blocks '20 - 50' vs '50 - 20').
+    for op_m in _OP_EXPR_RE.finditer(raw):
+        norm_expr = re.sub(r"\s+", " ", op_m.group(0).replace("−", "-")).strip()
+        norm_target = re.sub(r"\s+", " ", text.replace("−", "-"))
+        if norm_expr not in norm_target:
+            return False
+
     heading_ctx = " ".join(
         normalized(p.text)
         for p in candidate.passages
         if p.role == "parent_section" and (part.citation.page is None or p.citation.page == part.citation.page)
     )
+    substantive = [
+        t for t in req.terms
+        if not any(ch.isdigit() for ch in t)
+        and len(t) >= 2
+        and t not in _LOOKUP_IGNORE_TOKENS
+        and t not in _NL_STOP
+    ]
+
+    # 3. Markdown table row locality: every queried number/label must match within a single row
+    # (never borrowing values from a sibling row or swapping row associations).
+    table_lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("|")]
+    data_rows = [ln for ln in table_lines if not re.fullmatch(r"[\|\s:-]+", ln)]
+    if data_rows:
+        header_low = normalized(data_rows[0])
+        body_rows = data_rows[1:] or data_rows
+        row_only_terms = [t for t in substantive if not _stem_match(t, header_low) and not (heading_ctx and _stem_match(t, heading_ctx))]
+        # Single-row fast path: one row contains all exact signed numbers + all row-specific terms.
+        for row in body_rows:
+            row_low = normalized(row)
+            if _row_has_signed_nums(num_tokens, row) and all(_stem_match(t, row_low) for t in row_only_terms):
+                return True
+        return False
+
     match_ctx = f"{text_low} {heading_ctx}" if heading_ctx else text_low
-    for term in req.terms:
-        if any(ch.isdigit() for ch in term):
-            continue
-        if len(term) < 2 or term in _LOOKUP_IGNORE_TOKENS or term in _NL_STOP:
-            continue
-        if not _stem_match(term, match_ctx):
-            return False
-    return True
+    return all(_stem_match(term, match_ctx) for term in substantive)
 
 
 def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: str | None = None) -> HydratedEvidence | None:

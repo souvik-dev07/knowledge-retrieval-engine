@@ -264,3 +264,12 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - PDF retrieval (`n=48`): R@1 `0.6875`, R@3 `0.7500`, R@5 `0.7708`, R@10 `0.8125`, MRR `0.7271`, nDCG@10 `0.7469`.
   - Ledger: `166` confirmed (`$0.00420510`) + `64` uncertain (`ThrottlingException`). Global cumulative: `962 / 1,000` calls (`$0.05562663 / $0.10`, `blocked: false`).
 - **Remaining stages (41 failures):** `deterministic_or_semantic_verification: 24`, `structured_binding_or_execution: 7`, `passage_ranking_or_chunking: 5`, `ranking_outside_verifier_top3: 3`, `retrieval_miss: 2`.
+
+## 2026-12-27 — P0 evidence-integrity and structured ambiguity remediation (after `6a46afa`)
+
+- **Reproduced first** in `backend/tests/phase_three/test_evidence_integrity_p0.py` (`7 failed, 1 passed` in `0.73s` on unrelated synthetic fixtures): swapped table rows, sign changes, `%` removal, formula operator reversal, reused duplicate numeric values, wrong entity row association, and silent first-sheet selection in `structured_binding.py`.
+- **What changed:**
+  - `backend/src/phase3/support.py`: hardened `_exact_numeric_lookup_supported` with signed+`%` multiset `Counter` containment (`_SIGNED_NUM_RE`), exact ordered operator-expression matching (`_OP_EXPR_RE`), and single-row markdown table locality.
+  - `backend/src/phase3/structured_binding.py`: required unique `(document, sheet)` resolution for schema-aware keyword lookup; raises `ambiguous_structured_source` or `ambiguous_structured_sheet` when multiple match.
+  - Added `backend/tests/phase_three/test_evidence_integrity_p0.py` (`8/8` passing).
+- **Verified outcome:** Phase 3 offline suite **`162 passed, 0 failed`** (`4.98s`). Zero paid calls made.

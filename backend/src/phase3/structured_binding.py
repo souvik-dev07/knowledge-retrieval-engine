@@ -152,35 +152,46 @@ def _bind_single(text: str, plan_id: str, sources: tuple[Source, ...], commits: 
         )
     # Schema-aware keyword lookup: "<dataset_id> <col1> <col2> ..." dynamically matched
     # strictly against committed dataset metadata (zero dataset-name hardcoding).
+    # Requires a UNIQUE (document, sheet) match; never silently picks the first matching sheet.
     norm_text = _name(text)
+    schema_matches: list[tuple[CommitPointer, Any]] = []
     for pointer, doc in sources:
         if pointer.kind != "dataset" or not doc.dataset or doc.dataset.artifact_id != pointer.dataset_artifact_id:
             continue
         aliases = {_name(pointer.document_id), _name(PurePath(doc.filename).stem), _name(doc.filename)}
-        for alias in sorted(aliases, key=len, reverse=True):
-            if not alias or not (norm_text == alias or norm_text.startswith(alias + " ")):
-                continue
-            rem = norm_text[len(alias):].strip()
-            if not rem:
-                continue
-            for sheet in doc.sheets:
-                col_names = sorted(((_name(c.name), c.id) for c in sheet.columns if _name(c.name)), key=lambda x: len(x[0]), reverse=True)
-                left = rem
-                matched_ids: list[int] = []
-                for cname, cid in col_names:
-                    pat = rf"(?<!\w){re.escape(cname)}(?!\w)"
-                    if re.search(pat, left):
-                        matched_ids.append(cid)
-                        left = re.sub(pat, " ", left)
-                if len(matched_ids) >= 2 and not re.sub(r"[,;\s]+", "", left):
-                    return StructuredPlan(
-                        plan_id=plan_id,
-                        operation="schema",
-                        source_kind="dataset",
-                        document_id=pointer.document_id,
-                        sheet_id=sheet.id,
-                        select_columns=tuple(c.id for c in sheet.columns),
-                    )
+        matched_alias = next(
+            (a for a in sorted(aliases, key=len, reverse=True) if a and (norm_text == a or norm_text.startswith(a + " "))),
+            None,
+        )
+        if matched_alias is None:
+            continue
+        rem = norm_text[len(matched_alias):].strip()
+        if not rem:
+            continue
+        for sheet in doc.sheets:
+            col_names = sorted(((_name(c.name), c.id) for c in sheet.columns if _name(c.name)), key=lambda x: len(x[0]), reverse=True)
+            left = rem
+            matched_ids: list[int] = []
+            for cname, cid in col_names:
+                pat = rf"(?<!\w){re.escape(cname)}(?!\w)"
+                if re.search(pat, left):
+                    matched_ids.append(cid)
+                    left = re.sub(pat, " ", left)
+            if len(matched_ids) >= 2 and not re.sub(r"[,;\s]+", "", left):
+                schema_matches.append((pointer, sheet))
+    if len(schema_matches) > 1:
+        distinct_docs = {p.document_id for p, _ in schema_matches}
+        raise _BindingError("ambiguous_structured_source" if len(distinct_docs) > 1 else "ambiguous_structured_sheet")
+    if len(schema_matches) == 1:
+        pointer, sheet = schema_matches[0]
+        return StructuredPlan(
+            plan_id=plan_id,
+            operation="schema",
+            source_kind="dataset",
+            document_id=pointer.document_id,
+            sheet_id=sheet.id,
+            select_columns=tuple(c.id for c in sheet.columns),
+        )
     if gb := re.match(r"^group\s+by\s+(.+?)\s+(count|sum|total)\b(?:\s+(?:of\s+)?(.*))?$", text, re.I):
         agg_kw = gb[2]
         gb_cols = gb[1].strip()

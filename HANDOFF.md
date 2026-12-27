@@ -114,3 +114,16 @@
 - **Latency:** P50 `5,493.3 ms`, P95 `6,906.1 ms` (driven by `1.5s` pacing across up to 3 verifier calls per uncovered query).
 - **Ledger:** Delta `166` confirmed (`$0.00420510`) + `64` uncertain (`ThrottlingException`). Global cumulative: `735` confirmed (`$0.01685421`) + `227` uncertain (`$0.03877242`) = **`962 / 1,000` calls** (`$0.05562663 / $0.10`, `blocked: false`).
 - **STAIR:** Remains **`DEFERRED`** until post-baseline experimentation is scheduled.
+
+## P0 Offline Evidence-Integrity Remediation (after `6a46afa`)
+
+- **Reproduced & fixed 7 P0 defects** (`backend/tests/phase_three/test_evidence_integrity_p0.py`, unrelated synthetic documents, all 7 failed before fix and `8/8` pass after fix):
+  1. Swapped table row values (`Alpha 20 Beta 10` against `| Alpha | 10 |` / `| Beta | 20 |`) — fixed via single-row markdown locality.
+  2. Numeric sign changes (`10%` vs `-10%`) — fixed via `_SIGNED_NUM_RE` preserving `-` and `+`.
+  3. Percentage/unit removal (`60.1` vs `60.1%`) — fixed via exact signed+`%` token match.
+  4. Formula operator reversal (`20 - 50` vs `50 - 20`) — fixed via `_OP_EXPR_RE` ordered expression check.
+  5. Reused duplicate numeric values (`Loss 20 gain 30 loss 30` vs `Loss 20 and gain 30`) — fixed via `Counter` multiset containment.
+  6. Wrong entity row association (`Alpha 20 10`) — fixed via single-row locality.
+  7. Ambiguous dataset sheet silently picked first sheet — fixed in `structured_binding.py` to raise `_BindingError("ambiguous_structured_sheet" | "ambiguous_structured_source")` whenever >1 match exists.
+- **Offline verification:** Phase 3 **`162 passed, 0 failed`** (`4.98s`). Zero paid calls made.
+- **Status:** Historical `23/64` baseline (`8f2be08`), ledgers, and frozen scorer preserved intact. `LAYA` OFF, `STAIR` `DEFERRED`.
