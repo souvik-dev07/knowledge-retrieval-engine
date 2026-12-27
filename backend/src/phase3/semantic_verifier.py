@@ -104,6 +104,19 @@ class SemanticVerifierClient(Protocol):
     def verify(self, *, question: str, evidence_text: str) -> SemanticProviderResult | dict[str, Any]: ...
 
 
+def build_semantic_prompt(question: str, evidence_text: str) -> str:
+    """Single prompt builder shared by dispatch and conservative input-token reservation."""
+    return (
+        "Verify strictly whether the canonical evidence entails the question. "
+        "Reply ONLY with JSON matching: "
+        "{\"verdict\": \"supported|contradicted|insufficient|ambiguous\", "
+        "\"supporting_span\": \"exact verbatim quote\", "
+        "\"claimed_entity\": \"...\", \"claimed_predicate\": \"...\", "
+        "\"polarity\": \"affirmative|negative\", \"causal_relation_present\": true|false}.\n\n"
+        f"Question: {question}\nCanonical Evidence: {evidence_text}"
+    )
+
+
 class BedrockSemanticVerifierClient:
     """Feature-flagged Bedrock Converse adapter for bounded semantic verification."""
 
@@ -112,15 +125,7 @@ class BedrockSemanticVerifierClient:
         self._model_id = model_id
 
     def verify(self, *, question: str, evidence_text: str) -> SemanticProviderResult:
-        prompt = (
-            "Verify strictly whether the canonical evidence entails the question. "
-            "Reply ONLY with JSON matching: "
-            "{\"verdict\": \"supported|contradicted|insufficient|ambiguous\", "
-            "\"supporting_span\": \"exact verbatim quote\", "
-            "\"claimed_entity\": \"...\", \"claimed_predicate\": \"...\", "
-            "\"polarity\": \"affirmative|negative\", \"causal_relation_present\": true|false}.\n\n"
-            f"Question: {question}\nCanonical Evidence: {evidence_text}"
-        )
+        prompt = build_semantic_prompt(question, evidence_text)
         try:
             resp = self._bedrock.converse(
                 modelId=self._model_id,
@@ -204,19 +209,54 @@ class BoundedSemanticVerifier:
         provider_code: str | None = None,
         input_tokens: int | None = None,
         output_tokens: int | None = None,
+        validation_errors: list[dict[str, Any]] | None = None,
     ) -> None:
-        meta = {
+        meta: dict[str, Any] = {
             "error_kind": error_kind,
             "stop_reason": stop_reason,
             "provider_code": provider_code,
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
         }
+        if validation_errors:
+            meta["validation_errors"] = validation_errors
         self.last_error = meta
         logger.warning(
-            "semantic_verifier.error error_kind=%s provider_code=%s stop_reason=%s input_tokens=%s output_tokens=%s",
-            error_kind, provider_code, stop_reason, input_tokens, output_tokens,
+            "semantic_verifier.error error_kind=%s provider_code=%s stop_reason=%s input_tokens=%s output_tokens=%s validation_errors=%s",
+            error_kind, provider_code, stop_reason, input_tokens, output_tokens, validation_errors,
         )
+
+    def _classify_budget_exceeded(
+        self,
+        scope: Scope,
+        parent_scope: Scope | None,
+        reservation: Usage,
+    ) -> str:
+        def _fits(snap: Any) -> bool:
+            committed = snap.confirmed + snap.uncertain + snap.reserved + reservation
+            return committed.fits(snap.limit)
+
+        gs = self._ledger.global_snapshot()
+        if gs is not None and gs.blocked:
+            return "ledger_blocked_global"
+        if parent_scope is not None:
+            try:
+                ps = self._ledger.snapshot(parent_scope)
+                if ps.blocked:
+                    return "ledger_blocked_parent"
+                if not _fits(ps):
+                    return "budget_exceeded_query"
+            except KeyError:
+                pass
+        if gs is not None and not _fits(gs):
+            return "budget_exceeded_global"
+        try:
+            cs = self._ledger.snapshot(scope)
+            if cs.blocked:
+                return "ledger_blocked_verifier"
+        except KeyError:
+            pass
+        return "budget_exceeded"
 
     def verify_with_telemetry(
         self,
@@ -244,7 +284,10 @@ class BoundedSemanticVerifier:
         except KeyError:
             self._ledger.configure(scope, self._budget, parent=parent_scope)
 
-        est_in = max(1, (len((req.text + primary.text).encode("utf-8")) + 400) // 4)
+        # Conservative UTF-8 byte-based upper bound over the exact prompt (+ framing slack)
+        # so dense tokenization never exceeds reservation and blocks the shared ledger.
+        prompt_bytes = len(build_semantic_prompt(req.text, primary.text).encode("utf-8"))
+        est_in = max(64, prompt_bytes + 64)
         reservation = self._pricing.usage(est_in, 256)
         ticket = None
         actual = None
@@ -285,7 +328,9 @@ class BoundedSemanticVerifier:
                     output_tokens=provider_out,
                 )
         except BudgetExceeded:
-            self._record_error(error_kind="budget_exceeded")
+            self._record_error(
+                error_kind=self._classify_budget_exceeded(scope, parent_scope, reservation),
+            )
             return None, "insufficient", Usage(), Usage(), (time.monotonic() - t0) * 1000.0
         except SemanticVerificationError as exc:
             e_in = _valid_token_count(exc.input_tokens)
@@ -317,12 +362,20 @@ class BoundedSemanticVerifier:
         try:
             parsed = SemanticVerdictResponse.model_validate(payload)
         except Exception as exc:
+            sanitized: list[dict[str, Any]] | None = None
+            errs_fn = getattr(exc, "errors", None)
+            if callable(errs_fn):
+                sanitized = [
+                    {"loc": list(err.get("loc", ())), "type": str(err.get("type", "unknown"))}
+                    for err in errs_fn()
+                ]
             self._record_error(
                 error_kind="schema_error",
                 provider_code=type(exc).__name__,
                 stop_reason=stop_reason,
                 input_tokens=provider_in,
                 output_tokens=provider_out,
+                validation_errors=sanitized,
             )
             return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 

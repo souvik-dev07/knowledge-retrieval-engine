@@ -166,7 +166,39 @@ def test_shared_parent_budget_exceeded_makes_zero_calls():
     req = decompose_query("What is the cooling interval for unit C-8?").requirements[0]
     ev, verdict, conf, unc, _ = v.verify_with_telemetry(req, _candidate("Unit C-8 cooling interval is 15 minutes."), "ws_1", parent_scope=parent)
     assert ev is None and verdict == "insufficient" and fb.calls == 0 and conf.calls == 0 and unc.calls == 0
-    assert v.last_error is not None and v.last_error["error_kind"] == "budget_exceeded"
+    assert v.last_error is not None and v.last_error["error_kind"] == "budget_exceeded_query"
+
+
+def test_conservative_byte_bound_prevents_reservation_underestimate():
+    # Dense symbol/numeric text tokenizes tighter than 4 bytes/token; exact byte bound prevents ledger blocking.
+    dense_text = "x1=0.1,x2=0.2,x3=0.3,x4=0.4,x5=0.5,x6=0.6,x7=0.7,x8=0.8"
+    lg = _ledger()
+    fb = _FakeBedrock(_converse_resp('{"verdict": "insufficient", "supporting_span": ""}', in_tok=240, out_tok=20))
+    v = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb), ledger=lg)
+    req = decompose_query("What is x9?").requirements[0]
+    _, verdict, conf, unc, _ = v.verify_with_telemetry(req, _candidate(dense_text), "ws_1")
+    assert verdict == "insufficient" and conf.calls == 1 and unc.calls == 0
+    assert lg.global_snapshot().blocked is False
+
+
+def test_sanitized_validation_errors_expose_field_path_without_leaking_values(caplog):
+    caplog.set_level(logging.WARNING)
+    secret_val = "TOP_SECRET_VALUE_7742"
+    payload = {
+        "verdict": "insufficient",
+        "supporting_span": None,
+        "unexpected_key": secret_val,
+    }
+    fb = _FakeBedrock(_converse_resp(json.dumps(payload), in_tok=112, out_tok=40))
+    v = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb), ledger=_ledger())
+    req = decompose_query("What is turbine T-7 RPM?").requirements[0]
+    ev, verdict, conf, unc, _ = v.verify_with_telemetry(req, _candidate("Turbine T-7 uses oil."), "ws_1")
+    assert ev is None and verdict == "insufficient" and conf.calls == 1 and unc.calls == 0
+    assert v.last_error is not None
+    verrs = v.last_error.get("validation_errors") or []
+    assert any(e["loc"] == ["supporting_span"] and e["type"] == "string_type" for e in verrs)
+    assert any(e["loc"] == ["unexpected_key"] and e["type"] == "extra_forbidden" for e in verrs)
+    assert secret_val not in caplog.text
 
 
 def test_model_json_cannot_override_provider_usage_or_stop_reason():
