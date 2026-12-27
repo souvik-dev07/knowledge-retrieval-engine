@@ -68,7 +68,7 @@ from .support import (
 )
 
 SemanticVerdict = Literal["supported", "contradicted", "insufficient", "ambiguous"]
-SemanticPolarity = Literal["affirmative", "negative"]
+SemanticPolarity = Literal["affirmative", "negative", "neutral"]
 _NUMERIC_WORDS_RE = re.compile(r"\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b", re.I)
 _QUANTITY_FILLER = frozenset({"how", "many", "much", "what", "the", "are", "is", "default", "permitted", "allowed", "maximum", "minimum"})
 
@@ -112,7 +112,8 @@ def build_semantic_prompt(question: str, evidence_text: str) -> str:
         "{\"verdict\": \"supported|contradicted|insufficient|ambiguous\", "
         "\"supporting_span\": \"exact verbatim quote\", "
         "\"claimed_entity\": \"...\", \"claimed_predicate\": \"...\", "
-        "\"polarity\": \"affirmative|negative\", \"causal_relation_present\": true|false}.\n\n"
+        "\"polarity\": \"affirmative|negative|neutral\", \"causal_relation_present\": true|false}. "
+        "Use polarity \"neutral\" when verdict is \"insufficient\" or \"ambiguous\".\n\n"
         f"Question: {question}\nCanonical Evidence: {evidence_text}"
     )
 

@@ -201,6 +201,32 @@ def test_sanitized_validation_errors_expose_field_path_without_leaking_values(ca
     assert secret_val not in caplog.text
 
 
+def test_neutral_polarity_accepted_only_for_non_supported_verdicts():
+    span = "Pump P-402 shuts down automatically when intake pressure drops below 18 bar."
+    # Valid for insufficient verdict (no schema_error)
+    p_ins = json.dumps({"verdict": "insufficient", "supporting_span": "", "polarity": "neutral"})
+    fb1 = _FakeBedrock(_converse_resp(p_ins, in_tok=110, out_tok=40))
+    v1 = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb1), ledger=_ledger())
+    req = decompose_query("Why does P-402 shut down?").requirements[0]
+    ev1, verdict1, conf1, unc1, _ = v1.verify_with_telemetry(req, _candidate(span), "ws_1")
+    assert ev1 is None and verdict1 == "insufficient" and conf1.calls == 1 and unc1.calls == 0
+    assert v1.last_error is None
+
+    # Rejected if model tries to return verdict="supported" with polarity="neutral"
+    p_sup = json.dumps({
+        "verdict": "supported",
+        "supporting_span": span,
+        "claimed_entity": "P-402",
+        "claimed_predicate": "shuts down",
+        "polarity": "neutral",
+        "causal_relation_present": True,
+    })
+    fb2 = _FakeBedrock(_converse_resp(p_sup, in_tok=110, out_tok=40))
+    v2 = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb2), ledger=_ledger())
+    ev2, verdict2, conf2, unc2, _ = v2.verify_with_telemetry(req, _candidate(span), "ws_1")
+    assert ev2 is None and verdict2 == "insufficient" and conf2.calls == 1 and unc2.calls == 0
+
+
 def test_model_json_cannot_override_provider_usage_or_stop_reason():
     span = "Pump P-402 shuts down automatically when intake pressure drops below 18 bar."
     spoofed = json.dumps({

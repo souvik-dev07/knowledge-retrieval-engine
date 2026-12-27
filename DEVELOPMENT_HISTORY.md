@@ -190,3 +190,11 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - Created `HANDOFF.md` recording latest canary (`6/12`), two-call smoke test (`0` uncertain, `1` schema error), proven `global.blocked=true` cause, and STAIR research (`https://arxiv.org/abs/2609.03874`) marked **`DEFERRED`** until baseline qualification freezes.
 - **Verified outcome:** `uv run pytest tests/phase_three/ -q --tb=short` → **`149 passed, 0 failed`** (`4.98s`). Zero paid calls made.
 - **Next step:** Await approval for one bounded live smoke test (`~$0.0001` USD) to inspect exact sanitized `validation_errors` on Nova Lite Call 2, followed by `--skip-ingest --semantic-mode on` canary (using a fresh query ledger preserving the `$0.10` cumulative cap) and then the frozen 64-case benchmark.
+
+## 2026-12-27 — Fixed Nova Lite `polarity` literal error on `insufficient` verdicts (after `5256b34`)
+
+- **Confirmed live evidence:** One bounded Call 2 smoke test (`turbine T-7`, `$0.00002592`, `0` uncertain, `global_blocked: false`) emitted `validation_errors=[{'loc': ['polarity'], 'type': 'literal_error'}]` on `end_turn`.
+- **Fix:** Extended `SemanticPolarity` to `Literal["affirmative", "negative", "neutral"]` and instructed the prompt to emit `"neutral"` when verdict is `"insufficient"` or `"ambiguous"`. Strict validation remains enforced (`strict=True`, `extra="forbid"`), and `"supported"` still strictly requires `"affirmative"` or `"negative"`.
+- **Verified outcome:**
+  - `uv run pytest tests/phase_three/ -q --tb=short` → **`150 passed, 0 failed`** (`4.99s`).
+  - Live Call 2 re-verification (`turbine T-7`): `verdict="insufficient"`, `confirmed=1` (`132` in / `80` out, `$0.00002712`), **`uncertain=0`**, **`global_blocked=false`**, **`last_error=null`**.
