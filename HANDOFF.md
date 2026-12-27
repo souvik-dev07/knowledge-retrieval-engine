@@ -104,3 +104,13 @@
 - **Verified offline results (zero paid calls):**
   - Offline 64-case deterministic replay (no Titan, no LLM verifier): **`17 / 64` passed** (`exact_table_value: 0 -> 3`, `formula: 0 -> 1`, `ambiguous: 1 -> 2`, `csv_schema_or_row: 5/12`, `unanswerable: 4/4`, **`0` false acceptances**).
   - Phase 3 offline suite: **`154 passed, 0 failed`** (`5.06s`).
+
+## Frozen 64-Case Benchmark Progression (`8f2be08`, paced `1.5s`)
+
+- **Raw results:** `scratch/phase3_bench64_8f2be08/bench64_results.json`
+- **Overall:** **`23 / 64` passed** (`19 / 60` answerable grounded, **`4 / 4` unanswerable abstained**, **`0` false acceptances**) — up from `12 / 64` (`4e5364c`) and `15 / 64` (`4ab2332`).
+- **Category gains vs `4e5364c`:** `narrative_paraphrase` `4->5/12`, `exact_table_value` `0->3/14`, `formula` `0->1/6`, `figure` `1->3/8`, `csv_schema_or_row` `2->5/12`, `ambiguous` `1->2/4`, `cross_document` `0/4`, `unanswerable_or_absent` `4/4`.
+- **Retrieval (`n=48`):** R@1 `0.6875`, R@3 `0.7500`, R@5 `0.7708`, R@10 `0.8125`, MRR `0.7271`, nDCG@10 `0.7469`.
+- **Latency:** P50 `5,493.3 ms`, P95 `6,906.1 ms` (driven by `1.5s` pacing across up to 3 verifier calls per uncovered query).
+- **Ledger:** Delta `166` confirmed (`$0.00420510`) + `64` uncertain (`ThrottlingException`). Global cumulative: `735` confirmed (`$0.01685421`) + `227` uncertain (`$0.03877242`) = **`962 / 1,000` calls** (`$0.05562663 / $0.10`, `blocked: false`).
+- **STAIR:** Remains **`DEFERRED`** until post-baseline experimentation is scheduled.
