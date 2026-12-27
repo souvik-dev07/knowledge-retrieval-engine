@@ -547,7 +547,7 @@ def test_semantic_verifier_reconciles_parent_budget_tokens_and_deadline():
     # 2. Parent query scope enforces shared query budget exhaustion across semantic verification.
     ledger2 = UsageLedger()
     parent = Scope("ws_b", "phase3_query:q_1")
-    ledger2.configure(parent, Usage(calls=1, input_tokens=5000, output_tokens=500, cost_usd=Decimal("0.05")))
+    ledger2.configure(parent, Usage(calls=1, input_tokens=5000, output_tokens=600, cost_usd=Decimal("0.05")))
     c2 = _CountingClient()
     v2 = BoundedSemanticVerifier(c2, ledger=ledger2)
     out_ev, verdict, c_u, _, _ = v2.verify_with_telemetry(req, ev, "ws_b", parent_scope=parent)

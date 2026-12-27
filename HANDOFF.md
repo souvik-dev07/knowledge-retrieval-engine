@@ -37,3 +37,25 @@
   - Preserve workspace-wide fallback and strict canonical verification.
   - Compare against the frozen 64-case baseline and fresh untouched blind questions.
   - Integrate only if measurable improvement is shown with zero safety, accuracy, or resource-budget regressions.
+
+## Phase 2 & Phase 3 Forensic Audit (`6f025d4`, zero paid calls)
+
+### Phase 2 Integrity (committed `phase3_live_canary_6f025d4` store)
+
+- `unseen_mistral_7b`: `130` blocks (`ev=114`, `tbl=5/5`, `cap=7`, `unres=0`), `50` embedding inputs, `28` BM25 records.
+- `unseen_fomc_sep_20241218`: `794` blocks (`ev=700`, `tbl=0`, `cap=14`, `unres=7`), `180` embedding inputs, `61` BM25 records.
+- `irs_tax_tables`: `1,912` blocks (`ev=900`, `tbl=40`, `unres=0`), `1,140` embedding inputs, `128` BM25 records.
+- `unseen_gdp`: dataset ready (`14,786` rows, 4 cols, upstream drift noted separately).
+- `canary_notes` / `canary_app`: indexed (`INDEXED`, 1 chunk each).
+- `kmap.sqlite`: `5` sources, `3,081` nodes, `3,524` links, `6` snapshots.
+
+### Exact `LC02`–`LC07` Candidate #1–#3 Trace
+
+| Case | In Top 3? | Exact Rank in Hydrated | First Failing Stage |
+| --- | --- | --- | --- |
+| `LC02` | Yes (`#1`) | `[1, 4]` | Verifier (`cand #1` `chunk-49505b81` has both GQA & SWA, p1) |
+| `LC03` | No | `NONE` | Phase 2 retrieval / Phase 1 FOMC table flattening (`tbl=0`) |
+| `LC04` | No (`#4`) | `[4]` | Retrieval rank + `calls=2` / top-3 verifier cap |
+| `LC05` | Yes (`#1`) | `[1]` | Verifier / truncation (`cand #1` `chunk-532e557f` has `W = 4` & `i mod W`, p2) |
+| `LC06` | Yes (`#2`) | `[2]` | Per-query `calls=2` cap (`cand #2` is `table-158`: `6.84 ± 0.07`, p5) |
+| `LC07` | No (`#8`) | `[8]` | Retrieval rank / chunking (`blk-48` Figure 3 ranked `#1`; `blk-15` Figure 1 at `#8`) |

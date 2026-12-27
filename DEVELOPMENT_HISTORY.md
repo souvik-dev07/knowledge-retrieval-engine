@@ -198,3 +198,15 @@ Dates follow the cited commits or verification reports. Design decisions, histor
 - **Verified outcome:**
   - `uv run pytest tests/phase_three/ -q --tb=short` → **`150 passed, 0 failed`** (`4.99s`).
   - Live Call 2 re-verification (`turbine T-7`): `verdict="insufficient"`, `confirmed=1` (`132` in / `80` out, `$0.00002712`), **`uncertain=0`**, **`global_blocked=false`**, **`last_error=null`**.
+
+## 2026-12-27 — Phase 2/3 forensic audit, 512-token verifier limit, and diagnostic budget flag (after `6f025d4`)
+
+- **Phase 2 & 3 trace (`LC02`–`LC07`):** Verified `calls=2` budget cap is NOT the sole blocker: `LC02` (`#1`) and `LC05` (`#1`) already hydrated the answer at rank `#1`; `LC06` (`#2`, `table-158`) was blocked by `calls=2`; `LC04` (`#4`) and `LC07` (`#8`, `blk-15` inside narrative chunk) ranked outside top 3; `LC03` (`NONE`) was absent from top 12 hydrated candidates (FOMC `tbl=0`).
+- **What changed:**
+  - `backend/src/phase3/semantic_verifier.py`: bumped `DEFAULT_MAX_OUTPUT_TOKENS` and matching reservation from `256` to `512`, and requested a short exact verbatim quote (one sentence or table row) to reduce truncation.
+  - `backend/scripts/run_live_canary.py`: added explicit `--diagnostic-verifier-budget` flag (`calls=5`, `output_tokens=2048` per query: 1 embedding + up to 3 verifier calls + optional synthesis) without changing production defaults.
+  - `backend/tests/phase_three/test_semantic_verifier_reliability.py`: added `test_512_output_token_reservation_matches_client_limit` (`511` rejected, `512` accepted).
+  - Updated `backend/tests/phase_three/test_remediation6_architecture.py` parent query cap from `500` to `600` to match the `512` reservation.
+  - Updated `HANDOFF.md` with Phase 2 integrity metrics and exact `LC02`–`LC07` trace matrix.
+- **Verified outcome:** Phase 3 offline suite **`151 passed, 0 failed`** (`4.87s`). Zero paid calls made.
+- **Next step:** Await approval to run `--skip-ingest --semantic-mode on --diagnostic-verifier-budget` on the cloned committed store (`~$0.001`–`$0.002` USD, cumulative spend stays well under `$0.10`).

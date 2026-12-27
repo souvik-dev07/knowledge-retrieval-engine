@@ -312,6 +312,7 @@ def run_execute(
     skip_ingest: bool = False,
     require_dense: bool = True,
     enable_semantic_verifier: bool = False,
+    diagnostic_verifier_budget: bool = False,
     hard_budget_usd: Decimal = HARD_BUDGET_USD,
     retriever_override: Any = None,
 ) -> dict[str, Any]:
@@ -387,6 +388,15 @@ def run_execute(
         enable_live_titan=require_dense,
         enable_semantic_verifier=enable_semantic_verifier,
     )
+    if diagnostic_verifier_budget and retriever_override is None and hasattr(retriever, "query_budget"):
+        from aws.payroll import Usage
+        # Bounded diagnostic budget: 1 embedding + up to 3 semantic verifier calls + 1 optional synthesis.
+        retriever.query_budget = Usage(
+            calls=5,
+            input_tokens=32000,
+            output_tokens=2048,
+            cost_usd=Decimal("0.05"),
+        )
     auth = TrustedAuthContext(principal_id="canary_operator", authorized_workspace_id=ws, access_policy_version="1")
     authorized_ids = {s["id"] for s in manifest["sources"]}
     results = []
@@ -433,6 +443,7 @@ def main() -> int:
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--confirm-paid-approval", action="store_true")
     parser.add_argument("--semantic-mode", choices=("off", "on"), default="off")
+    parser.add_argument("--diagnostic-verifier-budget", action="store_true")
     parser.add_argument("--skip-ingest", action="store_true")
     args = parser.parse_args()
     if args.execute:
@@ -448,6 +459,7 @@ def main() -> int:
             args.out_dir,
             skip_ingest=args.skip_ingest,
             enable_semantic_verifier=args.semantic_mode == "on",
+            diagnostic_verifier_budget=args.diagnostic_verifier_budget,
         )
         print(json.dumps(report, indent=2))
         return 0 if report["qualification_passed"] else 1

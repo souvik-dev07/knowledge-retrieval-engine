@@ -104,13 +104,16 @@ class SemanticVerifierClient(Protocol):
     def verify(self, *, question: str, evidence_text: str) -> SemanticProviderResult | dict[str, Any]: ...
 
 
+DEFAULT_MAX_OUTPUT_TOKENS = 512
+
+
 def build_semantic_prompt(question: str, evidence_text: str) -> str:
     """Single prompt builder shared by dispatch and conservative input-token reservation."""
     return (
         "Verify strictly whether the canonical evidence entails the question. "
         "Reply ONLY with JSON matching: "
         "{\"verdict\": \"supported|contradicted|insufficient|ambiguous\", "
-        "\"supporting_span\": \"exact verbatim quote\", "
+        "\"supporting_span\": \"short exact verbatim quote (one sentence or table row)\", "
         "\"claimed_entity\": \"...\", \"claimed_predicate\": \"...\", "
         "\"polarity\": \"affirmative|negative|neutral\", \"causal_relation_present\": true|false}. "
         "Use polarity \"neutral\" when verdict is \"insufficient\" or \"ambiguous\".\n\n"
@@ -121,9 +124,16 @@ def build_semantic_prompt(question: str, evidence_text: str) -> str:
 class BedrockSemanticVerifierClient:
     """Feature-flagged Bedrock Converse adapter for bounded semantic verification."""
 
-    def __init__(self, bedrock_client: Any, model_id: str = "apac.amazon.nova-lite-v1:0") -> None:
+    def __init__(
+        self,
+        bedrock_client: Any,
+        model_id: str = "apac.amazon.nova-lite-v1:0",
+        *,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
+    ) -> None:
         self._bedrock = bedrock_client
         self._model_id = model_id
+        self._max_output_tokens = int(max_output_tokens)
 
     def verify(self, *, question: str, evidence_text: str) -> SemanticProviderResult:
         prompt = build_semantic_prompt(question, evidence_text)
@@ -131,7 +141,7 @@ class BedrockSemanticVerifierClient:
             resp = self._bedrock.converse(
                 modelId=self._model_id,
                 messages=[{"role": "user", "content": [{"text": prompt}]}],
-                inferenceConfig={"maxTokens": 256, "temperature": 0.0},
+                inferenceConfig={"maxTokens": self._max_output_tokens, "temperature": 0.0},
             )
         except TimeoutError as exc:
             raise SemanticVerificationError("timeout", provider_code=type(exc).__name__) from exc
@@ -289,7 +299,8 @@ class BoundedSemanticVerifier:
         # so dense tokenization never exceeds reservation and blocks the shared ledger.
         prompt_bytes = len(build_semantic_prompt(req.text, primary.text).encode("utf-8"))
         est_in = max(64, prompt_bytes + 64)
-        reservation = self._pricing.usage(est_in, 256)
+        client_max_out = int(getattr(self._client, "_max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS))
+        reservation = self._pricing.usage(est_in, client_max_out)
         ticket = None
         actual = None
         confirmed_usage = Usage()

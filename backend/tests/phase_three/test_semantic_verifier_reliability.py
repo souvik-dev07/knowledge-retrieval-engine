@@ -227,6 +227,24 @@ def test_neutral_polarity_accepted_only_for_non_supported_verdicts():
     assert ev2 is None and verdict2 == "insufficient" and conf2.calls == 1 and unc2.calls == 0
 
 
+def test_512_output_token_reservation_matches_client_limit():
+    span = "Turbine T-7 uses synthetic oil."
+    fb = _FakeBedrock(_converse_resp('{"verdict": "insufficient", "supporting_span": "", "polarity": "neutral"}', in_tok=100, out_tok=20))
+    lg_tight = UsageLedger()
+    lg_tight.configure_global(Usage(calls=5, input_tokens=5000, output_tokens=511, cost_usd=Decimal("0.05")))
+    v_tight = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb, max_output_tokens=512), ledger=lg_tight)
+    req = decompose_query("What is turbine T-7 RPM?").requirements[0]
+    ev, verdict, conf, unc, _ = v_tight.verify_with_telemetry(req, _candidate(span), "ws_1")
+    assert ev is None and verdict == "insufficient" and fb.calls == 0 and conf.calls == 0 and unc.calls == 0
+    assert v_tight.last_error is not None and v_tight.last_error["error_kind"] == "budget_exceeded_global"
+
+    lg_ok = UsageLedger()
+    lg_ok.configure_global(Usage(calls=5, input_tokens=5000, output_tokens=512, cost_usd=Decimal("0.05")))
+    v_ok = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb, max_output_tokens=512), ledger=lg_ok)
+    _, verdict2, conf2, unc2, _ = v_ok.verify_with_telemetry(req, _candidate(span), "ws_1")
+    assert verdict2 == "insufficient" and fb.calls == 1 and conf2.calls == 1 and unc2.calls == 0
+
+
 def test_model_json_cannot_override_provider_usage_or_stop_reason():
     span = "Pump P-402 shuts down automatically when intake pressure drops below 18 bar."
     spoofed = json.dumps({
