@@ -17,6 +17,11 @@ from pydantic import BaseModel, ConfigDict
 logger = logging.getLogger(__name__)
 
 _FENCED_JSON_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL | re.IGNORECASE)
+_THROTTLE_CODES = frozenset({"ThrottlingException", "TooManyRequestsException", "ServiceUnavailableException", "429"})
+_UNCERTAINTY_SYMBOL_RE = re.compile(r"(?:±|\+/-)")
+_UNCERTAINTY_WORDS = frozenset({"uncertainty", "margin", "std", "stddev"})
+_TABLE_GENERIC_VALUE_WORDS = frozenset({"score", "value", "rating", "figure", "number"})
+_CLAUSE_NEG_WORDS = frozenset({"not", "never", "without", "cannot", "can't", "don't", "doesn't", "isn't", "neither", "nor"})
 
 
 class SemanticVerificationError(RuntimeError):
@@ -24,7 +29,7 @@ class SemanticVerificationError(RuntimeError):
 
     def __init__(
         self,
-        error_kind: Literal["provider_error", "timeout", "parse_error", "truncated_response", "schema_error"],
+        error_kind: Literal["provider_error", "throttled", "timeout", "parse_error", "truncated_response", "schema_error"],
         *,
         stop_reason: str | None = None,
         provider_code: str | None = None,
@@ -153,9 +158,13 @@ class BedrockSemanticVerifierClient:
                 if isinstance(err_meta, dict) and err_meta.get("Code")
                 else type(exc).__name__
             )
-            kind: Literal["timeout", "provider_error"] = (
-                "timeout" if "timeout" in code.lower() or "timedout" in type(exc).__name__.lower() else "provider_error"
-            )
+            kind: Literal["timeout", "throttled", "provider_error"]
+            if code in _THROTTLE_CODES or "throttl" in code.lower() or "toomanyrequests" in code.lower():
+                kind = "throttled"
+            elif "timeout" in code.lower() or "timedout" in type(exc).__name__.lower():
+                kind = "timeout"
+            else:
+                kind = "provider_error"
             raise SemanticVerificationError(kind, provider_code=code) from exc
 
         # Capture trusted provider usage and stop reason exclusively from provider metadata BEFORE parsing.
@@ -204,12 +213,19 @@ class BoundedSemanticVerifier:
         scope_id: str = "semantic_verifier",
         budget: Usage | None = None,
         pricing: Pricing | None = None,
+        min_interval_s: float = 0.0,
+        max_throttle_retries: int = 0,
+        backoff_base_s: float = 0.5,
     ) -> None:
         self._client = client
         self._ledger = ledger
         self._scope_id = scope_id
         self._budget = budget or Usage(calls=50, input_tokens=100_000, output_tokens=10_000, cost_usd=Decimal("0.05"))
         self._pricing = pricing or Pricing(Decimal("0.06"), Decimal("0.24"))
+        self._min_interval_s = max(0.0, float(min_interval_s))
+        self._max_throttle_retries = max(0, int(max_throttle_retries))
+        self._backoff_base_s = max(0.0, float(backoff_base_s))
+        self._last_dispatch_monotonic: float | None = None
         self.last_error: dict[str, Any] | None = None
 
     def _record_error(
@@ -301,72 +317,90 @@ class BoundedSemanticVerifier:
         est_in = max(64, prompt_bytes + 64)
         client_max_out = int(getattr(self._client, "_max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS))
         reservation = self._pricing.usage(est_in, client_max_out)
-        ticket = None
-        actual = None
         confirmed_usage = Usage()
         uncertain_usage = Usage()
         provider_in: int | None = None
         provider_out: int | None = None
         stop_reason: str | None = None
-        payload: dict[str, Any]
-        try:
-            ticket = self._ledger._reserve(scope, reservation)
-            raw = self._client.verify(question=req.text, evidence_text=primary.text)
-            if isinstance(raw, SemanticProviderResult):
-                payload = raw.payload
-                provider_in = _valid_token_count(raw.input_tokens)
-                provider_out = _valid_token_count(raw.output_tokens)
-                stop_reason = raw.stop_reason if isinstance(raw.stop_reason, str) else None
-            elif isinstance(raw, dict):
-                # Untrusted dict never supplies trusted provider usage or stop_reason.
-                payload = raw
-                provider_in = None
-                provider_out = None
-                stop_reason = None
-            else:
-                raise SemanticVerificationError("parse_error", provider_code=type(raw).__name__)
+        payload: dict[str, Any] = {}
+        attempt = 0
+        while True:
+            if self._min_interval_s > 0.0 and self._last_dispatch_monotonic is not None:
+                wait_s = self._min_interval_s - (time.monotonic() - self._last_dispatch_monotonic)
+                if wait_s > 0.0:
+                    if deadline is not None and time.monotonic() + wait_s >= deadline:
+                        self._record_error(error_kind="deadline_exceeded")
+                        return None, "insufficient", confirmed_usage, uncertain_usage, (time.monotonic() - t0) * 1000.0
+                    time.sleep(wait_s)
+            ticket = None
+            actual = None
+            try:
+                ticket = self._ledger._reserve(scope, reservation)
+                self._last_dispatch_monotonic = time.monotonic()
+                raw = self._client.verify(question=req.text, evidence_text=primary.text)
+                if isinstance(raw, SemanticProviderResult):
+                    payload = raw.payload
+                    provider_in = _valid_token_count(raw.input_tokens)
+                    provider_out = _valid_token_count(raw.output_tokens)
+                    stop_reason = raw.stop_reason if isinstance(raw.stop_reason, str) else None
+                elif isinstance(raw, dict):
+                    # Untrusted dict never supplies trusted provider usage or stop_reason.
+                    payload = raw
+                    provider_in = None
+                    provider_out = None
+                    stop_reason = None
+                else:
+                    raise SemanticVerificationError("parse_error", provider_code=type(raw).__name__)
 
-            if provider_in is not None and provider_out is not None:
-                actual = self._pricing.usage(provider_in, provider_out)
-                confirmed_usage = actual
-            else:
-                # Missing or invalid provider usage MUST settle as uncertain, never estimated confirmed.
-                actual = None
-                uncertain_usage = reservation
+                if provider_in is not None and provider_out is not None:
+                    actual = self._pricing.usage(provider_in, provider_out)
+                    confirmed_usage = confirmed_usage + actual
+                else:
+                    # Missing or invalid provider usage MUST settle as uncertain, never estimated confirmed.
+                    actual = None
+                    uncertain_usage = uncertain_usage + reservation
+                    self._record_error(
+                        error_kind="missing_provider_usage",
+                        stop_reason=stop_reason,
+                        input_tokens=provider_in,
+                        output_tokens=provider_out,
+                    )
+                break
+            except BudgetExceeded:
                 self._record_error(
-                    error_kind="missing_provider_usage",
-                    stop_reason=stop_reason,
-                    input_tokens=provider_in,
-                    output_tokens=provider_out,
+                    error_kind=self._classify_budget_exceeded(scope, parent_scope, reservation),
                 )
-        except BudgetExceeded:
-            self._record_error(
-                error_kind=self._classify_budget_exceeded(scope, parent_scope, reservation),
-            )
-            return None, "insufficient", Usage(), Usage(), (time.monotonic() - t0) * 1000.0
-        except SemanticVerificationError as exc:
-            e_in = _valid_token_count(exc.input_tokens)
-            e_out = _valid_token_count(exc.output_tokens)
-            self._record_error(
-                error_kind=exc.error_kind,
-                stop_reason=exc.stop_reason,
-                provider_code=exc.provider_code,
-                input_tokens=e_in,
-                output_tokens=e_out,
-            )
-            if e_in is not None and e_out is not None:
-                actual = self._pricing.usage(e_in, e_out)
-                confirmed_usage = actual
-                return None, "insufficient", confirmed_usage, Usage(), (time.monotonic() - t0) * 1000.0
-            uncertain_usage = reservation
-            return None, "insufficient", Usage(), uncertain_usage, (time.monotonic() - t0) * 1000.0
-        except Exception as exc:
-            self._record_error(error_kind="provider_error", provider_code=type(exc).__name__)
-            uncertain_usage = reservation
-            return None, "insufficient", Usage(), uncertain_usage, (time.monotonic() - t0) * 1000.0
-        finally:
-            if ticket is not None:
-                self._ledger._settle(scope, ticket, actual)
+                return None, "insufficient", confirmed_usage, uncertain_usage, (time.monotonic() - t0) * 1000.0
+            except SemanticVerificationError as exc:
+                e_in = _valid_token_count(exc.input_tokens)
+                e_out = _valid_token_count(exc.output_tokens)
+                self._record_error(
+                    error_kind=exc.error_kind,
+                    stop_reason=exc.stop_reason,
+                    provider_code=exc.provider_code,
+                    input_tokens=e_in,
+                    output_tokens=e_out,
+                )
+                if e_in is not None and e_out is not None:
+                    actual = self._pricing.usage(e_in, e_out)
+                    confirmed_usage = confirmed_usage + actual
+                    return None, "insufficient", confirmed_usage, uncertain_usage, (time.monotonic() - t0) * 1000.0
+                uncertain_usage = uncertain_usage + reservation
+                if exc.error_kind == "throttled" and attempt < self._max_throttle_retries:
+                    delay_s = self._backoff_base_s * (2 ** attempt)
+                    if deadline is None or time.monotonic() + delay_s < deadline:
+                        if delay_s > 0.0:
+                            time.sleep(delay_s)
+                        attempt += 1
+                        continue
+                return None, "insufficient", confirmed_usage, uncertain_usage, (time.monotonic() - t0) * 1000.0
+            except Exception as exc:
+                self._record_error(error_kind="provider_error", provider_code=type(exc).__name__)
+                uncertain_usage = uncertain_usage + reservation
+                return None, "insufficient", confirmed_usage, uncertain_usage, (time.monotonic() - t0) * 1000.0
+            finally:
+                if ticket is not None:
+                    self._ledger._settle(scope, ticket, actual)
 
         elapsed_ms = (time.monotonic() - t0) * 1000.0
         if deadline is not None and time.monotonic() >= deadline:
@@ -453,11 +487,25 @@ class BoundedSemanticVerifier:
             metric = _requested_metric(req)
             if metric and not _stem_match(metric, span_low):
                 return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
-            req_nouns = [t for t in req.terms if len(t) >= 3 and t not in _NL_STOP and t not in _QUANTITY_FILLER]
-            if req_nouns and not all(_stem_match(n, span_low) for n in req_nouns):
+            is_table_ev = str(getattr(candidate.evidence_type, "value", candidate.evidence_type)) == "table"
+            has_unc_sym = bool(_UNCERTAINTY_SYMBOL_RE.search(span_text))
+            req_nouns = [
+                t for t in req.terms
+                if len(t) >= 3
+                and t not in _NL_STOP
+                and t not in _QUANTITY_FILLER
+                and not (has_unc_sym and t in _UNCERTAINTY_WORDS)
+                and not (is_table_ev and t in _TABLE_GENERIC_VALUE_WORDS)
+            ]
+            match_ctx = f"{span_low} {normalized(primary.text)}" if is_table_ev else span_low
+            if req_nouns and not all(_stem_match(n, match_ctx) for n in req_nouns):
                 return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms
 
-        req_neg = any(t in _NEG_WORDS for t in req.terms)
+        # Distinguish clause-level negation ("not", "never", "without") from noun-label qualifiers ("no system prompt").
+        is_table_ev = str(getattr(candidate.evidence_type, "value", candidate.evidence_type)) == "table"
+        req_neg = any(t in _CLAUSE_NEG_WORDS for t in req.terms) or (
+            not is_table_ev and any(t in _NEG_WORDS for t in req.terms)
+        )
         expected_pol: SemanticPolarity = "negative" if req_neg else "affirmative"
         if parsed.polarity != expected_pol:
             return None, "insufficient", confirmed_usage, uncertain_usage, elapsed_ms

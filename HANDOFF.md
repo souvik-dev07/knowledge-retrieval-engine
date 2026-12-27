@@ -78,3 +78,11 @@
   4. `ranking_outside_verifier_top3`: **`3`** (expected passage ranked `#4`–`#10`).
   5. `retrieval_miss`: **`2`**.
 - **STAIR:** Remains **`DEFERRED`** until post-remediation baseline is qualified.
+
+## Post-Baseline Blocker Fixes (after `2068d2e`)
+
+- Preserved the `12/64` baseline (`4e5364c`) as the infrastructure-degraded pre-remediation reference.
+- `semantic_verifier.py`: separated `error_kind="throttled"` (`ThrottlingException` / `TooManyRequestsException` / `ServiceUnavailableException` / `429`), added bounded request pacing (`min_interval_s`) and throttle-only exponential backoff (`max_throttle_retries`, every retry separately metered in the ledger with zero hidden SDK retries), added table-row `±` uncertainty symbol matching and generic value-word relaxation on verified `table` rows, and distinguished clause-level negation (`not`, `never`, `without`, `cannot`, ...) from noun-label qualifiers (`no coolant`, `no system prompt`) on table evidence.
+- `planner.py`: reclassified `^how does\b` / `^how do\b` mechanism questions as `intent="definition"` while keeping `why` / `what happened` / `what causes` / `what caused` as `intent="cause"`.
+- Offline suites: Phase 2 `99 passed, 2 skipped, 0 failed` (`42.68s`); Phase 3 `153 passed, 0 failed` (`4.90s`). Zero paid calls made.
+- Next step: Obtain approval for a call-ceiling extension (cumulative global currently at `500 / 500` calls, `$0.02617435 / $0.10`) before executing the paced 12-query canary and 64-case rerun.

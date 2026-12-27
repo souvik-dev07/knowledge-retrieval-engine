@@ -221,3 +221,16 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - Spend delta: `94` confirmed (`$0.00175514`) + `93` uncertain (`ThrottlingException`). Global cumulative hit `500 / 500` calls (`$0.02617435 / $0.10`, `blocked: false`).
 - **Failure breakdown (52 failures):** `deterministic_or_semantic_verification: 30`, `structured_binding_or_execution: 10`, `passage_ranking_or_chunking: 7`, `ranking_outside_verifier_top3: 3`, `retrieval_miss: 2`.
 - **Note:** STAIR (`https://arxiv.org/abs/2609.03874`) remains `DEFERRED`.
+
+## 2026-12-27 — Verifier throttling pacing/backoff, mechanism vs causal, and table uncertainty/negation fixes (after `2068d2e`)
+
+- **What changed:**
+  - `backend/src/phase3/semantic_verifier.py`: separated `error_kind="throttled"` from generic `provider_error`/`uncertain`, added configurable `min_interval_s` pacing and `max_throttle_retries` exponential backoff (each retry separately reserved and settled in the ledger; `AWSClient` keeps Bedrock SDK `total_max_attempts=1`), added `±` / `+/-` uncertainty symbol matching and table value-word handling on `EvidenceType.TABLE`, and distinguished clause-level negation from table noun-label `"no <label>"`.
+  - `backend/src/phase3/planner.py`: separated mechanism questions (`how does`, `how do` → `intent="definition"`) from causal questions (`why`, `what happened`, `what causes`, `what caused` → `intent="cause"`).
+  - `backend/tests/phase_three/test_semantic_verifier_reliability.py`: added `test_throttle_retry_meters_every_attempt_separately` and `test_mechanism_vs_causal_and_table_uncertainty_and_negation` (unrelated `inverter V-8` and `coolant` table controls).
+  - Updated `backend/tests/phase_three/test_canary_cross_phase_fixes.py` for `LC02` mechanism intent (`"definition"`).
+- **Verified outcome:**
+  - Phase 2 offline suite: **`99 passed, 2 skipped, 0 failed`** (`42.68s`).
+  - Phase 3 offline suite: **`153 passed, 0 failed`** (`4.90s`).
+  - Zero paid calls made. Historical `12/64` baseline (`4e5364c`) and cumulative ledger preserved untouched.
+- **Remaining limitation:** Cumulative global call count is at `500 / 500` calls (`$0.02617435 / $0.10`). Awaiting approval for call-ceiling extension before running the paced 12-query canary and 64-case rerun.

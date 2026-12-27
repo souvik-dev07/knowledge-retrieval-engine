@@ -122,13 +122,13 @@ def _classify_intent(text: str) -> RequirementIntent:
         low,
     ):
         return "action"
-    if re.match(r"^(?:why\b|what happened\b|what causes?\b|what caused\b|how does\b)", low):
+    if re.match(r"^(?:why\b|what happened\b|what causes?\b|what caused\b)", low):
         return "cause"
     if re.match(r"^(?:how many|how much)\b", low) or re.search(
         r"\b(?:timeout|rate|percent|percentage|level|concentration|median|average|count|total|score)\b", low
     ):
         return "numeric"
-    if re.match(r"^(?:what is|what are|define|describe|explain)\b", low):
+    if re.match(r"^(?:what is|what are|how does|how do|define|describe|explain)\b", low):
         return "definition"
     if re.match(r"^(?:list|which)\b", low):
         return "list"

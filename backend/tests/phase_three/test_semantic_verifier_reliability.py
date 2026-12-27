@@ -245,6 +245,87 @@ def test_512_output_token_reservation_matches_client_limit():
     assert verdict2 == "insufficient" and fb.calls == 1 and conf2.calls == 1 and unc2.calls == 0
 
 
+def test_throttle_retry_meters_every_attempt_separately():
+    class _ThrottlingOnceClient:
+        def __init__(self):
+            self.calls = 0
+
+        def converse(self, **_kw):
+            self.calls += 1
+            if self.calls == 1:
+                err = RuntimeError("throttled")
+                err.response = {"Error": {"Code": "ThrottlingException"}}  # type: ignore[attr-defined]
+                raise err
+            return _converse_resp('{"verdict": "insufficient", "supporting_span": "", "polarity": "neutral"}', in_tok=105, out_tok=25)
+
+    cli = _ThrottlingOnceClient()
+    lg = _ledger()
+    v = BoundedSemanticVerifier(
+        BedrockSemanticVerifierClient(cli),
+        ledger=lg,
+        max_throttle_retries=2,
+        backoff_base_s=0.0,
+    )
+    req = decompose_query("What is turbine T-7 RPM?").requirements[0]
+    ev, verdict, conf, unc, _ = v.verify_with_telemetry(req, _candidate("Turbine T-7 uses synthetic oil."), "ws_1")
+    assert ev is None and verdict == "insufficient"
+    assert cli.calls == 2
+    assert unc.calls == 1 and conf.calls == 1
+    gs = lg.global_snapshot()
+    assert gs.uncertain.calls == 1 and gs.confirmed.calls == 1
+
+
+def test_mechanism_vs_causal_and_table_uncertainty_and_negation():
+    # 1. Mechanism question ("How does ...") does NOT require literal "because/caused by".
+    mech_text = "Inverter V-8 leverages active harmonic filtering to reduce distortion."
+    req_mech = decompose_query("How does inverter V-8 reduce distortion?").requirements[0]
+    assert req_mech.intent == "definition"
+    fb_mech = _FakeBedrock(_converse_resp(json.dumps({
+        "verdict": "supported",
+        "supporting_span": mech_text,
+        "claimed_entity": "V-8",
+        "claimed_predicate": "reduce distortion",
+        "polarity": "affirmative",
+        "causal_relation_present": False,
+    }), in_tok=110, out_tok=35))
+    v_mech = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb_mech), ledger=_ledger())
+    ev_m, verdict_m, _, _, _ = v_mech.verify_with_telemetry(req_mech, _candidate(mech_text), "ws_1")
+    assert verdict_m == "supported" and ev_m is not None
+
+    # 2. Causal question ("Why does ...") STILL rejects non-causal statement.
+    req_why = decompose_query("Why does inverter V-8 trip?").requirements[0]
+    assert req_why.intent == "cause"
+    non_causal = "Inverter V-8 trips during maintenance windows."
+    fb_why = _FakeBedrock(_converse_resp(json.dumps({
+        "verdict": "supported",
+        "supporting_span": non_causal,
+        "claimed_entity": "V-8",
+        "claimed_predicate": "trips",
+        "polarity": "affirmative",
+        "causal_relation_present": True,
+    }), in_tok=110, out_tok=35))
+    v_why = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb_why), ledger=_ledger())
+    ev_w, verdict_w, _, _, _ = v_why.verify_with_telemetry(req_why, _candidate(non_causal), "ws_1")
+    assert ev_w is None and verdict_w == "insufficient"
+
+    # 3. Table row with ± symbol and "no coolant" label passes without literal "uncertainty"/"score".
+    tbl_text = "| Mode | Thermal |\n| --- | --- |\n| No coolant | 42.5 ± 1.2 |\n| Full coolant | 18.0 ± 0.4 |"
+    row = "| No coolant | 42.5 ± 1.2 |"
+    req_tbl = decompose_query("What is the thermal score and uncertainty with no coolant?").requirements[0]
+    tbl_cand = _candidate(tbl_text).model_copy(update={"evidence_type": EvidenceType.TABLE})
+    fb_tbl = _FakeBedrock(_converse_resp(json.dumps({
+        "verdict": "supported",
+        "supporting_span": row,
+        "claimed_entity": "",
+        "claimed_predicate": "thermal",
+        "polarity": "affirmative",
+        "causal_relation_present": False,
+    }), in_tok=120, out_tok=40))
+    v_tbl = BoundedSemanticVerifier(BedrockSemanticVerifierClient(fb_tbl), ledger=_ledger())
+    ev_t, verdict_t, _, _, _ = v_tbl.verify_with_telemetry(req_tbl, tbl_cand, "ws_1")
+    assert verdict_t == "supported" and ev_t is not None
+
+
 def test_model_json_cannot_override_provider_usage_or_stop_reason():
     span = "Pump P-402 shuts down automatically when intake pressure drops below 18 bar."
     spoofed = json.dumps({

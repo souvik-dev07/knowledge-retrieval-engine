@@ -29,7 +29,7 @@ def test_leading_source_clause_does_not_crash_regex():
 def test_planner_no_blanket_digit_lookup_and_action_intent():
     p_lc02 = decompose_query("How does Mistral 7B achieve faster inference and handle arbitrary sequence lengths?")
     assert p_lc02.requirements[0].kind == "narrative"
-    assert p_lc02.requirements[0].intent == "cause"
+    assert p_lc02.requirements[0].intent == "definition"
 
     p_lc05 = decompose_query("What is the fixed rolling buffer cache size W and position mapping in Mistral 7B?")
     assert p_lc05.requirements[0].kind == "narrative"
