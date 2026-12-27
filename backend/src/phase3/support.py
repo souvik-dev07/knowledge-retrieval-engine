@@ -503,18 +503,20 @@ def _extract_num_unit_pairs(text: str) -> list[tuple[str, str]]:
 _CANONICAL_ROW_PREFIX_RE = re.compile(r"^Row\s+\d+:\s*")
 
 
-def _cell_text_and_span(cell: object) -> tuple[str, int]:
-    """Extract (text, colspan) from a canonical serialized cell string or dict."""
+def _cell_text_and_spans(cell: object) -> tuple[str, int, int]:
+    """Extract (text, colspan, rowspan) from a canonical serialized cell string or dict."""
     if isinstance(cell, dict):
         text = str(cell.get("text", "") if cell.get("text") is not None else "")
-        span = cell.get("colspan", 1)
-        colspan = span if type(span) is int and span > 0 else 1
-        return text, colspan
-    return ("" if cell is None else str(cell)), 1
+        cs = cell.get("colspan", 1)
+        rs = cell.get("rowspan", 1)
+        colspan = cs if type(cs) is int and cs > 0 else 1
+        rowspan = rs if type(rs) is int and rs > 0 else 1
+        return text, colspan, rowspan
+    return ("" if cell is None else str(cell)), 1, 1
 
 
 def _expand_canonical_headers(header_line: str) -> list[str] | None:
-    """Parse canonical 'Headers: <json>' into per-column header paths, expanding colspans."""
+    """Parse canonical 'Headers: <json>' into per-column header paths, resolving rowspan & colspan."""
     if not header_line.startswith("Headers:"):
         return None
     raw = header_line[len("Headers:"):].strip()
@@ -524,26 +526,34 @@ def _expand_canonical_headers(header_line: str) -> list[str] | None:
         return None
     if not isinstance(parsed, list) or not parsed:
         return None
-    # Distinguish multi-row header_rows (list of lists) from single header row.
     rows = parsed if all(isinstance(r, list) for r in parsed) else [parsed]
-    expanded_rows: list[list[str]] = []
+    grid: dict[int, dict[int, str]] = {}
+    max_row = len(rows) - 1
     max_cols = 0
-    for row in rows:
-        cols: list[str] = []
+    for r_idx, row in enumerate(rows):
+        row_map = grid.setdefault(r_idx, {})
+        col = 0
         for cell in row:
-            text, colspan = _cell_text_and_span(cell)
-            for _ in range(colspan):
-                cols.append(text.strip())
-        max_cols = max(max_cols, len(cols))
-        expanded_rows.append(cols)
+            while col in row_map:
+                col += 1
+            text, colspan, rowspan = _cell_text_and_spans(cell)
+            label = text.strip()
+            for dr in range(rowspan):
+                target_r = grid.setdefault(r_idx + dr, {})
+                max_row = max(max_row, r_idx + dr)
+                for dc in range(colspan):
+                    target_r[col + dc] = label
+            col += colspan
+            max_cols = max(max_cols, col)
     if max_cols == 0:
         return None
     paths: list[str] = []
     for c_idx in range(max_cols):
-        parts = []
-        for r in expanded_rows:
-            if c_idx < len(r) and r[c_idx] and (not parts or parts[-1] != r[c_idx]):
-                parts.append(r[c_idx])
+        parts: list[str] = []
+        for r_idx in range(max_row + 1):
+            val = grid.get(r_idx, {}).get(c_idx, "")
+            if val and (not parts or parts[-1] != val):
+                parts.append(val)
         paths.append(" ".join(parts))
     return paths
 
@@ -563,17 +573,20 @@ def _expand_canonical_row(row_line: str) -> list[tuple[int, int, str]] | None:
     out: list[tuple[int, int, str]] = []
     col = 0
     for cell in parsed:
-        text, colspan = _cell_text_and_span(cell)
+        text, colspan, _ = _cell_text_and_spans(cell)
         out.append((col, col + colspan, text.strip()))
         col += colspan
     return out
+
+
+def _is_pure_number(token: str) -> bool:
+    return bool(re.fullmatch(r"[+−-]?\d+(?:\.\d+)?%?", token))
 
 
 def _header_to_cell_match(
     raw_query: str,
     num_tokens: list[str],
     num_unit_need: list[tuple[str, str]],
-    substantive: list[str],
     all_req_terms: Sequence[str],
     header_paths: list[str],
     row_cells: list[tuple[int, int, str]],
@@ -581,94 +594,113 @@ def _header_to_cell_match(
 ) -> bool:
     """Verify exact header-to-cell coordinate binding for one canonical table row.
 
-    Rejects swapped column labels even when numeric ordering matches, rejects ambiguous
-    merged/ragged alignment when column headers are queried, and never matches 'Row N:' metadata.
+    - Preserves alphanumeric row identifiers (e.g. Q3 vs Q4, T-7) — never drops digit-bearing tokens.
+    - Supports numeric year headers (e.g. 2024, 2025) without treating them as cell values.
+    - Rejects swapped header-value associations whether value appears BEFORE or AFTER the label.
+    - Allows multiple distinct numbers from the same cell (e.g. '12.4 ± 0.3 ms') without cell reuse.
+    - Fails closed on ragged/misaligned header-to-cell grids when headers are queried.
+    - Never matches serialization metadata such as 'Row 2:'.
     """
     if not row_cells:
         return False
     row_end_col = row_cells[-1][1]
     headers_norm = [normalized(h) for h in header_paths]
-    # Build per-cell normalized text and combined row text (strictly from real cells, no 'Row N:').
+    header_all_low = " ".join(headers_norm)
+    header_num_tokens = {tok.replace("−", "-") for h in headers_norm for tok in _SIGNED_NUM_RE.findall(h)}
+
     cell_texts = [t for _, _, t in row_cells]
     cell_norms = [normalized(t) for t in cell_texts]
     joined_cells_low = " ".join(cn for cn in cell_norms if cn)
+    joined_cells_raw = " | ".join(cell_texts)
 
-    # Identify substantive terms that correspond to column headers vs row/cell labels.
-    header_all_low = " ".join(headers_norm)
+    # All non-pure-number query terms (including Q3, Q4, FY24, Tier1) are checked.
+    non_num_terms = list(dict.fromkeys(
+        t for t in all_req_terms
+        if len(t) >= 2
+        and t not in _LOOKUP_IGNORE_TOKENS
+        and t not in _NL_STOP
+        and not _is_pure_number(t)
+    ))
+
+    # Row-only terms (including alphanumeric identifiers like 'q3') MUST exist in real cell text.
     row_only_terms = [
-        t for t in substantive
+        t for t in non_num_terms
         if not (header_all_low and _stem_match(t, header_all_low))
         and not (heading_ctx and _stem_match(t, heading_ctx))
     ]
     if not all(_stem_match(t, joined_cells_low) for t in row_only_terms):
         return False
 
-    # Require exact signed-number multiset and (signed_num, unit) ordering inside real cell content.
-    if not _row_has_signed_nums(num_tokens, " | ".join(cell_texts)):
+    # Separate numeric year/column headers from required cell values.
+    cell_num_tokens: list[str] = []
+    cell_num_units: list[tuple[str, str]] = []
+    raw_unit_pairs = _extract_num_unit_pairs(raw_query)
+    # Only treat a numeric token as a header selector if it appears in headers_norm AND
+    # is NOT itself needed to satisfy cell values in joined_cells_raw.
+    row_num_avail = Counter(tok.replace("−", "-") for tok in _SIGNED_NUM_RE.findall(joined_cells_raw))
+    hdr_num_hits: list[str] = []
+    for idx_n, tok in enumerate(num_tokens):
+        norm_tok = tok.replace("−", "-")
+        if norm_tok in header_num_tokens and row_num_avail[norm_tok] == 0:
+            hdr_num_hits.append(norm_tok)
+        else:
+            cell_num_tokens.append(tok)
+            if idx_n < len(raw_unit_pairs):
+                cell_num_units.append(raw_unit_pairs[idx_n])
+
+    if not cell_num_tokens:
         return False
-    if not _ordered_subseq(num_unit_need, _extract_num_unit_pairs(" | ".join(cell_texts))):
+    if not _row_has_signed_nums(cell_num_tokens, joined_cells_raw):
+        return False
+    if not _ordered_subseq(cell_num_units, _extract_num_unit_pairs(joined_cells_raw)):
         return False
 
-    # Bind each queried header-adjacent (label, value) pair to its exact column coordinate.
-    # Include alphanumeric period/year/code headers (e.g. FY24, Q3, Tier1) by scanning all_req_terms.
-    query_header_terms = list(dict.fromkeys(
-        t for t in all_req_terms
-        if len(t) >= 2
-        and t not in _LOOKUP_IGNORE_TOKENS
-        and t not in _NL_STOP
-        and not re.fullmatch(r"[+−-]?\d+(?:\.\d+)?%?", t)
-        and header_all_low
-        and _stem_match(t, header_all_low)
-    ))
-    if query_header_terms:
+    # Collect all queried header labels (text, alphanumeric, and numeric year headers).
+    q_low = normalized(raw_query)
+    q_hdr_positions: list[tuple[int, int, str]] = []
+    text_hdr_terms = [t for t in non_num_terms if header_all_low and _stem_match(t, header_all_low)]
+    for ht in [*text_hdr_terms, *dict.fromkeys(hdr_num_hits)]:
+        for m_ht in re.finditer(rf"\b{re.escape(ht)}\b", q_low):
+            q_hdr_positions.append((m_ht.start(), m_ht.end(), ht))
+    q_hdr_positions.sort()
+
+    if q_hdr_positions:
         if len(header_paths) != row_end_col:
-            # Ragged / misaligned header-to-cell grid cannot certify column associations.
             return False
-        # Find ordered column assignments for each queried number token (no cell reuse).
-        num_matches = list(_SIGNED_NUM_RE.finditer(raw_query))
-        candidate_cols_per_num: list[list[tuple[int, int]]] = []
-        for nm in num_matches:
-            tok = nm.group(0).replace("−", "-")
-            cols_with_tok = [
-                (c_start, c_end)
-                for c_start, c_end, c_txt in row_cells
-                if _row_has_signed_nums([tok], c_txt)
-            ]
-            if not cols_with_tok:
-                return False
-            candidate_cols_per_num.append(cols_with_tok)
-
-        # For each header term mentioned in the query, check the text segment immediately
-        # following it up to the next header term or end; if a numeric token falls in that
-        # segment, the matching cell's column header MUST match that header term!
-        q_low = normalized(raw_query)
-        q_hdr_positions: list[tuple[int, int, str]] = []
-        for ht in query_header_terms:
-            m_ht = re.search(rf"\b{re.escape(ht)}\b", q_low)
-            if m_ht:
-                q_hdr_positions.append((m_ht.start(), m_ht.end(), ht))
-        q_hdr_positions.sort()
-
-        if q_hdr_positions:
-            used_cells: set[int] = set()
-            for idx_h, (_, h_end, ht) in enumerate(q_hdr_positions):
-                seg_end = q_hdr_positions[idx_h + 1][0] if idx_h + 1 < len(q_hdr_positions) else len(q_low)
-                seg_text = q_low[h_end:seg_end]
-                seg_nums = _SIGNED_NUM_RE.findall(seg_text)
+        # Build per-cell remaining numeric token counters so multi-number cells like
+        # '12.4 ± 0.3 ms' work while preventing duplicate reuse of a single cell value.
+        cell_avail: dict[int, Counter[str]] = {
+            c_start: Counter(tok.replace("−", "-") for tok in _SIGNED_NUM_RE.findall(c_txt))
+            for c_start, _, c_txt in row_cells
+        }
+        cell_num_spans: list[tuple[int, int, str]] = [
+            (m.start(), m.end(), m.group(0).replace("−", "-"))
+            for m in _SIGNED_NUM_RE.finditer(q_low)
+            if m.group(0).replace("−", "-") not in set(hdr_num_hits)
+        ]
+        if cell_num_spans:
+            # Direction-agnostic binding: determine whether the query is value-first
+            # (e.g. '100 FY24 140 FY25') or label-first (e.g. 'FY24 100 FY25 140').
+            first_hdr_start = q_hdr_positions[0][0]
+            value_first = any(ns < first_hdr_start for ns, _, _ in cell_num_spans)
+            for idx_h, (h_start, h_end, ht) in enumerate(q_hdr_positions):
+                if value_first:
+                    prev_end = q_hdr_positions[idx_h - 1][1] if idx_h > 0 else 0
+                    seg_nums = [tok for ns, ne, tok in cell_num_spans if prev_end <= ns and ne <= h_start]
+                else:
+                    next_start = q_hdr_positions[idx_h + 1][0] if idx_h + 1 < len(q_hdr_positions) else len(q_low)
+                    seg_nums = [tok for ns, ne, tok in cell_num_spans if h_end <= ns and ne <= next_start]
                 if not seg_nums:
-                    # Header term without an immediately paired value: must exist in some header col.
                     if not any(_stem_match(ht, hn) for hn in headers_norm):
                         return False
                     continue
                 for snum in seg_nums:
                     matched_cell = False
-                    for c_start, c_end, c_txt in row_cells:
-                        if c_start in used_cells:
-                            continue
-                        if _row_has_signed_nums([snum], c_txt):
+                    for c_start, c_end, _ in row_cells:
+                        if cell_avail[c_start][snum] > 0:
                             col_hdrs = headers_norm[c_start:c_end]
                             if any(_stem_match(ht, ch) for ch in col_hdrs):
-                                used_cells.add(c_start)
+                                cell_avail[c_start][snum] -= 1
                                 matched_cell = True
                                 break
                     if not matched_cell:
@@ -707,13 +739,7 @@ def _exact_numeric_lookup_supported(
     ):
         return False
 
-    # 1. Exact multiset + ordered (signed_number, unit) subsequence check.
-    if not _row_has_signed_nums(num_tokens, text):
-        return False
-    if not _ordered_subseq(num_unit_need, _extract_num_unit_pairs(text)):
-        return False
-
-    # 2. Exact ordered operator expression check (numeric & variable: '20 - 50', 'W mod i', 'y - x').
+    # Exact ordered operator expression check (numeric & variable: '20 - 50', 'W mod i', 'y - x').
     norm_target_ops = re.sub(r"\s+", " ", text.replace("−", "-"))
     for op_m in _OP_EXPR_RE.finditer(raw):
         norm_expr = re.sub(r"\s+", " ", op_m.group(0).replace("−", "-")).strip()
@@ -725,33 +751,10 @@ def _exact_numeric_lookup_supported(
         for p in candidate.passages
         if p.role == "parent_section" and (part.citation.page is None or p.citation.page == part.citation.page)
     )
-    substantive = [
-        t for t in req.terms
-        if not any(ch.isdigit() for ch in t)
-        and len(t) >= 2
-        and t not in _LOOKUP_IGNORE_TOKENS
-        and t not in _NL_STOP
-    ]
 
-    # 3. Table row locality & column order (supports both markdown '| ... |' tables
-    # and canonical serialized 'Headers: [...] / Row N: [...]' tables): every queried
-    # signed (num, unit) and row-specific label must appear in exact order within ONE single data row.
-    table_lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("|")]
-    data_rows = [ln for ln in table_lines if not re.fullmatch(r"[\|\s:-]+", ln)]
-    if data_rows:
-        header_low = normalized(data_rows[0])
-        body_rows = data_rows[1:] or data_rows
-        row_only_terms = [t for t in substantive if not _stem_match(t, header_low) and not (heading_ctx and _stem_match(t, heading_ctx))]
-        for row in body_rows:
-            row_low = normalized(row)
-            if (
-                _row_has_signed_nums(num_tokens, row)
-                and _ordered_subseq(num_unit_need, _extract_num_unit_pairs(row))
-                and all(_stem_match(t, row_low) for t in row_only_terms)
-            ):
-                return True
-        return False
-
+    # Canonical serialized 'Headers: [...] / Row N: [...]' tables run coordinate-bound
+    # verification directly so numeric year headers (e.g. 2024, 2025) are never mistaken
+    # for missing cell values by the generic flat-text multiset pre-check.
     canonical_rows = [ln.strip() for ln in text.splitlines() if _CANONICAL_ROW_PREFIX_RE.match(ln.strip())]
     if canonical_rows:
         header_line = ""
@@ -773,7 +776,39 @@ def _exact_numeric_lookup_supported(
             if row_cells is None:
                 continue
             if _header_to_cell_match(
-                raw, num_tokens, num_unit_need, substantive, req.terms, header_paths, row_cells, heading_ctx
+                raw, num_tokens, num_unit_need, req.terms, header_paths, row_cells, heading_ctx
+            ):
+                return True
+        return False
+
+    # 1. Exact multiset + ordered (signed_number, unit) subsequence check for non-canonical inputs.
+    if not _row_has_signed_nums(num_tokens, text):
+        return False
+    if not _ordered_subseq(num_unit_need, _extract_num_unit_pairs(text)):
+        return False
+
+    substantive = [
+        t for t in req.terms
+        if not any(ch.isdigit() for ch in t)
+        and len(t) >= 2
+        and t not in _LOOKUP_IGNORE_TOKENS
+        and t not in _NL_STOP
+    ]
+
+    # 2. Markdown table row locality & column order: every queried signed (num, unit)
+    # and row-specific label must appear in exact order within ONE single data row.
+    table_lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("|")]
+    data_rows = [ln for ln in table_lines if not re.fullmatch(r"[\|\s:-]+", ln)]
+    if data_rows:
+        header_low = normalized(data_rows[0])
+        body_rows = data_rows[1:] or data_rows
+        row_only_terms = [t for t in substantive if not _stem_match(t, header_low) and not (heading_ctx and _stem_match(t, heading_ctx))]
+        for row in body_rows:
+            row_low = normalized(row)
+            if (
+                _row_has_signed_nums(num_tokens, row)
+                and _ordered_subseq(num_unit_need, _extract_num_unit_pairs(row))
+                and all(_stem_match(t, row_low) for t in row_only_terms)
             ):
                 return True
         return False

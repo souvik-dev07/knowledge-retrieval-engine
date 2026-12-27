@@ -246,6 +246,82 @@ def test_canonical_table_multilevel_headers_and_ragged_rows():
     assert verify_claim(_req("r1", "Cloud FY24 100 FY25 140", ("cloud", "fy24", "fy25")), ragged_cand, "ws-1") is None
 
 
+def test_canonical_table_five_adversarial_integrity_controls():
+    # 1. Q3 query supported only by Q4 row with identical numeric values MUST be rejected.
+    q_block = {
+        "id": "tbl-q4",
+        "type": "table",
+        "status": "evidence",
+        "page": 1,
+        "grid_verified": True,
+        "headers": ["Period", "Revenue", "Margin"],
+        "rows": [["Q4", "160", "15%"]],
+    }
+    q_cand = _canonical_table_candidate(q_block)
+    assert verify_claim(_req("q1", "Q4 Revenue 160 Margin 15%", ("q4", "revenue", "margin")), q_cand, "ws-1") is not None
+    assert verify_claim(_req("q2", "Q3 Revenue 160 Margin 15%", ("q3", "revenue", "margin")), q_cand, "ws-1") is None
+
+    # 2. Value-first swapped header-value associations MUST be rejected just like label-first.
+    vf_block = {
+        "id": "tbl-vf",
+        "type": "table",
+        "status": "evidence",
+        "page": 1,
+        "grid_verified": True,
+        "headers": ["Segment", "FY24", "FY25"],
+        "rows": [["Cloud", "100", "140"]],
+    }
+    vf_cand = _canonical_table_candidate(vf_block)
+    assert verify_claim(_req("vf1", "Cloud 100 FY24 140 FY25", ("cloud", "fy24", "fy25")), vf_cand, "ws-1") is not None
+    assert verify_claim(_req("vf2", "Cloud 100 FY25 140 FY24", ("cloud", "fy25", "fy24")), vf_cand, "ws-1") is None
+
+    # 3. Numeric year headers (2024, 2025) are treated as column selectors, not missing cell values.
+    yr_block = {
+        "id": "tbl-yr",
+        "type": "table",
+        "status": "evidence",
+        "page": 1,
+        "grid_verified": True,
+        "headers": ["Region", "2024", "2025"],
+        "rows": [["North", "100", "140"]],
+    }
+    yr_cand = _canonical_table_candidate(yr_block)
+    assert verify_claim(_req("yr1", "North 2024 100 2025 140", ("north",)), yr_cand, "ws-1") is not None
+    assert verify_claim(_req("yr2", "North 2025 100 2024 140", ("north",)), yr_cand, "ws-1") is None
+
+    # 4. Multi-number uncertainty cell ('12.4 ± 0.3 ms') preserved; duplicate reuse rejected.
+    unc_block = {
+        "id": "tbl-unc",
+        "type": "table",
+        "status": "evidence",
+        "page": 1,
+        "grid_verified": True,
+        "headers": ["Sensor", "Latency", "Drift"],
+        "rows": [["Alpha", "12.4 ± 0.3 ms", "50"]],
+    }
+    unc_cand = _canonical_table_candidate(unc_block)
+    assert verify_claim(_req("u1", "Alpha Latency 12.4 ± 0.3 ms", ("alpha", "latency", "ms")), unc_cand, "ws-1") is not None
+    assert verify_claim(_req("u2", "Alpha Latency 12.4 0.3 ms", ("alpha", "latency", "ms")), unc_cand, "ws-1") is not None
+    assert verify_claim(_req("u3", "Alpha Drift 50 50", ("alpha", "drift")), unc_cand, "ws-1") is None
+
+    # 5. Rowspan + colspan multilevel header resolution.
+    span_block = {
+        "id": "tbl-span",
+        "type": "table",
+        "status": "evidence",
+        "page": 3,
+        "grid_verified": True,
+        "header_rows": [
+            [{"text": "Region", "rowspan": 2}, {"text": "Sales", "colspan": 2}],
+            [{"text": "FY24"}, {"text": "FY25"}],
+        ],
+        "rows": [["West", "210", "260"]],
+    }
+    span_cand = _canonical_table_candidate(span_block)
+    assert verify_claim(_req("s1", "West FY24 210 FY25 260", ("west", "fy24", "fy25")), span_cand, "ws-1") is not None
+    assert verify_claim(_req("s2", "West FY25 210 FY24 260", ("west", "fy25", "fy24")), span_cand, "ws-1") is None
+
+
 def test_embedding_builder_keeps_bound_caption_excluded_with_parent_figure():
     """Preserves Phase 2 contract: captions bound to an unverified figure remain excluded."""
     doc = {

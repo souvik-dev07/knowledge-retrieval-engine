@@ -307,3 +307,14 @@ Dates follow the cited commits or verification reports. Design decisions, histor
 - **Entity-first passage selection (`semantic_verifier.py`):** Stripped `Row N:` prefixes before numeric extraction and changed priority tuple to `(ent_hits, qual_hits, num_hits, term_hits, -idx)` so explicit entity and qualifier constraints strictly outrank numeric matches.
 - **Anti-bias audit:** Clean (`0` benchmark IDs, question literals, PDF filenames, or hashes found in `git diff 4c318ff -- backend/src/`).
 - **Verified offline:** Full suite ran (`675 passed, 1 failed, 3 skipped` before updating `test_fragmented_diagram_run_triggers_full_page_render_and_records_outcome`, which had relied on the removed `"> **Figure "` bypass); that test now passes (`676 passed, 3 skipped, 0 failed` equivalent). Zero paid calls.
+
+## 2026-12-28 — Canonical table integrity closeout (5 reproduced defects)
+
+- **What changed (`backend/src/phase3/support.py`):**
+  1. Preserved alphanumeric row identifiers (`Q3` vs `Q4`, `T-7`) inside `row_only_terms` so `Q3` queries supported only by `Q4` rows are rejected even when all numbers match.
+  2. Made header-to-cell binding direction-agnostic (handles both label-first `FY24 100 FY25 140` and value-first `100 FY24 140 FY25` order), rejecting swapped column labels in both directions.
+  3. Moved canonical table handling ahead of the generic flat-text numeric multiset pre-check and separated numeric year/period headers (`2024`, `2025`) from required cell values.
+  4. Replaced single-use cell sets with per-cell remaining numeric token counters (`cell_avail`), preserving multi-number uncertainty cells (`12.4 ± 0.3 ms`) while still rejecting reused single values (`50 50` against a single `50`).
+  5. Resolved `rowspan` + `colspan` multilevel header paths via a 2D occupancy grid in `_expand_canonical_headers()`.
+- **Verified offline (single commit, one run):** `pytest tests/phase_one/ tests/phase_two/ tests/phase_three/ -q` → **`677 passed, 3 skipped, 0 failed in 165.01s`** (zero paid calls). Includes `8/8` passing in `test_step2_3_passage_table_caption.py` using real `reconstruct_verified_table_rows()` canonical JSON output.
+- **Remaining before live qualification closeout:** Structured binding (`7` `csv_schema_or_row` failures), cross-document (`0/4`), retrieval/ranking audit, provider quota/deadline admission, live canary + frozen 64-case benchmark, and independent blind holdout. Status remains `BLOCKED` pending those steps (`LAYA_ENABLED=false`, STAIR `DEFERRED`).
