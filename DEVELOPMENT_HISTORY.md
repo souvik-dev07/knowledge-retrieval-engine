@@ -244,3 +244,14 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - `backend/tests/phase_three/test_semantic_verifier_reliability.py`: added wrong-row, wrong-column, and `build_phase3_retriever` pacing/retry wiring tests.
 - **Verified outcome:** Phase 3 offline suite **`154 passed, 0 failed`** (`4.85s`). Zero paid calls made.
 - **Next step:** Awaiting approval for call-ceiling extension (`500` → `1,000` calls, keeping `$0.10` USD ceiling and all `500` historical calls intact) before executing the paced 12-query canary and 64-case rerun.
+
+## 2026-12-27 — `4ab2332` failure audit, deterministic multi-numeric lookup, and 1.5s live pacing
+
+- **Audit:** Separated `4ab2332` failures using saved traces: `14/14` `exact_table_value` and `5/6` `formula` were already retrieved at rank `#1` (`ev_r=1`) and failed `budget_exceeded_query` after `ThrottlingException` retries burned the `calls=5` per-query cap.
+- **What changed:**
+  - `backend/src/phase3/support.py`: added `_exact_numeric_lookup_supported` for bare non-question multi-numeric lookups (`>=2` numeric tokens, exact boundary matching on 100% of numbers, all substantive tokens matched, strict negation-conflict rejection, `±` check). Eliminates unnecessary LLM calls on exact numeric table/formula lookups.
+  - `backend/src/api/boundary_adapters.py`: updated live defaults to `PHASE3_SEMANTIC_MIN_INTERVAL_S=1.5` and `PHASE3_SEMANTIC_MAX_THROTTLE_RETRIES=1` (`0.0` / `0` for injected doubles).
+- **Verified outcome (zero paid calls):**
+  - Offline 64-case deterministic replay: **`17 / 64` passed** (`0` false acceptances; `exact_table_value` `0/14 -> 3/14`, `formula` `0/6 -> 1/6`, `ambiguous` `1/4 -> 2/4`, `csv_schema_or_row` `5/12`, `unanswerable` `4/4`).
+  - Phase 3 offline suite: **`154 passed, 0 failed`** (`5.06s`).
+- **Status:** Stopped repeated full benchmark runs. Ready for a small paced smoke test / mixed canary before requesting the next 64-case benchmark approval.

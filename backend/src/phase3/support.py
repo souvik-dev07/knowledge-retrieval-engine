@@ -466,6 +466,56 @@ def _sentence_level_support(
     return None
 
 
+_NUMERIC_TOKEN_RE = re.compile(r"\b\d[\d,]*(?:\.\d+)?%?\b")
+_LOOKUP_IGNORE_TOKENS = frozenset({"table", "figure", "chart", "section", "appendix", "vs", "versus", "plus", "minus", "or", "and", "of", "the", "in", "for", "with"})
+
+
+def _exact_numeric_lookup_supported(
+    req: Requirement,
+    part: EvidencePassage,
+    candidate: HydratedEvidence,
+) -> bool:
+    """Strictly verify bare non-question multi-numeric lookups against a single canonical passage.
+
+    Requires >= 2 numeric tokens, exact boundary matches for 100% of numeric tokens,
+    and every substantive non-numeric token present in the passage or same-page heading context.
+    Never fires on NL questions or single-number guesses.
+    """
+    raw = req.text.strip()
+    if req.kind != "lookup" or raw.endswith("?") or _NL_PREFIX.match(raw):
+        return False
+    if any(t in _NEG_WORDS for t in req.terms) or any(t in _NEG_WORDS for t in req.qualifiers):
+        return False
+    num_tokens = _NUMERIC_TOKEN_RE.findall(raw)
+    if len(num_tokens) < 2:
+        return False
+    text = part.text
+    for tok in num_tokens:
+        pat = rf"(?<![\d.,]){re.escape(tok)}(?!\d|\.\d|,\d)"
+        if not re.search(pat, text):
+            return False
+    low_raw = raw.casefold()
+    text_low = normalized(text)
+    if re.search(r"\b(?:never|not|cannot|can't|does\s+not|doesn't|do\s+not|don't|is\s+not|are\s+not|without)\b", text_low):
+        return False
+    if ("plus minus" in low_raw or "plus or minus" in low_raw) and not re.search(r"(?:±|\+/-|plus\s+(?:or\s+)?minus)", text_low):
+        return False
+    heading_ctx = " ".join(
+        normalized(p.text)
+        for p in candidate.passages
+        if p.role == "parent_section" and (part.citation.page is None or p.citation.page == part.citation.page)
+    )
+    match_ctx = f"{text_low} {heading_ctx}" if heading_ctx else text_low
+    for term in req.terms:
+        if any(ch.isdigit() for ch in term):
+            continue
+        if len(term) < 2 or term in _LOOKUP_IGNORE_TOKENS or term in _NL_STOP:
+            continue
+        if not _stem_match(term, match_ctx):
+            return False
+    return True
+
+
 def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: str | None = None) -> HydratedEvidence | None:
     """Accept only an exact or bounded typed fact form. Related context is never a free standing claim."""
     if req.planning_reason:
@@ -518,6 +568,8 @@ def verify_claim(req: Requirement, candidate: HydratedEvidence, workspace_id: st
                 if (sent_part := _sentence_level_support(req, part, candidate, workspace_id)) is not None:
                     supports = True
                     selected_part = sent_part
+            if not supports and _exact_numeric_lookup_supported(req, part, candidate):
+                supports = True
         if supports:
             passages = (*related, selected_part)
             return candidate.model_copy(update={

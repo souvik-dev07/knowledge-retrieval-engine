@@ -94,3 +94,13 @@
 - **Schema-aware dataset keyword lookup:** `backend/src/phase3/structured_binding.py` now dynamically binds `"<dataset_id> <col1> <col2> ..."` against committed dataset schemas without hardcoding any dataset or column names.
 - **Offline tests:** Phase 3 **`154 passed, 0 failed`** (`4.85s`).
 - **Authorized ceiling extension proposal (awaiting approval):** Keep all `500` historical calls (`399` confirmed `$0.00938959` + `101` uncertain `$0.01678476` = `$0.02617435`) intact and extend global call ceiling from `500` → **`1,000`** calls while keeping **`$0.10` USD** hard ceiling.
+
+## `4ab2332` Failure-Bucket Audit & Deterministic Lookup Fix (Zero Paid Calls)
+
+- **Key audit finding:** In `4ab2332`, all `14/14` `exact_table_value` cases (`Q13`–`Q20`+), `5/6` `formula` cases, and `7/12` `narrative_paraphrase` cases hit **`ev_r=1`** (already retrieved at rank `#1`!) and failed with `budget_exceeded_query` because `ThrottlingException` retries burned the `calls=5` per-query cap.
+- **Fixes applied:**
+  - `backend/src/phase3/support.py`: added strict `_exact_numeric_lookup_supported` (bare non-question lookups with ≥2 numeric tokens, exact boundary match on 100% of numbers, all substantive tokens matched, strict negation conflict rejection, `±` check for `"plus minus"`). Zero LLM calls, zero false acceptances.
+  - `backend/src/api/boundary_adapters.py`: raised live default pacing to `PHASE3_SEMANTIC_MIN_INTERVAL_S=1.5` and `PHASE3_SEMANTIC_MAX_THROTTLE_RETRIES=1` (keeping `0.0` / `0` for injected test doubles).
+- **Verified offline results (zero paid calls):**
+  - Offline 64-case deterministic replay (no Titan, no LLM verifier): **`17 / 64` passed** (`exact_table_value: 0 -> 3`, `formula: 0 -> 1`, `ambiguous: 1 -> 2`, `csv_schema_or_row: 5/12`, `unanswerable: 4/4`, **`0` false acceptances**).
+  - Phase 3 offline suite: **`154 passed, 0 failed`** (`5.06s`).
