@@ -273,3 +273,11 @@ Dates follow the cited commits or verification reports. Design decisions, histor
   - `backend/src/phase3/structured_binding.py`: required unique `(document, sheet)` resolution for schema-aware keyword lookup; raises `ambiguous_structured_source` or `ambiguous_structured_sheet` when multiple match.
   - Added `backend/tests/phase_three/test_evidence_integrity_p0.py` (`8/8` passing).
 - **Verified outcome:** Phase 3 offline suite **`162 passed, 0 failed`** (`4.98s`). Zero paid calls made.
+
+## 2026-12-27 — Ordered `(number, unit)` matching, variable formula ops, and uncertainty symbol enforcement (after `9f2f95a`)
+
+- **Reproduced & fixed** in `backend/tests/phase_three/test_evidence_integrity_p0.py` (`4 failed, 9 passed` before fix -> **`13/13` passed** after fix):
+  - Swapped columns within same table row, swapped narrative numeric associations, physical unit mismatches (`psi` vs `bar`, `s` vs `ms`), missing uncertainty symbols (`±` / `plus minus`), and defense-in-depth variable formula operator reversal (`W mod i`, `y - x = 10`).
+- **What changed:** `backend/src/phase3/support.py` added `_NUM_WITH_UNIT_RE`, `_extract_num_unit_pairs`, `_ordered_subseq`, explicit `±` check in `_exact_numeric_lookup_supported`, and extended `_OP_EXPR_RE` to variable/modulo operands.
+- **Verified outcome:** Phase 3 offline suite **`167 passed, 0 failed`** (`5.25s`). Zero paid calls made.
+- **Ledger status:** `38` calls remaining (`962 / 1,000`), `$0.044373` remaining (`$0.055627 / $0.10`). Awaiting approval for call-ceiling extension (`1,000` → `1,400` calls, keeping `$0.10` USD hard ceiling intact) before live 12-query canary + 64-case benchmark.

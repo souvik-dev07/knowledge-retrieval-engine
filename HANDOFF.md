@@ -127,3 +127,14 @@
   7. Ambiguous dataset sheet silently picked first sheet — fixed in `structured_binding.py` to raise `_BindingError("ambiguous_structured_sheet" | "ambiguous_structured_source")` whenever >1 match exists.
 - **Offline verification:** Phase 3 **`162 passed, 0 failed`** (`4.98s`). Zero paid calls made.
 - **Status:** Historical `23/64` baseline (`8f2be08`), ledgers, and frozen scorer preserved intact. `LAYA` OFF, `STAIR` `DEFERRED`.
+
+## P0 Ordered `(number, unit)` & Formula/Uncertainty Hardening (after `9f2f95a`)
+
+- **Reproduced & fixed 4 more P0 false acceptances** (+ confirmed variable formula reversal already rejected):
+  - Swapped columns within same table row (`Base 1,500 1,200 140`) — rejected via ordered subsequence `_ordered_subseq`.
+  - Swapped narrative numeric associations (`Node alpha 20 node beta 10`) — rejected via ordered `(number, unit)` subsequence.
+  - Physical unit mismatches (`40 psi` vs `40 bar`, `250 s` vs `250 ms`) — rejected via `_NUM_WITH_UNIT_RE`.
+  - Missing uncertainty symbols (`6.84 ± 0.07` / `plus minus` vs `6.84 and 0.07`) — rejected via explicit `±` / `+/-` / `plus minus` presence check.
+  - Variable-based formula operator reversal (`W mod i`, `y - x = 10`) — hardened `_OP_EXPR_RE` for both numeric and variable operands.
+- **Offline verification:** Phase 3 **`167 passed, 0 failed`** (`5.25s`, all `13/13` P0 controls green).
+- **Cumulative ledger remaining:** **`38 / 1,000` calls**, `103,783 / 250,000` output tokens, **`$0.044373 / $0.10` USD**. Extension approval required before next live canary + 64-case benchmark.

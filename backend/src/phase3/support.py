@@ -469,8 +469,21 @@ def _sentence_level_support(
 from collections import Counter
 
 _SIGNED_NUM_RE = re.compile(r"(?<![A-Za-z0-9.,])[-+]?\d[\d,]*(?:\.\d+)?%?(?!\d|\.\d|,\d)")
-_OP_EXPR_RE = re.compile(r"(?<![\d.])[-+]?\d[\d,]*(?:\.\d+)?%?\s*[-+−/*=]\s*[-+]?\d[\d,]*(?:\.\d+)?%?")
+_NUM_WITH_UNIT_RE = re.compile(
+    r"(?<![A-Za-z0-9.,])([-+]?\d[\d,]*(?:\.\d+)?%?)(?:\s*(bar|psi|pa|kpa|mpa|ms|sec|seconds|min|minutes|hr|hrs|hours|kg|mg|kw|mw|hz|khz|mhz|ghz|cm|mm|km|ml|kb|mb|gb|tb|s|g|w|v|a|m|l|k))?(?![A-Za-z0-9.])",
+    re.IGNORECASE,
+)
+_OP_EXPR_RE = re.compile(
+    r"(?<![\w.])(?:[-+]?\d[\d,]*(?:\.\d+)?%?|[A-Za-z][A-Za-z0-9_.]*)\s*(?:[-+−/*=]|\bmod\b)\s*(?:[-+]?\d[\d,]*(?:\.\d+)?%?|[A-Za-z][A-Za-z0-9_.]*)",
+    re.IGNORECASE,
+)
 _LOOKUP_IGNORE_TOKENS = frozenset({"table", "figure", "chart", "section", "appendix", "vs", "versus", "plus", "minus", "or", "and", "of", "the", "in", "for", "with"})
+
+
+def _ordered_subseq(need: list[tuple[str, str]], have: list[tuple[str, str]]) -> bool:
+    """Return True iff every (signed_number, unit) pair appears in exact order in have."""
+    it = iter(have)
+    return all(item in it for item in need)
 
 
 def _row_has_signed_nums(raw_nums: list[str], target_text: str) -> bool:
@@ -483,6 +496,10 @@ def _row_has_signed_nums(raw_nums: list[str], target_text: str) -> bool:
     return all(have[k] >= v for k, v in need.items())
 
 
+def _extract_num_unit_pairs(text: str) -> list[tuple[str, str]]:
+    return [(m.group(1), (m.group(2) or "").casefold()) for m in _NUM_WITH_UNIT_RE.finditer(text)]
+
+
 def _exact_numeric_lookup_supported(
     req: Requirement,
     part: EvidencePassage,
@@ -490,8 +507,9 @@ def _exact_numeric_lookup_supported(
 ) -> bool:
     """Strictly verify bare non-question multi-numeric lookups with typed row/sign/unit/order checks.
 
-    Never accepts bag-of-numbers co-occurrence across table rows, sign changes,
-    percentage removal, operator reversals, or reused duplicate numeric values.
+    Never accepts bag-of-numbers co-occurrence across table rows, swapped columns,
+    swapped narrative numeric associations, sign changes, unit/percentage mismatches,
+    operator reversals, missing uncertainty symbols, or reused duplicate numeric values.
     """
     raw = req.text.strip()
     if req.kind != "lookup" or raw.endswith("?") or _NL_PREFIX.match(raw):
@@ -501,23 +519,28 @@ def _exact_numeric_lookup_supported(
     num_tokens = _SIGNED_NUM_RE.findall(raw)
     if len(num_tokens) < 2:
         return False
+    num_unit_need = _extract_num_unit_pairs(raw)
     text = part.text
     text_low = normalized(text)
     if re.search(r"\b(?:never|not|cannot|can't|does\s+not|doesn't|do\s+not|don't|is\s+not|are\s+not|without)\b", text_low):
         return False
     low_raw = raw.casefold()
-    if ("plus minus" in low_raw or "plus or minus" in low_raw) and not re.search(r"(?:±|\+/-|plus\s+(?:or\s+)?minus)", text_low):
+    if ("±" in raw or "+/-" in raw or "plus minus" in low_raw or "plus or minus" in low_raw) and not re.search(
+        r"(?:±|\+/-|plus\s+(?:or\s+)?minus)", text_low
+    ):
         return False
 
-    # 1. Exact multiset containment over signed numeric tokens (preserves '-', '+', '%').
+    # 1. Exact multiset + ordered (signed_number, unit) subsequence check.
     if not _row_has_signed_nums(num_tokens, text):
         return False
+    if not _ordered_subseq(num_unit_need, _extract_num_unit_pairs(text)):
+        return False
 
-    # 2. Exact ordered operator expression check (blocks '20 - 50' vs '50 - 20').
+    # 2. Exact ordered operator expression check (numeric & variable: '20 - 50', 'W mod i', 'y - x').
+    norm_target_ops = re.sub(r"\s+", " ", text.replace("−", "-"))
     for op_m in _OP_EXPR_RE.finditer(raw):
         norm_expr = re.sub(r"\s+", " ", op_m.group(0).replace("−", "-")).strip()
-        norm_target = re.sub(r"\s+", " ", text.replace("−", "-"))
-        if norm_expr not in norm_target:
+        if norm_expr not in norm_target_ops:
             return False
 
     heading_ctx = " ".join(
@@ -533,18 +556,21 @@ def _exact_numeric_lookup_supported(
         and t not in _NL_STOP
     ]
 
-    # 3. Markdown table row locality: every queried number/label must match within a single row
-    # (never borrowing values from a sibling row or swapping row associations).
+    # 3. Markdown table row locality & column order: every queried signed (num, unit)
+    # and row-specific label must appear in exact order within ONE single data row.
     table_lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("|")]
     data_rows = [ln for ln in table_lines if not re.fullmatch(r"[\|\s:-]+", ln)]
     if data_rows:
         header_low = normalized(data_rows[0])
         body_rows = data_rows[1:] or data_rows
         row_only_terms = [t for t in substantive if not _stem_match(t, header_low) and not (heading_ctx and _stem_match(t, heading_ctx))]
-        # Single-row fast path: one row contains all exact signed numbers + all row-specific terms.
         for row in body_rows:
             row_low = normalized(row)
-            if _row_has_signed_nums(num_tokens, row) and all(_stem_match(t, row_low) for t in row_only_terms):
+            if (
+                _row_has_signed_nums(num_tokens, row)
+                and _ordered_subseq(num_unit_need, _extract_num_unit_pairs(row))
+                and all(_stem_match(t, row_low) for t in row_only_terms)
+            ):
                 return True
         return False
 

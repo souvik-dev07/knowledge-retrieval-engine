@@ -100,3 +100,39 @@ def test_p0_structured_binding_rejects_ambiguous_sheets():
     doc = SimpleNamespace(filename="corp_ledger.xlsx", dataset=SimpleNamespace(artifact_id="art-1"), sheets=(sheet1, sheet2))
     with pytest.raises(_BindingError, match="ambiguous_structured_sheet"):
         _bind_single("corp_ledger Code Amount", "req-1", ((ptr, doc),), None, False)  # type: ignore[arg-type]
+
+
+def test_p0_rejects_variable_formula_operator_reversal():
+    txt = "Slot mapping position i mod W and offset x - y = 10."
+    req1 = decompose_query("Slot mapping position W mod i and offset 10").requirements[0]
+    req2 = decompose_query("Slot mapping position i mod W and offset y - x = 10").requirements[0]
+    assert verify_claim(req1, _cand(txt), "ws_1") is None
+    assert verify_claim(req2, _cand(txt), "ws_1") is None
+
+
+def test_p0_rejects_swapped_columns_within_same_table_row():
+    tbl = "| Tier | Min | Max | Tax |\n| --- | --- | --- | --- |\n| Base | 1,200 | 1,500 | 140 |"
+    req = decompose_query("Base 1,500 1,200 140").requirements[0]
+    assert verify_claim(req, _cand(tbl, ev_type=EvidenceType.TABLE), "ws_1") is None
+
+
+def test_p0_rejects_swapped_narrative_numeric_associations():
+    txt = "Node alpha 10 and node beta 20."
+    req = decompose_query("Node alpha 20 node beta 10").requirements[0]
+    assert verify_claim(req, _cand(txt), "ws_1") is None
+
+
+def test_p0_rejects_physical_unit_mismatch():
+    txt = "Pump pressure 40 bar and delay 250 ms."
+    req_unit_swap = decompose_query("Pump pressure 40 psi and delay 250 ms").requirements[0]
+    req_unit_drop = decompose_query("Pump pressure 40 bar and delay 250 s").requirements[0]
+    assert verify_claim(req_unit_swap, _cand(txt), "ws_1") is None
+    assert verify_claim(req_unit_drop, _cand(txt), "ws_1") is None
+
+
+def test_p0_rejects_missing_uncertainty_symbol():
+    txt = "Score 6.84 and count 0.07."
+    req_sym = decompose_query("Score 6.84 ± 0.07").requirements[0]
+    req_words = decompose_query("Score 6.84 plus minus 0.07").requirements[0]
+    assert verify_claim(req_sym, _cand(txt), "ws_1") is None
+    assert verify_claim(req_words, _cand(txt), "ws_1") is None
