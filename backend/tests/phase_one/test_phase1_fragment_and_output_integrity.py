@@ -136,6 +136,7 @@ def test_fragment_batch_falls_back_to_full_page_when_any_bbox_missing(tmp_path: 
     assert batch.paths["fragment-10"] == "full_page"
 
 
+@pytest.mark.parametrize("prefix", ["", "> **Figure "])
 @pytest.mark.parametrize(
     "frag_lines,replacement,expected_reason",
     [
@@ -159,12 +160,17 @@ def test_fragment_batch_falls_back_to_full_page_when_any_bbox_missing(tmp_path: 
             "Limit x>5 bar foo for all new bank runs now",
             "comparison_operator_mismatch",
         ),
+        (
+            ["Rates", "did", "not", "rise", "today", "here", "for", "all", "new", "bank"],
+            "Rates did rise today here for all new bank",
+            "unsupported_negation_change",
+        ),
     ],
 )
 def test_fragment_key_value_rejects_semantic_and_numeric_tampering_in_pdfrepair(
-    tmp_path, frag_lines, replacement, expected_reason
+    tmp_path, prefix, frag_lines, replacement, expected_reason
 ):
-    """PDFRepair.repair() must reject tampered fragment- key_value patches without bypass."""
+    """PDFRepair.repair() must reject all 5 tampering cases with and without '> **Figure ' prefix."""
     import json
     from aws.bedrock import BedrockClient
     from phase1.repair.service import PDFRepair
@@ -184,6 +190,7 @@ def test_fragment_key_value_rejects_semantic_and_numeric_tampering_in_pdfrepair(
     )
 
     called = []
+    tampered = f"{prefix}{replacement} end row"
 
     class Runtime:
         def converse(self, **kwargs):
@@ -194,7 +201,7 @@ def test_fragment_key_value_rejects_semantic_and_numeric_tampering_in_pdfrepair(
                 "patches": [{
                     "status": "repaired",
                     "target_id": frag["target_id"],
-                    "replacement": replacement + " end row",
+                    "replacement": tampered,
                 }]
             }))
 
@@ -206,6 +213,6 @@ def test_fragment_key_value_rejects_semantic_and_numeric_tampering_in_pdfrepair(
         stubbed=True,
     )
     assert called, "Expected fragment target to be dispatched to PDFRepair"
-    assert (replacement + " end row") not in res.markdown
+    assert tampered not in res.markdown
     assert any(o["outcome"] == "rejected" and o["target_id"].startswith("fragment-") for o in res.target_outcomes)
     assert any(i.reason == expected_reason for i in res.unresolved)

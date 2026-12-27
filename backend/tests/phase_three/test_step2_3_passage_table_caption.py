@@ -1,4 +1,4 @@
-"""Regression tests for STEP 2B (passage loss), STEP 2C (typed table contract), and STEP 3 (caption preservation)."""
+"""Regression tests for typed table coordinate binding, entity-first passage selection, and Phase 2 caption contract."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from hashlib import sha256
 
 from phase2.embedding.preparation.builder import build_embedding_inputs
 from phase3.contracts import CitationRef, EvidencePassage, EvidenceType, HydratedEvidence
+from phase3.hydration import reconstruct_verified_table_rows
 from phase3.planner import Requirement
 from phase3.semantic_verifier import (
     BoundedSemanticVerifier,
@@ -40,66 +41,109 @@ def _passage(text: str, *, page: int = 1, block_id: str = "blk-1", row_index: in
     return EvidencePassage(text=text, role="primary", grid_verified=True, citation=CitationRef(citation_id=cit_id, **loc))
 
 
-def _table_candidate(rows: list[str]) -> HydratedEvidence:
-    passages = tuple(_passage(r, block_id="tbl-1", row_index=i) for i, r in enumerate(rows, 1))
+def _canonical_table_candidate(block_dict: dict, filename: str = "report.pdf", caption: str | None = None) -> HydratedEvidence:
+    rows = reconstruct_verified_table_rows(block_dict, filename, caption)
+    assert rows, "Expected reconstruct_verified_table_rows to emit at least one row"
+    passages = tuple(_passage(txt, page=pg, block_id=str(block_dict["id"]), row_index=rn) for rn, pg, _, txt in rows)
     return HydratedEvidence(
         requirement_id="r1",
         document_id="doc-synth",
-        evidence_id="tbl-1",
+        evidence_id=str(block_dict["id"]),
         input_id="in-1",
         evidence_type=EvidenceType.TABLE,
-        pages=(1,),
-        section_path=("Results",),
-        text="\n".join(rows),
+        pages=tuple(sorted({p.citation.page for p in passages if p.citation.page is not None})),
+        section_path=("Metrics",),
+        text="\n".join(p.text for p in passages),
         citations=tuple(p.citation for p in passages),
         hydrated_from=("canonical_hit",),
         passages=passages,
     )
 
 
+def _req(rid: str, text: str, terms: tuple[str, ...], *, intent: str = "lookup", entity_constraints: tuple[str, ...] = ()) -> Requirement:
+    return Requirement(
+        id=rid,
+        text=text,
+        offset_start=0,
+        offset_end=len(text),
+        kind="lookup",
+        route="bm25",
+        terms=terms,
+        intent=intent,
+        entity_constraints=entity_constraints,
+    )
+
+
 def test_table_header_text_supports_canonical_and_markdown():
-    assert _table_header_text("Headers: ['Model', 'Score']\nRow 1: ['Alpha', '88.5']") == "Headers: ['Model', 'Score']"
-    assert _table_header_text("Row 2: ['Beta', '91.2']") == ""
+    assert _table_header_text('Headers: ["Model","Score"]\nRow 1: ["Alpha","88.5"]') == 'Headers: ["Model","Score"]'
+    assert _table_header_text('Row 2: ["Beta","91.2"]') == ""
     assert _table_header_text("| Model | Score |\n| --- | --- |\n| Alpha | 88.5 |") == "| Model | Score |"
 
 
-def test_select_primary_passage_picks_second_or_later_row_with_header():
-    cand = _table_candidate([
-        "Headers: ['Quarter', 'Output', 'Margin']\nRow 1: ['Q1', '120', '11%']",
-        "Row 2: ['Q2', '145', '13%']",
-        "Row 3: ['Q3', '160', '15%']",
-    ])
-    req = Requirement(
-        id="r1",
-        text="What was Q3 Output and Margin?",
-        offset_start=0,
-        offset_end=29,
-        kind="lookup",
-        route="bm25",
-        terms=("q3", "output", "margin"),
-        intent="numeric",
-    )
-    selected, hdr = _select_primary_passage(req, cand)
+def test_select_primary_passage_picks_later_row_and_ignores_row_metadata():
+    block = {
+        "id": "tbl-q",
+        "type": "table",
+        "status": "evidence",
+        "page": 1,
+        "grid_verified": True,
+        "headers": ["Quarter", "Output", "Margin"],
+        "rows": [
+            ["Q1", "120", "11%"],
+            ["Q2", "145", "13%"],
+            ["Q3", "160", "15%"],
+        ],
+    }
+    cand = _canonical_table_candidate(block)
+    selected, hdr = _select_primary_passage(_req("r1", "What was Q3 Output and Margin?", ("q3", "output", "margin"), intent="numeric"), cand)
     assert selected is not None
     assert "Q3" in selected.text and "160" in selected.text
-    assert hdr == "Headers: ['Quarter', 'Output', 'Margin']"
+    assert hdr.startswith("Headers:")
+
+    # 'Row 2:' metadata number must NOT override explicit entity constraint 'Q3'.
+    selected_ent, _ = _select_primary_passage(
+        _req("r2", "Q3 value 2", ("q3", "value"), intent="numeric", entity_constraints=("Q3",)),
+        cand,
+    )
+    assert selected_ent is not None
+    assert "Q3" in selected_ent.text
+
+
+def test_select_primary_passage_entity_strictly_outranks_numeric_match():
+    cand = HydratedEvidence(
+        requirement_id="r1",
+        document_id="doc-synth",
+        evidence_id="nar-1",
+        input_id="in-1",
+        evidence_type=EvidenceType.NARRATIVE,
+        pages=(1,),
+        section_path=("Overview",),
+        text="...",
+        citations=(),
+        hydrated_from=("canonical_hit",),
+        passages=(
+            _passage("Alpha recorded 50 units and 99% uptime in 2024.", block_id="p1"),
+            _passage("Beta recorded 12 units in 2024.", block_id="p2"),
+        ),
+    )
+    req = _req("r1", "Beta 50 99% units", ("beta", "units"), intent="numeric", entity_constraints=("Beta",))
+    selected, _ = _select_primary_passage(req, cand)
+    assert selected is not None
+    assert "Beta" in selected.text and "Alpha" not in selected.text
 
 
 def test_semantic_verifier_uses_later_passage_and_header_without_merging_rows():
-    cand = _table_candidate([
-        "Headers: ['Plant', 'Units']\nRow 1: ['North', '400']",
-        "Row 2: ['South', '725']",
-    ])
-    req = Requirement(
-        id="r1",
-        text="How many Units did South produce?",
-        offset_start=0,
-        offset_end=33,
-        kind="lookup",
-        route="bm25",
-        terms=("south", "units"),
-        intent="numeric",
-    )
+    block = {
+        "id": "tbl-units",
+        "type": "table",
+        "status": "evidence",
+        "page": 1,
+        "grid_verified": True,
+        "headers": ["Plant", "Units"],
+        "rows": [["North", "400"], ["South", "725"]],
+    }
+    cand = _canonical_table_candidate(block)
+    req = _req("r1", "How many Units did South produce?", ("south", "units"), intent="numeric")
     seen_evidence: list[str] = []
 
     class FakeClient:
@@ -110,7 +154,7 @@ def test_semantic_verifier_uses_later_passage_and_header_without_merging_rows():
             return SemanticProviderResult(
                 payload={
                     "verdict": "supported",
-                    "supporting_span": "Row 2: ['South', '725']",
+                    "supporting_span": 'Row 2: ["South","725"]',
                     "claimed_entity": "South",
                     "claimed_predicate": "produce",
                     "polarity": "affirmative",
@@ -123,45 +167,83 @@ def test_semantic_verifier_uses_later_passage_and_header_without_merging_rows():
 
     from aws.payroll import UsageLedger
 
-    ledger = UsageLedger()
-    verifier = BoundedSemanticVerifier(FakeClient(), ledger=ledger)
+    verifier = BoundedSemanticVerifier(FakeClient(), ledger=UsageLedger())
     ev, verdict = verifier.verify(req, cand, "ws-1")
     assert verdict == "supported"
     assert ev is not None
     assert len(seen_evidence) == 1
-    assert "Headers: ['Plant', 'Units']" in seen_evidence[0]
-    assert "Row 2: ['South', '725']" in seen_evidence[0]
+    assert "Headers:" in seen_evidence[0]
+    assert 'Row 2: ["South","725"]' in seen_evidence[0]
     assert "North" not in seen_evidence[0]
 
 
-def test_verify_claim_canonical_table_accepts_matching_row_and_rejects_cross_row():
-    cand = _table_candidate([
-        "Headers: ['Metric', '2024', '2025']\nRow 1: ['Latency', '12 ms', '9 ms']",
-        "Row 2: ['Throughput', '300 rps', '450 rps']",
-    ])
-    ok_req = Requirement(
-        id="r-ok",
-        text="Throughput 300 rps 450 rps",
-        offset_start=0,
-        offset_end=26,
-        kind="lookup",
-        route="bm25",
-        terms=("throughput", "300", "rps", "450"),
-        intent="lookup",
-    )
-    assert verify_claim(ok_req, cand, "ws-1") is not None
+def test_canonical_table_header_to_cell_binding_positive_and_adversarial():
+    block = {
+        "id": "tbl-perf",
+        "type": "table",
+        "status": "evidence",
+        "page": 1,
+        "grid_verified": True,
+        "headers": ["Metric", "Output", "Margin"],
+        "rows": [
+            ["Latency", "12 ms", "9%"],
+            ["Throughput", "300 rps", "15%"],
+        ],
+    }
+    cand = _canonical_table_candidate(block)
 
-    bad_req = Requirement(
-        id="r-bad",
-        text="Throughput 12 ms 450 rps",
-        offset_start=0,
-        offset_end=24,
-        kind="lookup",
-        route="bm25",
-        terms=("throughput", "12", "ms", "450", "rps"),
-        intent="lookup",
-    )
-    assert verify_claim(bad_req, cand, "ws-1") is None
+    # Positive: exact row + exact header-to-cell pairs.
+    assert verify_claim(_req("p1", "Throughput Output 300 rps Margin 15%", ("throughput", "output", "margin", "rps")), cand, "ws-1") is not None
+
+    # Adversarial 1: swapped column labels even though numeric order ['300 rps', '15%'] matches!
+    assert verify_claim(_req("a1", "Throughput Margin 300 rps Output 15%", ("throughput", "margin", "output", "rps")), cand, "ws-1") is None
+
+    # Adversarial 2: serialization metadata 'Row 2' must NEVER match as source data.
+    assert verify_claim(_req("a2", "Throughput 2 300 rps", ("throughput", "rps")), cand, "ws-1") is None
+
+    # Adversarial 3: cross-row mixing (12 ms from Row 1 + 15% from Row 2).
+    assert verify_claim(_req("a3", "Throughput 12 ms 15%", ("throughput", "ms")), cand, "ws-1") is None
+
+    # Adversarial 4: unit mismatch (300 ms instead of 300 rps).
+    assert verify_claim(_req("a4", "Throughput Output 300 ms Margin 15%", ("throughput", "output", "margin", "ms")), cand, "ws-1") is None
+
+
+def test_canonical_table_multilevel_headers_and_ragged_rows():
+    multi_hdr_block = {
+        "id": "tbl-multi",
+        "type": "table",
+        "status": "evidence",
+        "page": 2,
+        "grid_verified": True,
+        "header_rows": [
+            [{"text": "Segment"}, {"text": "Revenue", "colspan": 2}],
+            [{"text": ""}, {"text": "FY24"}, {"text": "FY25"}],
+        ],
+        "rows": [
+            ["Cloud", "100", "140"],
+            ["Edge", "50", "50"],
+        ],
+    }
+    cand = _canonical_table_candidate(multi_hdr_block)
+    # Positive multilevel header match.
+    assert verify_claim(_req("m1", "Cloud FY24 100 FY25 140", ("cloud", "fy24", "fy25")), cand, "ws-1") is not None
+    # Swapped FY24/FY25 rejected.
+    assert verify_claim(_req("m2", "Cloud FY25 100 FY24 140", ("cloud", "fy25", "fy24")), cand, "ws-1") is None
+    # Repeated values on Edge: exact matching still succeeds.
+    assert verify_claim(_req("m3", "Edge FY24 50 FY25 50", ("edge", "fy24", "fy25")), cand, "ws-1") is not None
+
+    # Ragged/missing cell fails closed when header label is queried.
+    ragged_block = {
+        "id": "tbl-rag",
+        "type": "table",
+        "status": "evidence",
+        "page": 2,
+        "grid_verified": True,
+        "headers": ["Segment", "FY24", "FY25"],
+        "rows": [["Cloud", "100"]],
+    }
+    ragged_cand = _canonical_table_candidate(ragged_block)
+    assert verify_claim(_req("r1", "Cloud FY24 100 FY25 140", ("cloud", "fy24", "fy25")), ragged_cand, "ws-1") is None
 
 
 def test_embedding_builder_keeps_bound_caption_excluded_with_parent_figure():

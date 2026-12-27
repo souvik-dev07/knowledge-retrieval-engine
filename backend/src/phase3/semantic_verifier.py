@@ -85,18 +85,22 @@ def _select_primary_passage(
     best_idx = 0
     best_score: tuple[int, int, int, int, int] = (-1, -1, -1, -1, 0)
     for idx, p in enumerate(primaries):
-        # Score only the row/body text (strip shared 'Headers:' prefix) so Row 1 never
-        # wins solely because the table header line is attached to it.
-        body_text = "\n".join(
-            ln for ln in p.text.splitlines() if not ln.strip().startswith("Headers:")
-        ) or p.text
+        # Strip shared 'Headers:' prefix AND serialization 'Row N:' metadata so Row 1
+        # never wins via headers and 'Row 2:' never inflates numeric match scores.
+        body_lines = [
+            re.sub(r"^Row\s+\d+:\s*", "", ln)
+            for ln in p.text.splitlines()
+            if not ln.strip().startswith("Headers:")
+        ]
+        body_text = "\n".join(body_lines).strip() or p.text
         p_low = normalized(body_text)
         p_nums = set(re.findall(r"(?<![A-Za-z0-9])[+−-]?\d+(?:\.\d+)?%?", body_text))
-        num_hits = sum(1 for n in req_nums if n in p_nums)
         ent_hits = sum(1 for e in req_entities if _entity_present(e, p_low))
         qual_hits = sum(1 for q in req.qualifiers if _qualifier_present(q, p_low))
+        num_hits = sum(1 for n in req_nums if n in p_nums)
         term_hits = sum(1 for t in substantive if _stem_match(t, p_low))
-        score = (num_hits, ent_hits, qual_hits, term_hits, -idx)
+        # Explicit entity and qualifier constraints strictly outrank numeric matches.
+        score = (ent_hits, qual_hits, num_hits, term_hits, -idx)
         if score > best_score:
             best_score = score
             best_idx = idx

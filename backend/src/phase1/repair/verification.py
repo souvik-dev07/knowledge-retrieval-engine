@@ -122,10 +122,12 @@ def verify_source_patch(
             return False, "formula_operator_or_operand_mismatch"
         return True, None
 
+    # Figure-description exception MUST come strictly from trusted source-layout metadata
+    # (plan.fragment_figures via review.py), never from model-generated text prefixes.
     is_fig_desc = (
         patch.kind == "key_value"
         and expected_target_id.startswith("fragment-")
-        and (is_figure_fragment or patch.replacement.lstrip().startswith("> **Figure "))
+        and is_figure_fragment
     )
 
     if patch.kind in ("paragraph", "heading", "key_value") and original.strip() and not is_fig_desc:

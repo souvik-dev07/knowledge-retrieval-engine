@@ -119,7 +119,7 @@ def test_fragmented_diagram_run_triggers_full_page_render_and_records_outcome(tm
                 "patches": [{
                     "status": "repaired",
                     "target_id": frag["target_id"],
-                    "replacement": "> **Figure diagram labels:** Attention heads <EOS> <pad> Law.",
+                    "replacement": " ".join(frag_lines.splitlines()),
                 }]
             }))
 
@@ -130,7 +130,7 @@ def test_fragmented_diagram_run_triggers_full_page_render_and_records_outcome(tm
         source_version="v1",
         stubbed=True,
     )
-    assert "> **Figure diagram labels:**" in res.markdown
+    assert " ".join(frag_lines.splitlines()) in res.markdown
     assert any(o["outcome"] == "accepted" and o["target_id"].startswith("fragment-") for o in res.target_outcomes)
     assert res.telemetry is not None and res.telemetry.pages_rendered == 1
 
@@ -192,7 +192,7 @@ def test_multiple_fragments_on_one_page_batch_into_single_image_call(tmp_path):
                 {
                     "status": "repaired",
                     "target_id": f["target_id"],
-                    "replacement": f"> **Figure labels ({f['target_id']}):** {f['suspect_text'].splitlines()[0]}",
+                    "replacement": " ".join(f["suspect_text"].split()),
                 }
                 for f in meta["fragments"]
             ]
@@ -206,7 +206,8 @@ def test_multiple_fragments_on_one_page_batch_into_single_image_call(tmp_path):
         stubbed=True,
     )
     assert len(calls) == 1
-    assert "> **Figure labels (" in res.markdown
+    assert " ".join(frag1.splitlines()) in res.markdown
+    assert " ".join(frag2.splitlines()) in res.markdown
     assert res.telemetry is not None and res.telemetry.calls_attempted == 1
     assert res.telemetry.pages_rendered == 1
 
@@ -268,7 +269,7 @@ def test_repeated_diagram_headings_route_fragments_to_their_own_pdf_pages(tmp_pa
             seen[meta["page"]] = [fragment["suspect_text"] for fragment in meta["fragments"]]
             return _bedrock_ok(json.dumps({"patches": [
                 {"status": "repaired", "target_id": fragment["target_id"],
-                 "replacement": "> **Figure description:** Colored lines connect the attention heads across the diagram."}
+                 "replacement": " ".join(fragment["suspect_text"].split())}
                 for fragment in meta["fragments"]
             ]}))
 
@@ -279,7 +280,9 @@ def test_repeated_diagram_headings_route_fragments_to_their_own_pdf_pages(tmp_pa
     )
 
     assert seen == expected
-    assert result.markdown.count("Colored lines connect the attention heads across the diagram.") == 4
+    for page, panels in expected.items():
+        for panel in panels:
+            assert " ".join(panel.split()) in result.markdown
     assert "\nattention\n" not in result.markdown
     assert "\nheads\n" not in result.markdown
     assert "\n-\n" not in result.markdown
