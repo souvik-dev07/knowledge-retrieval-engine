@@ -1,3 +1,4 @@
+from src.api.kre5_mode import kre5_enabled
 from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, UploadFile, status
 from modules.documents.documents_service import documents_service
@@ -22,10 +23,12 @@ async def upload_workspace_documents_endpoint(
         except ValueError:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
 
+    import os
     return await documents_service.upload_workspace_documents(
         workspace_id=workspace_id,
         background_tasks=background_tasks,
         files=files,
+        **({"auth_context":auth_context} if kre5_enabled() else {}),
     )
 
 
@@ -39,6 +42,8 @@ async def ingest(
     Validates bearer token when authorization is provided or when auth is strictly required.
     """
     import os
+    if kre5_enabled():
+        raise HTTPException(410, "Use the authenticated workspace document upload for KRE5")
     from config import settings
     from src.security.auth import extract_bearer_token, TestAuthRegistry
 

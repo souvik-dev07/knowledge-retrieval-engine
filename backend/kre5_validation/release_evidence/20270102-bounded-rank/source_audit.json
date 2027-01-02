@@ -1,0 +1,368 @@
+[
+  {
+    "filename": "2212.14776v3.pdf",
+    "source_id": "2212.14776v3-bce226004745",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 416,
+        "uncertain": 38,
+        "rejected": 0
+      },
+      "disposition": {
+        "indexed": 393,
+        "preserved": 8,
+        "excluded": 53,
+        "quarantined": 0
+      },
+      "kind": {
+        "narrative": 259,
+        "heading": 29,
+        "list": 103,
+        "figure": 9,
+        "caption": 10,
+        "table": 13,
+        "table_row": 24,
+        "equation": 3,
+        "algorithm": 4
+      }
+    },
+    "phase1_authoritative": true,
+    "phase1_ms": 39.473498999541334,
+    "phase2_ms": 69.75,
+    "chunks": 146
+  },
+  {
+    "filename": "2304.10557v6.pdf",
+    "source_id": "2304.10557v6-ad6e0372551b",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 171,
+        "uncertain": 2,
+        "rejected": 2
+      },
+      "disposition": {
+        "indexed": 167,
+        "preserved": 5,
+        "excluded": 1,
+        "quarantined": 2
+      },
+      "kind": {
+        "narrative": 107,
+        "heading": 15,
+        "footnote": 1,
+        "list": 28,
+        "figure": 7,
+        "equation": 11,
+        "caption": 3,
+        "algorithm": 3
+      }
+    },
+    "phase1_authoritative": false,
+    "phase1_ms": 24.17817399964406,
+    "phase2_ms": 73.72,
+    "chunks": 66
+  },
+  {
+    "filename": "Workflow Documentation.docx",
+    "source_id": "Workflow_Documentation-a2f8e6f8f57b",
+    "phase1_mode": "fresh_local_native",
+    "quality_status": "complete",
+    "chunks": 7,
+    "phase1_and_2_ms": 81.77144799992675
+  },
+  {
+    "filename": "2022050694-NFRA-Annual-Report.pdf",
+    "source_id": "2022050694-NFRA-Annual-Report-36acf49354cf",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 375,
+        "uncertain": 63,
+        "rejected": 0
+      },
+      "disposition": {
+        "indexed": 431,
+        "preserved": 7,
+        "excluded": 0,
+        "quarantined": 0
+      },
+      "kind": {
+        "figure": 25,
+        "narrative": 156,
+        "heading": 8,
+        "list": 184,
+        "table": 12,
+        "table_row": 53
+      }
+    },
+    "phase1_authoritative": true,
+    "phase1_ms": 31.80429100029869,
+    "phase2_ms": 131.8,
+    "chunks": 164
+  },
+  {
+    "filename": "survay.csv",
+    "source_id": "survay-c029d234eefd",
+    "phase1_mode": "fresh_local_native",
+    "quality_status": "complete",
+    "chunks": 1,
+    "phase1_and_2_ms": 951.487588999953
+  },
+  {
+    "filename": "2501.05730v1.pdf",
+    "source_id": "2501.05730v1-4eafc24abe30",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 209,
+        "uncertain": 11,
+        "rejected": 5
+      },
+      "disposition": {
+        "indexed": 214,
+        "preserved": 5,
+        "excluded": 1,
+        "quarantined": 5
+      },
+      "kind": {
+        "narrative": 156,
+        "heading": 17,
+        "footnote": 1,
+        "equation": 15,
+        "algorithm": 4,
+        "figure": 7,
+        "caption": 4,
+        "list": 13,
+        "table": 2,
+        "table_row": 6
+      }
+    },
+    "phase1_authoritative": false,
+    "phase1_ms": 23.47744500002591,
+    "phase2_ms": 145.65,
+    "chunks": 90
+  },
+  {
+    "filename": "NFHS_5_India_Districts_Factsheet_Data.xls",
+    "source_id": "NFHS_5_India_Districts_Factsheet_Data-e482b990d74e",
+    "phase1_mode": "fresh_local_native",
+    "quality_status": "partial",
+    "chunks": 1,
+    "phase1_and_2_ms": 3369.6176419998665
+  },
+  {
+    "filename": "Newsletter-NITI-SandhanOct-25.pdf",
+    "source_id": "Newsletter-NITI-SandhanOct-25-cc6990e2e356",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 131,
+        "uncertain": 27,
+        "rejected": 0
+      },
+      "disposition": {
+        "indexed": 152,
+        "preserved": 6,
+        "excluded": 0,
+        "quarantined": 0
+      },
+      "kind": {
+        "heading": 18,
+        "narrative": 106,
+        "figure": 33,
+        "list": 1
+      }
+    },
+    "phase1_authoritative": true,
+    "phase1_ms": 27.483415999995486,
+    "phase2_ms": 178.16,
+    "chunks": 83
+  },
+  {
+    "filename": "SEC-Form-10Q.pdf",
+    "source_id": "SEC-Form-10Q-351872696389",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 512,
+        "uncertain": 44,
+        "rejected": 0
+      },
+      "disposition": {
+        "indexed": 555,
+        "preserved": 1,
+        "excluded": 0,
+        "quarantined": 0
+      },
+      "kind": {
+        "narrative": 442,
+        "figure": 1,
+        "table": 9,
+        "table_row": 35,
+        "list": 68,
+        "heading": 1
+      }
+    },
+    "phase1_authoritative": true,
+    "phase1_ms": 33.26824700070574,
+    "phase2_ms": 215.9,
+    "chunks": 127
+  },
+  {
+    "filename": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+    "source_id": "machine-readable-business-employment-data-mar-2026-quarter-b5bc5270dd8a",
+    "phase1_mode": "fresh_local_native",
+    "quality_status": "complete",
+    "chunks": 1,
+    "phase1_and_2_ms": 747.4999549995118
+  },
+  {
+    "filename": "CR640_20026D3C6848957549C28BC67D580FE05683.pdf",
+    "source_id": "CR640_20026D3C6848957549C28BC67D580FE05683-25d54c028122",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 744,
+        "uncertain": 35,
+        "rejected": 0
+      },
+      "disposition": {
+        "indexed": 692,
+        "preserved": 37,
+        "excluded": 50,
+        "quarantined": 0
+      },
+      "kind": {
+        "figure": 72,
+        "heading": 31,
+        "narrative": 374,
+        "list": 302
+      }
+    },
+    "phase1_authoritative": true,
+    "phase1_ms": 45.75981100060744,
+    "phase2_ms": 298.8,
+    "chunks": 181
+  },
+  {
+    "filename": "rs_status_bill_passed_assent-1952-2016.csv",
+    "source_id": "rs_status_bill_passed_assent-1952-2016-85d048226e88",
+    "phase1_mode": "fresh_local_native",
+    "quality_status": "complete",
+    "chunks": 1,
+    "phase1_and_2_ms": 301.2416640003721
+  },
+  {
+    "filename": "submission.pptx",
+    "source_id": "submission-9c9ea143de28",
+    "phase1_mode": "fresh_local_native",
+    "quality_status": "complete",
+    "chunks": 13,
+    "phase1_and_2_ms": 322.53227199998946
+  },
+  {
+    "filename": "MO_Post_2024_25.csv",
+    "source_id": "MO_Post_2024_25-2de945512ab7",
+    "phase1_mode": "fresh_local_native",
+    "quality_status": "complete",
+    "chunks": 1,
+    "phase1_and_2_ms": 426.41419600022346
+  },
+  {
+    "filename": "National-Strategy-for-Artificial-Intelligence.pdf",
+    "source_id": "National-Strategy-for-Artificial-Intelligence-da5404dbb584",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 1080,
+        "uncertain": 72,
+        "rejected": 0
+      },
+      "disposition": {
+        "indexed": 1117,
+        "preserved": 34,
+        "excluded": 1,
+        "quarantined": 0
+      },
+      "kind": {
+        "figure": 59,
+        "heading": 80,
+        "narrative": 516,
+        "list": 403,
+        "caption": 7,
+        "table": 12,
+        "table_row": 74,
+        "algorithm": 1
+      }
+    },
+    "phase1_authoritative": true,
+    "phase1_ms": 69.65587099966797,
+    "phase2_ms": 456.25,
+    "chunks": 416
+  },
+  {
+    "filename": "2103.16775v1.pdf",
+    "source_id": "2103.16775v1-f3bd7654730f",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 1728,
+        "uncertain": 27,
+        "rejected": 0
+      },
+      "disposition": {
+        "indexed": 1742,
+        "preserved": 10,
+        "excluded": 3,
+        "quarantined": 0
+      },
+      "kind": {
+        "narrative": 1034,
+        "heading": 47,
+        "table": 13,
+        "list": 622,
+        "caption": 15,
+        "figure": 22,
+        "table_row": 2
+      }
+    },
+    "phase1_authoritative": true,
+    "phase1_ms": 74.61390799926448,
+    "phase2_ms": 780.29,
+    "chunks": 330
+  },
+  {
+    "filename": "2412.20875v1.pdf",
+    "source_id": "2412.20875v1-927420d4297e",
+    "phase1_mode": "cached_pdf_receipt_normalized_against_original",
+    "regions": {
+      "trust": {
+        "verified": 312,
+        "uncertain": 23,
+        "rejected": 1
+      },
+      "disposition": {
+        "indexed": 271,
+        "preserved": 63,
+        "excluded": 1,
+        "quarantined": 1
+      },
+      "kind": {
+        "narrative": 165,
+        "heading": 28,
+        "figure": 70,
+        "list": 47,
+        "equation": 4,
+        "caption": 6,
+        "table": 5,
+        "table_row": 11
+      }
+    },
+    "phase1_authoritative": false,
+    "phase1_ms": 30.812599999990198,
+    "phase2_ms": 856.66,
+    "chunks": 116
+  }
+]

@@ -1,0 +1,245 @@
+{
+  "benchmark_id": "kre-benchmark60-v1",
+  "questions": [
+    {
+      "id": "KRE180-Q014",
+      "question": "What average attention score did the full attention vector attain in Table 1?"
+    },
+    {
+      "id": "KRE180-Q022",
+      "question": "How is token importance independently estimated for checking routing correlation?"
+    },
+    {
+      "id": "KRE180-Q025",
+      "question": "What distance replaces dot products in Feng's element-wise attention?"
+    },
+    {
+      "id": "KRE180-Q029",
+      "question": "Which operation converts similarity scores into attention weights in full EA?"
+    },
+    {
+      "id": "KRE180-Q032",
+      "question": "What type of datasets are mentioned for comparing causal and non-causal performance?"
+    },
+    {
+      "id": "KRE180-Q034",
+      "question": "What is the shape of the input token matrix in Turner's notation?"
+    },
+    {
+      "id": "KRE180-Q037",
+      "question": "What is the shape of the attention matrix for N tokens?"
+    },
+    {
+      "id": "KRE180-Q051",
+      "question": "When was the working group constituted?"
+    },
+    {
+      "id": "KRE180-Q054",
+      "question": "Who signed the foreword as chairman?"
+    },
+    {
+      "id": "KRE180-Q064",
+      "question": "What does the proposed CERN for AI aim to address?"
+    },
+    {
+      "id": "KRE180-Q067",
+      "question": "Whose interests does NFRA aim to protect?"
+    },
+    {
+      "id": "KRE180-Q068",
+      "question": "Who was appointed NFRA chairperson on 1 October 2018?"
+    },
+    {
+      "id": "KRE180-Q078",
+      "question": "What was India's approximate EV penetration in 2024?"
+    },
+    {
+      "id": "KRE180-Q079",
+      "question": "How many stakeholder consultations were convened in February 2025?"
+    },
+    {
+      "id": "KRE180-Q080",
+      "question": "How many cities does the proposed saturation initiative target?"
+    },
+    {
+      "id": "KRE180-Q081",
+      "question": "What problem is CodeCouncil intended to solve?"
+    },
+    {
+      "id": "KRE180-Q085",
+      "question": "Which bug patterns does the proactive agent scan for?"
+    },
+    {
+      "id": "KRE180-Q092",
+      "question": "What is the stated approximate monthly cost for 10,000 users?"
+    },
+    {
+      "id": "KRE180-Q094",
+      "question": "What readiness score is shown in the prototype example?"
+    },
+    {
+      "id": "KRE180-Q096",
+      "question": "How are scheme rule changes intended to be handled without redeployment?"
+    },
+    {
+      "id": "KRE180-Q097",
+      "question": "Across all four medical systems in the medical officer posts CSV, what is the total sanction count?"
+    },
+    {
+      "id": "KRE180-Q098",
+      "question": "Across all four medical systems in the medical officer posts CSV, what is the total filled count?"
+    },
+    {
+      "id": "KRE180-Q100",
+      "question": "What percentage of sanctioned medical officer posts in AYURVEDA are vacant? Round to 2 decimals."
+    },
+    {
+      "id": "KRE180-Q101",
+      "question": "What percentage of sanctioned medical officer posts in UNANI are vacant? Round to 2 decimals."
+    },
+    {
+      "id": "KRE180-Q102",
+      "question": "What percentage of sanctioned medical officer posts in HOMEOPATHY are vacant? Round to 2 decimals."
+    },
+    {
+      "id": "KRE180-Q103",
+      "question": "What percentage of sanctioned medical officer posts in NATURE CURE & YOGA are vacant? Round to 2 decimals."
+    },
+    {
+      "id": "KRE180-Q109",
+      "question": "How many bill records have Year exactly 1976 in the Rajya Sabha assent dataset (not assent-date year)?"
+    },
+    {
+      "id": "KRE180-Q111",
+      "question": "How many bill records have Year exactly 2016 in the Rajya Sabha assent dataset (not assent-date year)?"
+    },
+    {
+      "id": "KRE180-Q125",
+      "question": "What is the change in filled jobs for BDCQ.SEA1AA between March 2025 and March 2026?"
+    },
+    {
+      "id": "KRE180-Q132",
+      "question": "How many district data rows excluding the header are in Sheet1 of NFHS-5?"
+    },
+    {
+      "id": "KRE180-Q116",
+      "question": "What is total income (H01) for All industries (99999) in 2019, in dollars millions?"
+    },
+    {
+      "id": "KRE180-Q121",
+      "question": "For employment series BDCQ.SEA1AA, what is the Data_value for period 2011.06?"
+    },
+    {
+      "id": "KRE180-Q123",
+      "question": "For employment series BDCQ.SEA1AA, what is the Data_value for period 2025.03?"
+    },
+    {
+      "id": "KRE180-Q127",
+      "question": "How many households were surveyed in Nicobars district, Andaman & Nicobar Islands, in NFHS-5?"
+    },
+    {
+      "id": "KRE180-Q129",
+      "question": "How many households were surveyed in South Andaman district, Andaman & Nicobar Islands, in NFHS-5?"
+    },
+    {
+      "id": "KRE180-Q041",
+      "question": "Which company's quarterly filing is supplied and when did the quarter end?"
+    },
+    {
+      "id": "KRE180-Q042",
+      "question": "What were Apple quarterly net sales for the three months ended June 27, 2026?"
+    },
+    {
+      "id": "KRE180-Q043",
+      "question": "What were quarterly services net sales for June 2026?"
+    },
+    {
+      "id": "KRE180-Q044",
+      "question": "What was quarterly R&D expense for June 2026?"
+    },
+    {
+      "id": "KRE180-Q045",
+      "question": "What was diluted EPS for the June 2026 quarter?"
+    },
+    {
+      "id": "KRE180-Q046",
+      "question": "What was inventory at June 27, 2026?"
+    },
+    {
+      "id": "KRE180-Q047",
+      "question": "What were total assets at June 27, 2026?"
+    },
+    {
+      "id": "KRE180-Q048",
+      "question": "What was total comprehensive income for the June 2026 quarter?"
+    },
+    {
+      "id": "KRE180-Q145",
+      "question": "What was Apple’s quarterly sales increase from June 2025 to June 2026, in USD millions?"
+    },
+    {
+      "id": "KRE180-Q146",
+      "question": "What share of Apple’s June 2026 quarterly net sales came from services? Round to two decimals."
+    },
+    {
+      "id": "KRE180-Q135",
+      "question": "Contrast the purpose of the attention survey and the SDC interpretability paper."
+    },
+    {
+      "id": "KRE180-Q136",
+      "question": "How do A-MoD and EA-series attempt to reduce computational cost differently?"
+    },
+    {
+      "id": "KRE180-Q137",
+      "question": "Compare the standard transformer attention matrix size with EA-series training complexity."
+    },
+    {
+      "id": "KRE180-Q139",
+      "question": "Name the 2018 AI strategy sector relevant to the 2025 electric mobility article, and give the latter article’s 2030 target."
+    },
+    {
+      "id": "KRE180-Q142",
+      "question": "Which project explicitly mentions Yjs as future scope and which mentions DigiLocker as Phase 2?"
+    },
+    {
+      "id": "KRE180-Q143",
+      "question": "Compare the AI model descriptions on slides 7 and 8 of Digital Sahayak."
+    },
+    {
+      "id": "KRE180-Q144",
+      "question": "What different failed-visit cost figures are stated on slides 2 and 4 of Digital Sahayak?"
+    },
+    {
+      "id": "KRE180-Q147",
+      "question": "Give the total vacant medical officer posts and the NFHS-5 number of households surveyed in Nicobars, separately."
+    },
+    {
+      "id": "KRE180-Q148",
+      "question": "Give the number of bill records with Year 2005 and Apple’s June 2026 quarterly diluted EPS, without combining units."
+    },
+    {
+      "id": "KRE180-Q149",
+      "question": "Give the 2025 All industries total income and March 2026 BDCQ.SEA1AA filled jobs separately. Can these be added as one meaningful total?"
+    },
+    {
+      "id": "KRE180-Q175",
+      "question": "What was the attention accuracy?"
+    },
+    {
+      "id": "KRE180-Q176",
+      "question": "What was the quarter’s revenue?"
+    },
+    {
+      "id": "KRE180-Q178",
+      "question": "Give the NFHS-5 workbook sheet names and the 2050 census population of Nicobars."
+    },
+    {
+      "id": "KRE180-Q163",
+      "question": "What is the exact temperature in Tokyo at noon on 1 January 2050?"
+    },
+    {
+      "id": "KRE180-Q170",
+      "question": "What is the registration number of a fictional bill called THE INTERGALACTIC TAX BILL, 2099?"
+    }
+  ]
+}

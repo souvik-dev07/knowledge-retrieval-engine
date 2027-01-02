@@ -1,3 +1,4 @@
+from src.api.kre5_mode import kre5_enabled
 import hashlib
 import logging
 import tempfile
@@ -383,9 +384,19 @@ class DocumentsService:
         filename: str,
         content: bytes,
         size_str: str,
+        auth_context: Any = None,
     ):
         temp_path = Path(temp_path_str)
         try:
+            import os
+            if kre5_enabled():
+                from src.api.kre5_adapter import build_kre5_service
+                from src.schemas.contracts.envelope import TrustedAuthContext
+                if not isinstance(auth_context, TrustedAuthContext) or auth_context.authorized_workspace_id != workspace_id:
+                    raise PermissionError("Authenticated KRE5 ingestion context required")
+                published = build_kre5_service().publish_bytes(auth_context, doc_id, filename, content)
+                self.repo.update_document_status(workspace_id=workspace_id, doc_id=doc_id, status="Ready", chunk_count=published.chunk_count)
+                return
             import api.routes as _api_routes
 
             ingest_fn = getattr(_api_routes, "ingest_document", ingest_document)
@@ -695,7 +706,14 @@ class DocumentsService:
         workspace_id: str,
         background_tasks: BackgroundTasks,
         files: list[UploadFile],
+        auth_context: Any = None,
     ) -> dict:
+        import os
+        kre5_mode = bool(kre5_enabled())
+        if kre5_mode:
+            from src.schemas.contracts.envelope import TrustedAuthContext
+            if not isinstance(auth_context, TrustedAuthContext) or auth_context.authorized_workspace_id != workspace_id:
+                raise HTTPException(404, "Resource not found")
         uploaded = []
 
         for file in files:
@@ -710,7 +728,7 @@ class DocumentsService:
             content = await file.read()
             if len(content) > 50 * 1024 * 1024:
                 raise HTTPException(413, "Payload Too Large: File exceeds 50MB limit")
-            if suffix in {".txt", ".log"}:
+            if not kre5_mode and suffix in {".txt", ".log"}:
                 from phase1.ingestion.validation import validate_file_bytes
                 try:
                     validate_file_bytes(content, filename)
@@ -743,6 +761,7 @@ class DocumentsService:
                 filename,
                 content,
                 size_str,
+                **({"auth_context":auth_context} if kre5_mode else {}),
             )
 
             doc_ver = hashlib.sha256(content).hexdigest()[:32]

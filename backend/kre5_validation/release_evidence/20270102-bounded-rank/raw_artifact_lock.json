@@ -1,0 +1,263 @@
+{
+  "run_name": "bounded_rank_live_v1",
+  "raw_artifacts": {
+    "dense_summary.json": {
+      "sha256": "ea9153cc6176ebd3dbec63da4b610b718e6f6b5bd058db891ae66bc60bd0cf39",
+      "bytes": 659
+    },
+    "index/workspaces/ws_mixed_60/.budget.lock": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "index/workspaces/ws_mixed_60/.commit.lock": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "index/workspaces/ws_mixed_60/.km.lock": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "index/workspaces/ws_mixed_60/active_commit.json": {
+      "sha256": "cb1d7f08a9869e504d865f6bb6af7df6422f7a14ff8b61f0eb834c9475c01617",
+      "bytes": 3036
+    },
+    "index/workspaces/ws_mixed_60/budget_ledger.json": {
+      "sha256": "53df8782f02ecb5a4857b022d2e7e7aa07a8ac7e7a2c1090cdaf3fd5e5e8644f",
+      "bytes": 35340
+    },
+    "index/workspaces/ws_mixed_60/documents/2022050694-NFRA-Annual-Report-36acf49354cf/chunks.json": {
+      "sha256": "080fd784c8f657cc56160298fe37ee5f4e33f16bf57f78e949b9f8016181a419",
+      "bytes": 423751
+    },
+    "index/workspaces/ws_mixed_60/documents/2022050694-NFRA-Annual-Report-36acf49354cf/regions.json": {
+      "sha256": "86e50cbef023810751b23d335d5415e01f671a292c4ef3c71ed6b78f3c4df23c",
+      "bytes": 845643
+    },
+    "index/workspaces/ws_mixed_60/documents/2103.16775v1-f3bd7654730f/chunks.json": {
+      "sha256": "2c0fa5a5d8f088aea0ad70642cdbec13ab92e52db4ce7d512788cd3ba3877f48",
+      "bytes": 849320
+    },
+    "index/workspaces/ws_mixed_60/documents/2103.16775v1-f3bd7654730f/regions.json": {
+      "sha256": "a438d77db7d9a83d816961dc96371565d1f5792490555285c27780d8a18f4d71",
+      "bytes": 2859988
+    },
+    "index/workspaces/ws_mixed_60/documents/2212.14776v3-bce226004745/chunks.json": {
+      "sha256": "6b02d3b858f73a25c49c44b4be2505ac00c3203a904fe87be861044dd9e612aa",
+      "bytes": 306852
+    },
+    "index/workspaces/ws_mixed_60/documents/2212.14776v3-bce226004745/regions.json": {
+      "sha256": "f67e15d6a18935df98b746fd89f6198b40eefbfe749288664ef675d209a6781d",
+      "bytes": 739204
+    },
+    "index/workspaces/ws_mixed_60/documents/2304.10557v6-ad6e0372551b/chunks.json": {
+      "sha256": "95143554b21775d3b59f7f8e4883f3c63636585ebaabf86ef2a23fa5517e5be1",
+      "bytes": 136539
+    },
+    "index/workspaces/ws_mixed_60/documents/2304.10557v6-ad6e0372551b/regions.json": {
+      "sha256": "b70b18fd5ca255320ab8fec7a5477f787e0f1187f711c57ae74cfaa02165eb8a",
+      "bytes": 299835
+    },
+    "index/workspaces/ws_mixed_60/documents/2412.20875v1-927420d4297e/chunks.json": {
+      "sha256": "88a1f7ecdfa194612c52ab804863fdcf8599ca996896ba8fa0f59850e5c7e0f1",
+      "bytes": 248490
+    },
+    "index/workspaces/ws_mixed_60/documents/2412.20875v1-927420d4297e/regions.json": {
+      "sha256": "5ed8625f4f9729d4f783611c02b12be4be980bb7aae89c0252b704214cd724dc",
+      "bytes": 603378
+    },
+    "index/workspaces/ws_mixed_60/documents/2501.05730v1-4eafc24abe30/chunks.json": {
+      "sha256": "33eab86b848e3007747e69311d30a587c54a77ad630c37a2cfd751ddf1876d36",
+      "bytes": 191017
+    },
+    "index/workspaces/ws_mixed_60/documents/2501.05730v1-4eafc24abe30/regions.json": {
+      "sha256": "159e15ed4730b5091cd9f95bcf640dc3db331fd835b932b74b967d669dd954d3",
+      "bytes": 406224
+    },
+    "index/workspaces/ws_mixed_60/documents/CR640_20026D3C6848957549C28BC67D580FE05683-25d54c028122/chunks.json": {
+      "sha256": "dc359f3c54aa5b77e05c00d2d0fef84f5940a0a02e312c02b9094140a963ad60",
+      "bytes": 448079
+    },
+    "index/workspaces/ws_mixed_60/documents/CR640_20026D3C6848957549C28BC67D580FE05683-25d54c028122/regions.json": {
+      "sha256": "5d2f8b011f6562bde1dcee55dfe29caff020fe12aa7e98c3689646ac9e3943ad",
+      "bytes": 1353053
+    },
+    "index/workspaces/ws_mixed_60/documents/MO_Post_2024_25-2de945512ab7/chunks.json": {
+      "sha256": "b4075224b138a8b60aea96c22ca0f2557d270881ecc35f367b39302dd585200b",
+      "bytes": 3048
+    },
+    "index/workspaces/ws_mixed_60/documents/MO_Post_2024_25-2de945512ab7/regions.json": {
+      "sha256": "6f15fab91d01884394601996158057ee5ac27808d44722796cc796c8fc89cac8",
+      "bytes": 3060
+    },
+    "index/workspaces/ws_mixed_60/documents/NFHS_5_India_Districts_Factsheet_Data-e482b990d74e/chunks.json": {
+      "sha256": "dfcfcaeec7ee4b6b2d1e101e9b61bf499a972eae0ee0a0aae833581cb3bf3953",
+      "bytes": 47107
+    },
+    "index/workspaces/ws_mixed_60/documents/NFHS_5_India_Districts_Factsheet_Data-e482b990d74e/regions.json": {
+      "sha256": "ea91ae5e1db3c48361fa7aa98ba184c2d58d16d55a8c7c3d2fa2f7a6130cd8d9",
+      "bytes": 61685
+    },
+    "index/workspaces/ws_mixed_60/documents/National-Strategy-for-Artificial-Intelligence-da5404dbb584/chunks.json": {
+      "sha256": "b55642a0b6767b3248b062f253ba355c667aad40a4786ec1689697a9d86123ae",
+      "bytes": 1046794
+    },
+    "index/workspaces/ws_mixed_60/documents/National-Strategy-for-Artificial-Intelligence-da5404dbb584/regions.json": {
+      "sha256": "76c231855c095a429735be7e79e32809faf1b7d0b2044345f60c308ea10574d1",
+      "bytes": 2237129
+    },
+    "index/workspaces/ws_mixed_60/documents/Newsletter-NITI-SandhanOct-25-cc6990e2e356/chunks.json": {
+      "sha256": "64428d4b3bd1111b20e891ac91de62857781d2ad47f8625f19f16b8b48f36b86",
+      "bytes": 180203
+    },
+    "index/workspaces/ws_mixed_60/documents/Newsletter-NITI-SandhanOct-25-cc6990e2e356/regions.json": {
+      "sha256": "cf37b78afeda2a1aacc7196365a7861c1e70d9afd56989ac6b3258f4d793d69a",
+      "bytes": 312227
+    },
+    "index/workspaces/ws_mixed_60/documents/SEC-Form-10Q-351872696389/chunks.json": {
+      "sha256": "beb5510e4aa3d0312fd6185f92a067b3cd4cffcbbb2dadaa72f0ef20abde47c5",
+      "bytes": 310383
+    },
+    "index/workspaces/ws_mixed_60/documents/SEC-Form-10Q-351872696389/regions.json": {
+      "sha256": "04dfc4d0f5e75ace8c434d790077cbc9895a0087aa33b784fa5d7e44ecfd79f8",
+      "bytes": 865081
+    },
+    "index/workspaces/ws_mixed_60/documents/Workflow_Documentation-a2f8e6f8f57b/chunks.json": {
+      "sha256": "c4a076494e708b1d41e8b639de6b4b5922c7ee7e5d8576b715e0d7674d23fa3e",
+      "bytes": 16161
+    },
+    "index/workspaces/ws_mixed_60/documents/Workflow_Documentation-a2f8e6f8f57b/regions.json": {
+      "sha256": "3b2ade8cd76be31d25bd265b1ed079fab967411301af5b28c4e5bdcf5325b4f8",
+      "bytes": 69494
+    },
+    "index/workspaces/ws_mixed_60/documents/machine-readable-business-employment-data-mar-2026-quarter-b5bc5270dd8a/chunks.json": {
+      "sha256": "0080a6b30251cadecf0ea51e7e60a4c17042360c6e6da4f8e8b22f1186f0888e",
+      "bytes": 5843
+    },
+    "index/workspaces/ws_mixed_60/documents/machine-readable-business-employment-data-mar-2026-quarter-b5bc5270dd8a/regions.json": {
+      "sha256": "6669548f6439cad88fe393912a53f27812c5fe7c65f69d48ecf5ff4963af1bcb",
+      "bytes": 6181
+    },
+    "index/workspaces/ws_mixed_60/documents/rs_status_bill_passed_assent-1952-2016-85d048226e88/chunks.json": {
+      "sha256": "3c86b8e4c41f54450a18dc5ecd57633e99f99789336319c3c605e6b7855290f3",
+      "bytes": 4747
+    },
+    "index/workspaces/ws_mixed_60/documents/rs_status_bill_passed_assent-1952-2016-85d048226e88/regions.json": {
+      "sha256": "2c7f66e6746dd0428be7b1d0bcd1f867344ee7ed873f541e0f49eb66e6199c1d",
+      "bytes": 5033
+    },
+    "index/workspaces/ws_mixed_60/documents/submission-9c9ea143de28/chunks.json": {
+      "sha256": "f668caecd558607a0b6263f4a261c21bfba9d5ba8632586bcd2ceb04e9ce1ada",
+      "bytes": 25454
+    },
+    "index/workspaces/ws_mixed_60/documents/submission-9c9ea143de28/regions.json": {
+      "sha256": "6668361b96a85ae5357aebfe28d09782524849ab575fae75c412c410084f7568",
+      "bytes": 30190
+    },
+    "index/workspaces/ws_mixed_60/documents/survay-c029d234eefd/chunks.json": {
+      "sha256": "1fd21de879dc3b67367a35a15ce81b0232e8a618ff6fff3dbf06c9d79f5d3734",
+      "bytes": 4413
+    },
+    "index/workspaces/ws_mixed_60/documents/survay-c029d234eefd/regions.json": {
+      "sha256": "f10482409cb292771686bb89b31beac8e61860beeefedd4b4af0ead759843cf7",
+      "bytes": 4597
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_0887b8f8afde/artifact_manifest.json": {
+      "sha256": "8f17dd3c165076d685339aebb3079bf5d91715f2599ed42213df50b8c708ca5a",
+      "bytes": 3123
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_0887b8f8afde/bm25_index.json": {
+      "sha256": "5f4797e0b8d209d606feeb703c5790d41440dd6397e9d93009c38ea57b60a3a5",
+      "bytes": 3980576
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_0887b8f8afde/chunks.json": {
+      "sha256": "4aa53657028e5ab09047fbee42aa74e97105b1d9dcaa166a9eca02bf8c89d27a",
+      "bytes": 3765546
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_0887b8f8afde/documents.json": {
+      "sha256": "9cd8f1bd4a8597f538ebf4d511c33d26893c6d5410ad04957ba9db84989cf9cd",
+      "bytes": 85080
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_0887b8f8afde/knowledge_map.json": {
+      "sha256": "d2c78599c2b2ad511f2907962c474b91e846339294c04b4487a287d18cea52bc",
+      "bytes": 1558774
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_0887b8f8afde/regions.json": {
+      "sha256": "ebfbadc0922e6bfe1c3ee18d4abb3127a2a5c334b8375f5a79a7c919b229d347",
+      "bytes": 9450921
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_0887b8f8afde/vectors_narrative_dense_amazon_titan_embed_text_v2_0_1024.json": {
+      "sha256": "240a1fbdfdb9a3c46a741547ba7c63fd811c8eb839dff3c422a0d75a7fb13a4b",
+      "bytes": 26516764
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_3ec66ec53282/artifact_manifest.json": {
+      "sha256": "388e40f257edf8c51081aa96aca9ea799e5fe2ac3b4f997cc5207e909da3e456",
+      "bytes": 2793
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_3ec66ec53282/bm25_index.json": {
+      "sha256": "5f4797e0b8d209d606feeb703c5790d41440dd6397e9d93009c38ea57b60a3a5",
+      "bytes": 3980576
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_3ec66ec53282/chunks.json": {
+      "sha256": "4aa53657028e5ab09047fbee42aa74e97105b1d9dcaa166a9eca02bf8c89d27a",
+      "bytes": 3765546
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_3ec66ec53282/documents.json": {
+      "sha256": "9cd8f1bd4a8597f538ebf4d511c33d26893c6d5410ad04957ba9db84989cf9cd",
+      "bytes": 85080
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_3ec66ec53282/knowledge_map.json": {
+      "sha256": "d2c78599c2b2ad511f2907962c474b91e846339294c04b4487a287d18cea52bc",
+      "bytes": 1558774
+    },
+    "index/workspaces/ws_mixed_60/generations/gen_3ec66ec53282/regions.json": {
+      "sha256": "ebfbadc0922e6bfe1c3ee18d4abb3127a2a5c334b8375f5a79a7c919b229d347",
+      "bytes": 9450921
+    },
+    "index/workspaces/ws_mixed_60/km_head.json": {
+      "sha256": "393a8b98f1e473cdca51b28dfa7eb3beaf304666e794655513e5c4bd4b7f26c6",
+      "bytes": 1236732
+    },
+    "index/workspaces/ws_mixed_60/knowledge_map.json": {
+      "sha256": "d2c78599c2b2ad511f2907962c474b91e846339294c04b4487a287d18cea52bc",
+      "bytes": 1558774
+    },
+    "index/workspaces/ws_mixed_60/phase2_report.json": {
+      "sha256": "a2f68464829664bd95d518a6b165209d0d742fcd9ec9abec1c33dbf6802093af",
+      "bytes": 7059
+    },
+    "live_questions_only_results.jsonl": {
+      "sha256": "1eeccb2efaf430485847e24775ba8a93b3ce68189442902e6afdb7acaf9fe6bc",
+      "bytes": 614192
+    },
+    "live_scored_report.json": {
+      "sha256": "78a57fe76053a16a9a9cdb48ee5ba967a7e1bebc51916f960a6320d984c8bc53",
+      "bytes": 60374
+    },
+    "live_timing.json": {
+      "sha256": "9e6ebbc62b51ffe299380dac738dfbc21f15898405b1c1e534a49acc4d56a05f",
+      "bytes": 215
+    },
+    "provider_ledger.jsonl": {
+      "sha256": "6209fed2f2c6f4ba70afd2c5210067e9954fd652a75d55a093246a0f4dd5fa6e",
+      "bytes": 33239
+    },
+    "query_vectors.jsonl": {
+      "sha256": "1dbd0366f8be0fd337d069f793674f1d483537a01749a51ff2c80e2f6664c700",
+      "bytes": 1306889
+    },
+    "routing_independent_report.json": {
+      "sha256": "045e0148bf061dc4ba66302ccab69059180cb0204c66f03e1a868a139cd486b1",
+      "bytes": 37478
+    },
+    "sealed_code_sha256.json": {
+      "sha256": "d24a9d742135e81aac5ab4f7a035ff2a968f6f19681faeae8776294a78ea715a",
+      "bytes": 9447
+    }
+  },
+  "source_audit_sha256": "abaf950ec956e5690ba6ff22aa7f5aefbe7fe470cee973f8d5735d849320a64e",
+  "benchmark_files": {
+    "benchmark60_questions_only.json": "af701b1418dfb7c806a9133eb58813d3ed28eb295040c1a2e93b25dcae0e3a01",
+    "benchmark60_manifest.json": "2fd2cf852c6bf15743d117b95e449c34038ecc266f3be22cfc3ba72b9013c00f",
+    "benchmark60_ground_truth.json": "b424194a65e76b5b8ec111ab7ba5892a385d19e53bf6f6bfdecf7b072062d9e5"
+  }
+}

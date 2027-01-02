@@ -1,0 +1,64 @@
+{
+  "benchmark_id": "kre-complex-40-v1",
+  "frozen_date": "2026-12-30",
+  "description": "Independent 40-query complex retrieval benchmark without expected answers in query text.",
+  "counts": {
+    "semantic_paraphrase": 6,
+    "multi_section": 6,
+    "multi_document": 8,
+    "pdf_table_formula": 5,
+    "structured_csv_xlsx": 5,
+    "negation_relationship": 4,
+    "ambiguous_incomplete": 3,
+    "unanswerable": 3
+  },
+  "queries": [
+    {"qid": "P01", "category": "semantic_paraphrase", "workspace_id": "workspace_001", "query": "Why do large inner products harm gradient flow inside softmax?", "expected_evidence": [{"stem": "1706.03762v7", "page": 4, "substr": "gradients"}], "expected_behavior": "retrieve"},
+    {"qid": "P02", "category": "semantic_paraphrase", "workspace_id": "workspace_001", "query": "How does the Transformer represent token order without recurrent layers?", "expected_evidence": [{"stem": "1706.03762v7", "page": 6, "substr": "positional encodings"}], "expected_behavior": "retrieve"},
+    {"qid": "P03", "category": "semantic_paraphrase", "workspace_id": "workspace_001", "query": "Which optimization schedule raises the step size before decaying it?", "expected_evidence": [{"stem": "1706.03762v7", "page": 7, "substr": "warmup"}], "expected_behavior": "retrieve"},
+    {"qid": "P04", "category": "semantic_paraphrase", "workspace_id": "workspace_001", "query": "Can an accurate attention classifier still fail to highlight the true causal feature?", "expected_evidence": [{"stem": "2212.14776v3", "page": 6, "substr": "interpretability"}], "expected_behavior": "retrieve"},
+    {"qid": "P05", "category": "semantic_paraphrase", "workspace_id": "workspace_001", "query": "How are tokens selected dynamically to skip blocks in vision transformers?", "expected_evidence": [{"stem": "2412.20875v1", "page": 4, "substr": "routing"}], "expected_behavior": "retrieve"},
+    {"qid": "P06", "category": "semantic_paraphrase", "workspace_id": "workspace_001", "query": "Does adapting a pretrained vision model with A-MoD reduce training compute?", "expected_evidence": [{"stem": "2412.20875v1", "page": 6, "substr": "FLOPs"}], "expected_behavior": "retrieve"},
+
+    {"qid": "MS01", "category": "multi_section", "workspace_id": "workspace_001", "query": "Describe scaled dot-product attention and multi-head attention in the Transformer", "expected_evidence": [{"stem": "1706.03762v7", "page": 4, "substr": "Scaled Dot-Product"}, {"stem": "1706.03762v7", "page": 5, "substr": "Multi-Head Attention"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MS02", "category": "multi_section", "workspace_id": "workspace_001", "query": "Explain Transformer positional encoding and regularization techniques", "expected_evidence": [{"stem": "1706.03762v7", "page": 6, "substr": "Positional Encoding"}, {"stem": "1706.03762v7", "page": 8, "substr": "Dropout"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MS03", "category": "multi_section", "workspace_id": "workspace_001", "query": "Explain the Transformer encoder-decoder stack and position-wise feed-forward network", "expected_evidence": [{"stem": "1706.03762v7", "page": 3, "substr": "Encoder"}, {"stem": "1706.03762v7", "page": 5, "substr": "Feed-Forward"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MS04", "category": "multi_section", "workspace_id": "workspace_001", "query": "Describe the SDC generative setup and Focus-Classify Attention Models", "expected_evidence": [{"stem": "2212.14776v3", "page": 5, "substr": "Independent-Draw"}, {"stem": "2212.14776v3", "page": 5, "substr": "FCAM"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MS05", "category": "multi_section", "workspace_id": "workspace_001", "query": "Summarize the first error mode and the CIFAR-SDC evaluation", "expected_evidence": [{"stem": "2212.14776v3", "page": 7, "substr": "First Error"}, {"stem": "2212.14776v3", "page": 11, "substr": "CIFAR-SDC"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MS06", "category": "multi_section", "workspace_id": "workspace_001", "query": "Describe A-MoD ISOFLOP comparison and object detection results", "expected_evidence": [{"stem": "2412.20875v1", "page": 14, "substr": "ISOFLOP"}, {"stem": "2412.20875v1", "page": 21, "substr": "OBJECT DETECTION"}], "expected_behavior": "multi_retrieve"},
+
+    {"qid": "MD01", "category": "multi_document", "workspace_id": "workspace_001", "query": "Compare original Transformer attention with Mixture-of-Depths routing, including their computational complexity", "expected_evidence": [{"stem": "1706.03762v7", "page": 4, "substr": "attention"}, {"stem": "2412.20875v1", "page": 4, "substr": "routing"}, {"stem": "1706.03762v7", "page": 6, "substr": "Complexity"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MD02", "category": "multi_document", "workspace_id": "workspace_001", "query": "Compare standard Transformer attention and Focus-Classify Attention Models", "expected_evidence": [{"stem": "1706.03762v7", "page": 4, "substr": "attention"}, {"stem": "2212.14776v3", "page": 5, "substr": "FCAM"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MD03", "category": "multi_document", "workspace_id": "workspace_001", "query": "Compare attention interpretability failure modes and A-MoD vision token routing", "expected_evidence": [{"stem": "2212.14776v3", "page": 7, "substr": "First Error"}, {"stem": "2412.20875v1", "page": 4, "substr": "routing"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MD04", "category": "multi_document", "workspace_id": "workspace_001", "query": "Find Transformer BLEU translation results and A-MoD ImageNet accuracy results", "expected_evidence": [{"stem": "1706.03762v7", "page": 8, "substr": "BLEU"}, {"stem": "2412.20875v1", "page": 6, "substr": "ImageNet"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MD05", "category": "multi_document", "workspace_id": "workspace_001", "query": "Explain Transformer regularization dropout and CIFAR-SDC attention averaging", "expected_evidence": [{"stem": "1706.03762v7", "page": 8, "substr": "Dropout"}, {"stem": "2212.14776v3", "page": 11, "substr": "CIFAR-SDC"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MD06", "category": "multi_document", "workspace_id": "workspace_001", "query": "Compare Transformer learning rate warmup and A-MoD finetuning setup", "expected_evidence": [{"stem": "1706.03762v7", "page": 7, "substr": "warmup"}, {"stem": "2412.20875v1", "page": 6, "substr": "finetin"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MD07", "category": "multi_document", "workspace_id": "workspace_001", "query": "Describe Attention Maps in Mixture-of-Depths and Scaled Dot-Product Attention", "expected_evidence": [{"stem": "2412.20875v1", "page": 3, "substr": "Attention Maps"}, {"stem": "1706.03762v7", "page": 4, "substr": "Scaled Dot-Product"}], "expected_behavior": "multi_retrieve"},
+    {"qid": "MD08", "category": "multi_document", "workspace_id": "workspace_001", "query": "Find English constituency parsing results and Focus-Classify mosaic dataset setup", "expected_evidence": [{"stem": "1706.03762v7", "page": 10, "substr": "WSJ"}, {"stem": "2212.14776v3", "page": 5, "substr": "segments"}], "expected_behavior": "multi_retrieve"},
+
+    {"qid": "TF01", "category": "pdf_table_formula", "workspace_id": "workspace_001", "query": "What is the max BLEU (dev) in 1706.03762v7", "expected_evidence": [{"stem": "1706.03762v7", "page": 9, "value": "26.4"}], "expected_behavior": "structured_pdf_table"},
+    {"qid": "TF02", "category": "pdf_table_formula", "workspace_id": "workspace_001", "query": "Show equation 1 in 1706.03762v7-ed5cbe31302b", "expected_evidence": [{"stem": "1706.03762v7", "page": 4, "substr": "softmax"}], "expected_behavior": "exact_formula"},
+    {"qid": "TF03", "category": "pdf_table_formula", "workspace_id": "workspace_001", "query": "Show equation 4 in 2412.20875v1-97634ffc39d3", "expected_evidence": [{"stem": "2412.20875v1", "page": 5, "quarantined": true}], "expected_behavior": "quarantined_only"},
+    {"qid": "TF04", "category": "pdf_table_formula", "workspace_id": "workspace_001", "query": "Show Table 1 in 1706.03762v7-ed5cbe31302b", "expected_evidence": [{"stem": "1706.03762v7", "page": 6, "substr": "Table 1"}], "expected_behavior": "caption_only_honest"},
+    {"qid": "TF05", "category": "pdf_table_formula", "workspace_id": "workspace_001", "query": "Show Figure 2 in 1706.03762v7-ed5cbe31302b", "expected_evidence": [{"stem": "1706.03762v7", "page": 4, "substr": "Figure 2"}], "expected_behavior": "exact_figure"},
+
+    {"qid": "SC01", "category": "structured_csv_xlsx", "workspace_id": "ws_complex_tab", "query": "What is the sum of Data_value where STATUS = F", "expected_evidence": [{"dataset": "emp_csv", "op": "sum"}], "expected_behavior": "structured_csv"},
+    {"qid": "SC02", "category": "structured_csv_xlsx", "workspace_id": "ws_complex_tab", "query": "count rows grouped by Group", "expected_evidence": [{"dataset": "emp_csv", "op": "group_count"}], "expected_behavior": "structured_csv"},
+    {"qid": "SC03", "category": "structured_csv_xlsx", "workspace_id": "ws_complex_tab", "query": "total revenue in Ledger", "expected_evidence": [{"dataset": "fin_xlsx", "op": "sum", "value": "350.50"}], "expected_behavior": "structured_xlsx"},
+    {"qid": "SC04", "category": "structured_csv_xlsx", "workspace_id": "ws_complex_tab", "query": "average revenue where dept = eng", "expected_evidence": [{"dataset": "fin_xlsx", "op": "avg", "value": "125.25"}], "expected_behavior": "structured_xlsx"},
+    {"qid": "SC05", "category": "structured_csv_xlsx", "workspace_id": "ws_complex_tab", "query": "sum of mixed_fee", "expected_evidence": [{"dataset": "mixed_csv", "op": "rejected_mixed_units"}], "expected_behavior": "reject_mixed_units"},
+
+    {"qid": "NR01", "category": "negation_relationship", "workspace_id": "workspace_001", "query": "Does accuracy imply interpretability in attention networks?", "expected_evidence": [{"stem": "2212.14776v3", "page": 6, "substr": "Does Not Imply"}], "expected_behavior": "retrieve_preserve_negation"},
+    {"qid": "NR02", "category": "negation_relationship", "workspace_id": "workspace_001", "query": "Does the Transformer contain recurrence or convolution?", "expected_evidence": [{"stem": "1706.03762v7", "page": 6, "substr": "no recurrence"}], "expected_behavior": "retrieve_preserve_negation"},
+    {"qid": "NR03", "category": "negation_relationship", "workspace_id": "workspace_001", "query": "Why does additive attention differ from dot-product attention without scaling?", "expected_evidence": [{"stem": "1706.03762v7", "page": 4, "substr": "without scaling"}], "expected_behavior": "retrieve_preserve_negation"},
+    {"qid": "NR04", "category": "negation_relationship", "workspace_id": "workspace_001", "query": "Does A-MoD use a separate router trained from scratch or reuse attention maps?", "expected_evidence": [{"stem": "2412.20875v1", "page": 4, "substr": "attention"}], "expected_behavior": "retrieve_relationship"},
+
+    {"qid": "AI01", "category": "ambiguous_incomplete", "workspace_id": "workspace_001", "query": "eq:3", "expected_evidence": [], "expected_behavior": "ambiguous"},
+    {"qid": "AI02", "category": "ambiguous_incomplete", "workspace_id": "workspace_001", "query": "Compare Transformer attention with", "expected_evidence": [], "expected_behavior": "incomplete_parse"},
+    {"qid": "AI03", "category": "ambiguous_incomplete", "workspace_id": "workspace_001", "query": "Figure 2", "expected_evidence": [], "expected_behavior": "ambiguous"},
+
+    {"qid": "UN01", "category": "unanswerable", "workspace_id": "workspace_001", "query": "What was the dividend payout ratio of Acme Robotics in 2031?", "expected_evidence": [], "expected_behavior": "unanswerable_not_verified"},
+    {"qid": "UN02", "category": "unanswerable", "workspace_id": "workspace_001", "query": "List the clinical trial dosage outcomes for Drug ZX-990", "expected_evidence": [], "expected_behavior": "unanswerable_not_verified"},
+    {"qid": "UN03", "category": "unanswerable", "workspace_id": "workspace_001", "query": "What is the capital city of Mars according to the 2099 census?", "expected_evidence": [], "expected_behavior": "unanswerable_not_verified"}
+  ]
+}

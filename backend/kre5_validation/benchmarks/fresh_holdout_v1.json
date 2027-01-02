@@ -1,0 +1,112 @@
+{
+  "benchmark_id": "fresh-holdout-v1",
+  "workspace_id": "ws_fresh_live",
+  "frozen_before_live_run": true,
+  "documents": [
+    {
+      "file_name": "acl_2026_1553.pdf",
+      "path": "data/external_test/acl_2026_1553.pdf",
+      "sha256": "b551b0cec3f8914c4c9d19e23445c21bc3f54c2f00eccab64a39bc7a707d145f",
+      "pages": 13,
+      "status": "included"
+    },
+    {
+      "file_name": "Tirthdarshandata_0.csv",
+      "path": "data/non_pdf_formats/Tirthdarshandata_0.csv",
+      "sha256": "543b750900687d69d6eba6ebd913a61c7486596c50578e73d5204919190afa6f",
+      "rows": 36,
+      "status": "included"
+    },
+    {
+      "file_name": "sample.xlsx",
+      "path": "data/non_pdf_formats/sample.xlsx",
+      "sha256": "79a4b6793d16c89fb18e1d56a67cf7e9d9cee15533892cdfcc6b8dc30217e2ec",
+      "note": "10 single-row KV sheets (rows=0 with header_policy=first_row)",
+      "status": "included_schema_edge_case"
+    },
+    {
+      "file_name": "nist_nbsreport3634.pdf",
+      "path": "data/external_test/nist_nbsreport3634.pdf",
+      "sha256": "be83dce121fc5a79c06d756570497aa9edd6a36d1accd0b1293fc4e4c839fbec",
+      "pages": 72,
+      "status": "deferred_exceeds_approved_45_llm_8_textract_ceiling"
+    }
+  ],
+  "structured_queries": [
+    {
+      "id": "FH-CSV-01",
+      "question": "What is the total Application Received across all districts in Tirthdarshandata_0?",
+      "expected_value": "76364",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-CSV-02",
+      "question": "What percentage of Application Received were Application Approved for District Pune? Round to 2 decimals.",
+      "expected_value": "90.39",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-CSV-03",
+      "question": "What is the difference in Application Received between Dhule and Nashik (Dhule minus Nashik)?",
+      "expected_value": "1177",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-CSV-04",
+      "question": "What is the total Application Rejected across all rows in Tirthdarshandata_0?",
+      "expected_value": "19782",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-CSV-05",
+      "question": "Which District has the highest Application Under Scrutiny?",
+      "expected_value": "1849",
+      "expected_label": "Chandrapur",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-CSV-06",
+      "question": "How many rows have District equal to Atlantis in Tirthdarshandata_0?",
+      "expected_value": "0",
+      "expected_state": "COMPLETE"
+    }
+  ],
+  "document_queries": [
+    {
+      "id": "FH-PDF-01",
+      "question": "What benchmark or task does SciText2Eq introduce in acl_2026_1553?",
+      "expected_doc": "acl_2026_1553.pdf",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-PDF-02",
+      "question": "What are the three main stages shown in the SciText2Eq pipeline?",
+      "expected_doc": "acl_2026_1553.pdf",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-PDF-03",
+      "question": "Which universities or institutions are affiliated with the authors of SciText2Eq?",
+      "expected_doc": "acl_2026_1553.pdf",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-PDF-04",
+      "question": "How does SciText2Eq evaluate explainable equation generation?",
+      "expected_doc": "acl_2026_1553.pdf",
+      "expected_state": "COMPLETE"
+    },
+    {
+      "id": "FH-UNANS-01",
+      "question": "What was the exact 2048 budget of SciText2Eq in EUR millions?",
+      "expected_doc": null,
+      "expected_state": "NO_SUPPORT"
+    },
+    {
+      "id": "FH-AMB-01",
+      "question": "What was the score?",
+      "expected_doc": null,
+      "expected_state": "CLARIFICATION_REQUIRED"
+    }
+  ]
+}

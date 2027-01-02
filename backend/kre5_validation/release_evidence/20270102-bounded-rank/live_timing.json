@@ -1,0 +1,12 @@
+{
+  "wall_s": 301.76423703300316,
+  "usage": {
+    "attempts": 76,
+    "settled": 76,
+    "confirmed": 76,
+    "uncertain": 0,
+    "denials": 0,
+    "upper_usd": 0.02988096
+  },
+  "generation": "gen_0887b8f8afde"
+}

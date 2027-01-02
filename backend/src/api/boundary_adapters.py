@@ -1,5 +1,6 @@
 import logging
 import os
+from src.api.kre5_mode import kre5_enabled
 from pathlib import Path
 from typing import Any
 
@@ -114,8 +115,11 @@ def build_production_execution_engine(
     store_root: Path | str | None = None,
     boundary_repo: Any = None,
     query_service: Any = None,
-) -> "ProductionExecutionEngine":
+) -> Any:
     """Build ProductionExecutionEngine with Phase 3 Slice5Retriever when configured."""
+    if kre5_enabled():
+        from src.api.kre5_adapter import Kre5BoundaryExecutionEngine, build_kre5_service
+        return Kre5BoundaryExecutionEngine(build_kre5_service(boundary_repo))
     configured = store_root or os.getenv("PHASE3_STORE_DIR") or os.getenv("KRE_PHASE3_STORE_DIR")
     if configured:
         retriever = build_phase3_retriever(configured, boundary_repo=boundary_repo)

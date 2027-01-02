@@ -26,4 +26,5 @@ backend/data/kre_okf.db
 .agents
 skill-lock.json
 frontend/skill-lock.json
-.playwright-mcp
+.playwright-mcp# New KRE five-phase local workspace store (never publish tenant data).
+backend/data/kre5_store/

@@ -6,6 +6,7 @@ or tombstoned resources, and supports deterministic query delivery gate rechecks
 
 import logging
 import os
+from src.api.kre5_mode import kre5_enabled
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -40,9 +41,12 @@ global_execution_engine = ProductionExecutionEngine()
 
 
 def get_cache_store() -> Any:
-    return global_cache_store
+    # Legacy cache keys do not bind the KRE5 committed generation.
+    return None if kre5_enabled() else global_cache_store
 
 def get_execution_engine() -> Any:
+    if kre5_enabled():
+        return build_production_execution_engine()
     return build_production_execution_engine() if (
         os.getenv("PHASE3_STORE_DIR") or os.getenv("KRE_PHASE3_STORE_DIR")
     ) else global_execution_engine
@@ -273,6 +277,11 @@ def delete_workspace_source_endpoint(
             source_id=source_id,
             caller_principal_id=auth_context.principal_id,
         )
+        if kre5_enabled():
+            from src.api.kre5_adapter import build_kre5_service
+            build_kre5_service(repo).reconcile_deleted_source(auth_context, source_id)
+    except WorkspaceAccessDeniedError:
+        raise HTTPException(status_code=404, detail="Resource not found")
     except FileNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -375,6 +384,8 @@ def query_workspace_boundary_endpoint(
 
 def get_exact_lookup(repo: Any = Depends(get_boundary_repo)):
     """Open the configured Phase 2 stores for the exact lookup request."""
+    if kre5_enabled():
+        raise HTTPException(status_code=503, detail="Use the KRE5 workspace query for exact references; legacy exact lookup is disabled")
     from contextlib import closing
     import sqlite3
 
