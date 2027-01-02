@@ -1,0 +1,1473 @@
+{
+  "summary": {
+    "all": {
+      "queries": 60,
+      "grounded": 32,
+      "any_gold_document_routed": 50,
+      "all_gold_documents_routed": 49,
+      "all_gold_documents_delivered": 45,
+      "document_eligible": 56,
+      "all_measurable_pdf_or_slide_positions_routed": 22,
+      "all_measurable_pdf_or_slide_positions_delivered": 18,
+      "position_eligible": 33,
+      "csv_filtered_row_support": 6,
+      "csv_filtered_eligible": 10,
+      "csv_full_filter_coverage": 4,
+      "docx_section_gold_not_measurable": 3
+    },
+    "csv": {
+      "queries": 12,
+      "grounded": 8,
+      "any_gold_document_routed": 12,
+      "all_gold_documents_routed": 12,
+      "all_gold_documents_delivered": 11,
+      "document_eligible": 12,
+      "all_measurable_pdf_or_slide_positions_routed": 0,
+      "all_measurable_pdf_or_slide_positions_delivered": 0,
+      "position_eligible": 0,
+      "csv_filtered_row_support": 6,
+      "csv_filtered_eligible": 10,
+      "csv_full_filter_coverage": 4,
+      "docx_section_gold_not_measurable": 0
+    },
+    "cross_document": {
+      "queries": 2,
+      "grounded": 0,
+      "any_gold_document_routed": 2,
+      "all_gold_documents_routed": 1,
+      "all_gold_documents_delivered": 1,
+      "document_eligible": 2,
+      "all_measurable_pdf_or_slide_positions_routed": 0,
+      "all_measurable_pdf_or_slide_positions_delivered": 0,
+      "position_eligible": 2,
+      "csv_filtered_row_support": 0,
+      "csv_filtered_eligible": 0,
+      "csv_full_filter_coverage": 0,
+      "docx_section_gold_not_measurable": 0
+    },
+    "incorrect_answer_cases": {
+      "queries": 28,
+      "grounded": 0,
+      "any_gold_document_routed": 22,
+      "all_gold_documents_routed": 21,
+      "all_gold_documents_delivered": 17,
+      "document_eligible": 28,
+      "all_measurable_pdf_or_slide_positions_routed": 9,
+      "all_measurable_pdf_or_slide_positions_delivered": 6,
+      "position_eligible": 18,
+      "csv_filtered_row_support": 0,
+      "csv_filtered_eligible": 3,
+      "csv_full_filter_coverage": 0,
+      "docx_section_gold_not_measurable": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "KRE180-Q061",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "position": 8,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q058",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "position": 7,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q155",
+      "category": "false_premise",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "sec-form-10q.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "sec-form-10q.pdf",
+          "position": 4,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q015",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2212.14776v3.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2212.14776v3.pdf",
+          "position": 4,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q076",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "position": 2,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q059",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "position": 7,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q161",
+      "category": "out_of_domain",
+      "grounded": true,
+      "docs": [],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q173",
+      "category": "empty_selection",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "nfhs_5_india_districts_factsheet_data.xls",
+          "retrieved": false,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q077",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "position": 2,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q115",
+      "category": "structured_lookup",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "survay.csv",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "survay.csv",
+          "delivered_rows": 1,
+          "matching_rows": 1,
+          "filter_supported": true,
+          "expected_rows": 1,
+          "matched_expected_rows": 1,
+          "full_filter_coverage": true
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q112",
+      "category": "structured_aggregate",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "rs_status_bill_passed_assent-1952-2016.csv",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q113",
+      "category": "exhaustive_list",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "rs_status_bill_passed_assent-1952-2016.csv",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q060",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "position": 7,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q159",
+      "category": "false_premise",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "survay.csv",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "survay.csv",
+          "delivered_rows": 0,
+          "matching_rows": 0,
+          "filter_supported": false,
+          "expected_rows": 2,
+          "matched_expected_rows": 0,
+          "full_filter_coverage": false
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q124",
+      "category": "structured_lookup",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "retrieved": false,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "delivered_rows": 1,
+          "matching_rows": 1,
+          "filter_supported": true,
+          "expected_rows": 1,
+          "matched_expected_rows": 1,
+          "full_filter_coverage": true
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q128",
+      "category": "structured_lookup",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "nfhs_5_india_districts_factsheet_data.xls",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q010",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2212.14776v3.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2212.14776v3.pdf",
+          "position": 2,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q088",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "workflow documentation.docx",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 1
+    },
+    {
+      "id": "KRE180-Q130",
+      "category": "structured_lookup",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "nfhs_5_india_districts_factsheet_data.xls",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q167",
+      "category": "out_of_domain",
+      "grounded": true,
+      "docs": [],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q017",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2412.20875v1.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2412.20875v1.pdf",
+          "position": 1,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q074",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "position": 1,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q030",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "2501.05730v1.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2501.05730v1.pdf",
+          "position": 2,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q011",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2212.14776v3.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2212.14776v3.pdf",
+          "position": 1,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q013",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "2212.14776v3.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2212.14776v3.pdf",
+          "position": 3,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q005",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "2103.16775v1.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2103.16775v1.pdf",
+          "position": 3,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q027",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "2501.05730v1.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2501.05730v1.pdf",
+          "position": 1,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q049",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "cr640_20026d3c6848957549c28bc67d580fe05683.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "cr640_20026d3c6848957549c28bc67d580fe05683.pdf",
+          "position": 1,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q119",
+      "category": "structured_aggregate",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "survay.csv",
+          "retrieved": true,
+          "routed": true,
+          "delivered": false
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "survay.csv",
+          "delivered_rows": 0,
+          "matching_rows": 0,
+          "filter_supported": false,
+          "expected_rows": 2,
+          "matched_expected_rows": 0,
+          "full_filter_coverage": false
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q164",
+      "category": "out_of_domain",
+      "grounded": true,
+      "docs": [],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q165",
+      "category": "out_of_domain",
+      "grounded": true,
+      "docs": [],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q138",
+      "category": "multi_source",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2412.20875v1.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        },
+        {
+          "name": "2212.14776v3.pdf",
+          "retrieved": false,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "locations": [
+        {
+          "name": "2412.20875v1.pdf",
+          "position": 3,
+          "routed": false,
+          "delivered": false
+        },
+        {
+          "name": "2212.14776v3.pdf",
+          "position": 1,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": true,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q083",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "workflow documentation.docx",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 1
+    },
+    {
+      "id": "KRE180-Q095",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "submission.pptx",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "submission.pptx",
+          "position": 12,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q056",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "cr640_20026d3c6848957549c28bc67d580fe05683.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "cr640_20026d3c6848957549c28bc67d580fe05683.pdf",
+          "position": 5,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q012",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2212.14776v3.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": false
+        }
+      ],
+      "locations": [
+        {
+          "name": "2212.14776v3.pdf",
+          "position": 3,
+          "routed": true,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q126",
+      "category": "structured_aggregate",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "delivered_rows": 20,
+          "matching_rows": 20,
+          "filter_supported": true,
+          "expected_rows": 60,
+          "matched_expected_rows": 20,
+          "full_filter_coverage": false
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q028",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2501.05730v1.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": false
+        }
+      ],
+      "locations": [
+        {
+          "name": "2501.05730v1.pdf",
+          "position": 1,
+          "routed": true,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q062",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "position": 8,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q180",
+      "category": "adversarial_grounding",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "nfhs_5_india_districts_factsheet_data.xls",
+          "retrieved": false,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q160",
+      "category": "false_premise",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "mo_post_2024_25.csv",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "mo_post_2024_25.csv",
+          "delivered_rows": 0,
+          "matching_rows": 0,
+          "filter_supported": false,
+          "expected_rows": 1,
+          "matched_expected_rows": 0,
+          "full_filter_coverage": false
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q140",
+      "category": "multi_source",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        },
+        {
+          "name": "submission.pptx",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "national-strategy-for-artificial-intelligence.pdf",
+          "position": 5,
+          "routed": true,
+          "delivered": true
+        },
+        {
+          "name": "submission.pptx",
+          "position": 3,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": true,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q118",
+      "category": "structured_lookup",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "survay.csv",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "survay.csv",
+          "delivered_rows": 1,
+          "matching_rows": 1,
+          "filter_supported": true,
+          "expected_rows": 1,
+          "matched_expected_rows": 1,
+          "full_filter_coverage": true
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q040",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "2304.10557v6.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2304.10557v6.pdf",
+          "position": 4,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q172",
+      "category": "empty_selection",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "mo_post_2024_25.csv",
+          "retrieved": false,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "mo_post_2024_25.csv",
+          "delivered_rows": 0,
+          "matching_rows": 0,
+          "filter_supported": false,
+          "expected_rows": 0,
+          "matched_expected_rows": 0,
+          "full_filter_coverage": false
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q016",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2212.14776v3.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": false
+        }
+      ],
+      "locations": [
+        {
+          "name": "2212.14776v3.pdf",
+          "position": 4,
+          "routed": true,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q006",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2103.16775v1.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2103.16775v1.pdf",
+          "position": 2,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q133",
+      "category": "inventory",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "nfhs_5_india_districts_factsheet_data.xls",
+          "retrieved": false,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q122",
+      "category": "structured_lookup",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "retrieved": false,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "delivered_rows": 1,
+          "matching_rows": 1,
+          "filter_supported": true,
+          "expected_rows": 1,
+          "matched_expected_rows": 1,
+          "full_filter_coverage": true
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q052",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "cr640_20026d3c6848957549c28bc67d580fe05683.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "cr640_20026d3c6848957549c28bc67d580fe05683.pdf",
+          "position": 2,
+          "routed": true,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q154",
+      "category": "false_premise",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "nfhs_5_india_districts_factsheet_data.xls",
+          "retrieved": false,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q070",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2022050694-nfra-annual-report.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "2022050694-nfra-annual-report.pdf",
+          "position": 34,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q075",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "position": 1,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q134",
+      "category": "structured_aggregate",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "nfhs_5_india_districts_factsheet_data.xls",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q108",
+      "category": "structured_aggregate",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "rs_status_bill_passed_assent-1952-2016.csv",
+          "retrieved": false,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [
+        {
+          "name": "rs_status_bill_passed_assent-1952-2016.csv",
+          "delivered_rows": 20,
+          "matching_rows": 20,
+          "filter_supported": true,
+          "expected_rows": 24,
+          "matched_expected_rows": 20,
+          "full_filter_coverage": false
+        }
+      ],
+      "csv_case": true,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q089",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "submission.pptx",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "submission.pptx",
+          "position": 3,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q086",
+      "category": "semantic",
+      "grounded": true,
+      "docs": [
+        {
+          "name": "workflow documentation.docx",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 1
+    },
+    {
+      "id": "KRE180-Q131",
+      "category": "inventory",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "nfhs_5_india_districts_factsheet_data.xls",
+          "retrieved": false,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "locations": [],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q031",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "2501.05730v1.pdf",
+          "retrieved": false,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "locations": [
+        {
+          "name": "2501.05730v1.pdf",
+          "position": 3,
+          "routed": false,
+          "delivered": false
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    },
+    {
+      "id": "KRE180-Q073",
+      "category": "semantic",
+      "grounded": false,
+      "docs": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "retrieved": true,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "locations": [
+        {
+          "name": "newsletter-niti-sandhanoct-25.pdf",
+          "position": 1,
+          "routed": true,
+          "delivered": true
+        }
+      ],
+      "csvfilters": [],
+      "csv_case": false,
+      "multi_doc": false,
+      "unmeasured_docx_section": 0
+    }
+  ]
+}

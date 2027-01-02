@@ -1,0 +1,1965 @@
+{
+  "summary": {
+    "mode": "rebuilt exact 17-source corpus, genuine Titan and Nova Lite, no bounded recovery/LAYA",
+    "n": 60,
+    "phase3_complete": 56,
+    "phase3_document_rank": {
+      "eligible": 56,
+      "recall@1": 0.5536,
+      "hit@1": 0.5714,
+      "all@1": 0.5357,
+      "recall@5": 0.7411,
+      "hit@5": 0.75,
+      "all@5": 0.7321,
+      "recall@10": 0.8125,
+      "hit@10": 0.8214,
+      "all@10": 0.8036,
+      "mrr@10": 0.6509
+    },
+    "phase3_locator_rank": {
+      "eligible": 56,
+      "recall@1": 0.3571,
+      "hit@1": 0.3571,
+      "all@1": 0.3571,
+      "recall@5": 0.5804,
+      "hit@5": 0.5893,
+      "all@5": 0.5714,
+      "recall@10": 0.6518,
+      "hit@10": 0.6607,
+      "all@10": 0.6429,
+      "mrr@10": 0.4469
+    },
+    "phase4_ready": 41,
+    "phase4_decisions": {
+      "verified": 14,
+      "insufficient": 17,
+      "verified_with_warnings": 27,
+      "clarification_required": 1,
+      "ambiguous": 1
+    },
+    "final_statuses": {
+      "answered": 34,
+      "abstained": 24,
+      "clarification_required": 2
+    },
+    "delivery_states": {
+      "verified_answer": 34,
+      "source_guidance": 12,
+      "insufficient_evidence": 12,
+      "clarification_required": 2
+    },
+    "v2_grounded": 32,
+    "v3_grounded": 32,
+    "v3_strict": 32,
+    "v3_asked": 36,
+    "v3_gold_delivered": 39,
+    "operational_errors": 0,
+    "invalid_citations": 0,
+    "citation_count": 44,
+    "per_category": {
+      "adversarial_grounding": {
+        "n": 1,
+        "grounded": 0,
+        "gold_delivered": 0
+      },
+      "empty_selection": {
+        "n": 2,
+        "grounded": 1,
+        "gold_delivered": 1
+      },
+      "exhaustive_list": {
+        "n": 1,
+        "grounded": 0,
+        "gold_delivered": 1
+      },
+      "false_premise": {
+        "n": 4,
+        "grounded": 0,
+        "gold_delivered": 3
+      },
+      "inventory": {
+        "n": 2,
+        "grounded": 0,
+        "gold_delivered": 0
+      },
+      "multi_source": {
+        "n": 2,
+        "grounded": 0,
+        "gold_delivered": 0
+      },
+      "out_of_domain": {
+        "n": 4,
+        "grounded": 4,
+        "gold_delivered": 4
+      },
+      "semantic": {
+        "n": 33,
+        "grounded": 18,
+        "gold_delivered": 20
+      },
+      "structured_aggregate": {
+        "n": 5,
+        "grounded": 3,
+        "gold_delivered": 4
+      },
+      "structured_lookup": {
+        "n": 6,
+        "grounded": 6,
+        "gold_delivered": 6
+      }
+    },
+    "latencies_ms": {
+      "phase3_ms": {
+        "p50": 172.98,
+        "p95": 319.653
+      },
+      "phase4_ms": {
+        "p50": 3329.507,
+        "p95": 4112.024
+      },
+      "latency_ms": {
+        "p50": 3702.352,
+        "p95": 7591.124
+      },
+      "wall_ms": {
+        "p50": 4079.071,
+        "p95": 7929.884
+      }
+    },
+    "provider_usage": {
+      "query_embedding": {
+        "model": "amazon.titan-embed-text-v2:0",
+        "attempts": 60,
+        "confirmed": 60,
+        "uncertain": 0,
+        "pending": 0,
+        "input_tokens": 945,
+        "output_tokens": 0,
+        "upper_usd": 3.78e-05,
+        "base_confirmed_estimate_usd": 1.89e-05
+      },
+      "nova": {
+        "model": "apac.amazon.nova-lite-v1:0",
+        "attempts": 68,
+        "confirmed": 68,
+        "uncertain": 0,
+        "pending": 0,
+        "input_tokens": 168443,
+        "output_tokens": 6698,
+        "upper_usd": 0.0234282,
+        "base_confirmed_estimate_usd": 0.0117141
+      }
+    },
+    "base_confirmed_estimate_usd": 0.011733,
+    "conservative_total_usd": 0.023466,
+    "cap_respected": true
+  },
+  "scores": [
+    {
+      "id": "KRE180-Q061",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q058",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q155",
+      "category": "false_premise",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.455,
+        "score_basis": "lexical_proxy_false_premise"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.455,
+        "score_basis": "lexical_proxy_false_premise"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q015",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q076",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q059",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.333,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.333,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q161",
+      "category": "out_of_domain",
+      "expected_state": "NO_SUPPORT",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "NO_SUPPORT",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "abstention_state"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "NO_SUPPORT",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "abstention_state"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q173",
+      "category": "empty_selection",
+      "expected_state": "FAILED",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "FAILED",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "FAILED",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q077",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q115",
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q112",
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q113",
+      "category": "exhaustive_list",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q060",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q159",
+      "category": "false_premise",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q124",
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q128",
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q010",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q088",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q130",
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q167",
+      "category": "out_of_domain",
+      "expected_state": "NO_SUPPORT",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "NO_SUPPORT",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "abstention_state"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "NO_SUPPORT",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "abstention_state"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q017",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.5,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.5,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q074",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q030",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 0.667,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 0.667,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q011",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.5,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.5,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q013",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q005",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q027",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q049",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 0.75,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 0.75,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q119",
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q164",
+      "category": "out_of_domain",
+      "expected_state": "NO_SUPPORT",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "NO_SUPPORT",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "abstention_state"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "NO_SUPPORT",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "abstention_state"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q165",
+      "category": "out_of_domain",
+      "expected_state": "NO_SUPPORT",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "NO_SUPPORT",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "abstention_state"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "NO_SUPPORT",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "abstention_state"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q138",
+      "category": "multi_source",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q083",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q095",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q056",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q012",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q126",
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q028",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q062",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.5,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "term_coverage": 0.5,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q180",
+      "category": "adversarial_grounding",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q160",
+      "category": "false_premise",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q140",
+      "category": "multi_source",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q118",
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q040",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q172",
+      "category": "empty_selection",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q016",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q006",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "clarification_required",
+      "original_status": "clarification_required"
+    },
+    {
+      "id": "KRE180-Q133",
+      "category": "inventory",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q122",
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q052",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q154",
+      "category": "false_premise",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q070",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q075",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q134",
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "source_guidance",
+      "original_status": "abstained"
+    },
+    {
+      "id": "KRE180-Q108",
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "leading_numeric_exact"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "score_basis": "signed_decimal_exact",
+        "exact_numeric_match": true,
+        "within_tolerance": true
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q089",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q086",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": true,
+        "asked_intent_ok": true,
+        "strict_full_key_ok": true,
+        "grounded_ok": true,
+        "term_coverage": 1.0,
+        "score_basis": "lexical_proxy_semantic"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q131",
+      "category": "inventory",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "verified_answer",
+      "original_status": "answered"
+    },
+    {
+      "id": "KRE180-Q031",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": false,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "clarification_required",
+      "original_status": "clarification_required"
+    },
+    {
+      "id": "KRE180-Q073",
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "v2": {
+        "scorer_version": "kre-scorer-v2",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "v3": {
+        "scorer_version": "kre-scorer-v3",
+        "expected_state": "COMPLETE",
+        "operational_error": false,
+        "gold_evidence_delivered": true,
+        "doc_hit": false,
+        "asked_intent_ok": false,
+        "strict_full_key_ok": false,
+        "grounded_ok": false,
+        "score_basis": "unexpected_abstain"
+      },
+      "delivery_state": "insufficient_evidence",
+      "original_status": "abstained"
+    }
+  ]
+}

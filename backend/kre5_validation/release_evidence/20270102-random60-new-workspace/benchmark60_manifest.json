@@ -1,0 +1,210 @@
+{
+  "benchmark_id": "kre-random60-new-workspace",
+  "workspace_id": "ws_random60_20270102",
+  "selected_seed": 12578061310861553886,
+  "selection": "uniform without replacement from 120 question IDs excluding prior frozen 60",
+  "source180_sha256": "3a7715cd651c36d5f393249bf50889523046955e66aeff064836e2e2cd0cc209",
+  "excluded_questions_sha256": "af701b1418dfb7c806a9133eb58813d3ed28eb295040c1a2e93b25dcae0e3a01",
+  "questions_only_sha256": "9d44e9c389c8de990ed4fc18a6d5b4df64382bc9e695582b12b999621bf6063b",
+  "ground_truth_sha256": "51a2907c29cfc627b293669229e7f05ba5fff451c3c3f416752942b9dce5197a",
+  "corpus_17_docs": [
+    {
+      "filename": "2212.14776v3.pdf",
+      "sha256": "bce22600474513c61b8c47701d19275bb465dae909f1ede1598521dcf0ba57da",
+      "bytes": 3405123,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "ready_phase1_pdf"
+    },
+    {
+      "filename": "2304.10557v6.pdf",
+      "sha256": "ad6e0372551b5050e1dda8b30af5b5d9b5ee1e98b61e67f550eeea9e03a0fe6b",
+      "bytes": 770185,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "ready_phase1_pdf"
+    },
+    {
+      "filename": "Workflow Documentation.docx",
+      "sha256": "a2f8e6f8f57b2658344933650bfcf91c4a54115efab8ecffcd824bd791f10318",
+      "bytes": 1679863,
+      "extension": ".docx",
+      "local_present": true,
+      "readiness": "unsupported_format"
+    },
+    {
+      "filename": "2022050694-NFRA-Annual-Report.pdf",
+      "sha256": "36acf49354cfa968bc51b8406761506367c430a2be999d3e88bdf9315113dce7",
+      "bytes": 6190924,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "missing_phase1_extraction"
+    },
+    {
+      "filename": "survay.csv",
+      "sha256": "c029d234eefd3fee2563b9c0929946ca336509ab62a02bd111c80f978298c66c",
+      "bytes": 9525994,
+      "extension": ".csv",
+      "local_present": true,
+      "readiness": "ready_csv_streaming"
+    },
+    {
+      "filename": "2501.05730v1.pdf",
+      "sha256": "4eafc24abe305dd84a859a95e19456a5f3527003ab41bd17abda7de657cccb48",
+      "bytes": 1938722,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "ready_phase1_pdf"
+    },
+    {
+      "filename": "NFHS_5_India_Districts_Factsheet_Data.xls",
+      "sha256": "e482b990d74eb46b5ce5a6e10606b745a914d4b1b57838c1c6149e80ec8ad498",
+      "bytes": 757248,
+      "extension": ".xls",
+      "local_present": true,
+      "readiness": "unsupported_format"
+    },
+    {
+      "filename": "Newsletter-NITI-SandhanOct-25.pdf",
+      "sha256": "cc6990e2e356ac3668cfe353bf1d52d0f78ceb4fdfff3e537595ea768f1960b9",
+      "bytes": 2695815,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "ready_phase1_pdf"
+    },
+    {
+      "filename": "SEC-Form-10Q.pdf",
+      "sha256": "3518726963892d32ec11a876a5dfa44810cd557d577b91eae28fccad29962505",
+      "bytes": 322159,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "ready_phase1_pdf"
+    },
+    {
+      "filename": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+      "sha256": "b5bc5270dd8a4a479fbcef5b3ccb41634ee4c9aad2f32c96182656b6fff3252e",
+      "bytes": 4044361,
+      "extension": ".csv",
+      "local_present": true,
+      "readiness": "ready_csv_streaming"
+    },
+    {
+      "filename": "CR640_20026D3C6848957549C28BC67D580FE05683.pdf",
+      "sha256": "25d54c02812204fa7e5c678103ad187e53b3ba32efec61fb016bf615d074e090",
+      "bytes": 2474588,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "missing_phase1_extraction"
+    },
+    {
+      "filename": "rs_status_bill_passed_assent-1952-2016.csv",
+      "sha256": "85d048226e88f44a76f3bf68c3f96669162c3bd007081eb06ce7d57e4529e09e",
+      "bytes": 97861,
+      "extension": ".csv",
+      "local_present": true,
+      "readiness": "ready_csv_streaming"
+    },
+    {
+      "filename": "submission.pptx",
+      "sha256": "9c9ea143de281b5b0e98575c5f9d88c003aceb880ad0b3ac2d4eb1693223c935",
+      "bytes": 10203969,
+      "extension": ".pptx",
+      "local_present": true,
+      "readiness": "unsupported_format"
+    },
+    {
+      "filename": "MO_Post_2024_25.csv",
+      "sha256": "2de945512ab7b3668c08374d4867c038341f31cd302dbf03504a742ddfff0ef2",
+      "bytes": 132,
+      "extension": ".csv",
+      "local_present": true,
+      "readiness": "ready_csv_streaming"
+    },
+    {
+      "filename": "National-Strategy-for-Artificial-Intelligence.pdf",
+      "sha256": "da5404dbb584c8956aae707dfcfe324dc1df11a179bc8288af0e898f4e37dcc5",
+      "bytes": 4615281,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "missing_phase1_extraction"
+    },
+    {
+      "filename": "2103.16775v1.pdf",
+      "sha256": "f3bd7654730f0a4a9be9e00cb52686241655151fbafdc75c93661f34f30ea4b7",
+      "bytes": 4706490,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "ready_phase1_pdf"
+    },
+    {
+      "filename": "2412.20875v1.pdf",
+      "sha256": "927420d4297edb4f6ff566961a14c98af54a458f44a9cdb9f587bb9079fa877e",
+      "bytes": 4054765,
+      "extension": ".pdf",
+      "local_present": true,
+      "readiness": "ready_phase1_pdf"
+    }
+  ],
+  "selected_ids": [
+    "KRE180-Q061",
+    "KRE180-Q058",
+    "KRE180-Q155",
+    "KRE180-Q015",
+    "KRE180-Q076",
+    "KRE180-Q059",
+    "KRE180-Q161",
+    "KRE180-Q173",
+    "KRE180-Q077",
+    "KRE180-Q115",
+    "KRE180-Q112",
+    "KRE180-Q113",
+    "KRE180-Q060",
+    "KRE180-Q159",
+    "KRE180-Q124",
+    "KRE180-Q128",
+    "KRE180-Q010",
+    "KRE180-Q088",
+    "KRE180-Q130",
+    "KRE180-Q167",
+    "KRE180-Q017",
+    "KRE180-Q074",
+    "KRE180-Q030",
+    "KRE180-Q011",
+    "KRE180-Q013",
+    "KRE180-Q005",
+    "KRE180-Q027",
+    "KRE180-Q049",
+    "KRE180-Q119",
+    "KRE180-Q164",
+    "KRE180-Q165",
+    "KRE180-Q138",
+    "KRE180-Q083",
+    "KRE180-Q095",
+    "KRE180-Q056",
+    "KRE180-Q012",
+    "KRE180-Q126",
+    "KRE180-Q028",
+    "KRE180-Q062",
+    "KRE180-Q180",
+    "KRE180-Q160",
+    "KRE180-Q140",
+    "KRE180-Q118",
+    "KRE180-Q040",
+    "KRE180-Q172",
+    "KRE180-Q016",
+    "KRE180-Q006",
+    "KRE180-Q133",
+    "KRE180-Q122",
+    "KRE180-Q052",
+    "KRE180-Q154",
+    "KRE180-Q070",
+    "KRE180-Q075",
+    "KRE180-Q134",
+    "KRE180-Q108",
+    "KRE180-Q089",
+    "KRE180-Q086",
+    "KRE180-Q131",
+    "KRE180-Q031",
+    "KRE180-Q073"
+  ]
+}

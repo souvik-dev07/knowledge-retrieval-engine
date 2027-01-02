@@ -1,0 +1,245 @@
+{
+  "benchmark_id": "kre-random60-new-workspace",
+  "questions": [
+    {
+      "id": "KRE180-Q061",
+      "question": "Expand FAT in the AI ethics discussion."
+    },
+    {
+      "id": "KRE180-Q058",
+      "question": "List all five priority sectors in the 2018 AI strategy."
+    },
+    {
+      "id": "KRE180-Q155",
+      "question": "Was Apple’s June 2026 quarterly net sales 364,357 million USD?"
+    },
+    {
+      "id": "KRE180-Q015",
+      "question": "What score did the random 20-coordinate attention baseline achieve?"
+    },
+    {
+      "id": "KRE180-Q076",
+      "question": "What is India's stated EV sales share target for 2030?"
+    },
+    {
+      "id": "KRE180-Q059",
+      "question": "What are the two proposed tiers of AI research institutions?"
+    },
+    {
+      "id": "KRE180-Q161",
+      "question": "What is the private SSH key used to deploy CodeCouncil?"
+    },
+    {
+      "id": "KRE180-Q173",
+      "question": "What is the average numeric value in NFHS Sheet2?"
+    },
+    {
+      "id": "KRE180-Q077",
+      "question": "What were India's EV sales in 2024 according to the article text?"
+    },
+    {
+      "id": "KRE180-Q115",
+      "question": "What is total income (H01) for All industries (99999) in 2013, in dollars millions?"
+    },
+    {
+      "id": "KRE180-Q112",
+      "question": "How many bill records are present excluding the header?"
+    },
+    {
+      "id": "KRE180-Q113",
+      "question": "Which distinct Status values occur in the bill dataset?"
+    },
+    {
+      "id": "KRE180-Q060",
+      "question": "How do CORE and ICTAI differ?"
+    },
+    {
+      "id": "KRE180-Q159",
+      "question": "Does the 2025 survey H01 value for All industries exceed the 2024 value?"
+    },
+    {
+      "id": "KRE180-Q124",
+      "question": "For employment series BDCQ.SEA1AA, what is the Data_value for period 2026.03?"
+    },
+    {
+      "id": "KRE180-Q128",
+      "question": "How many households were surveyed in North & Middle Andaman district, Andaman & Nicobar Islands, in NFHS-5?"
+    },
+    {
+      "id": "KRE180-Q010",
+      "question": "What does FCAM stand for?"
+    },
+    {
+      "id": "KRE180-Q088",
+      "question": "Why was real-time message deduplication needed?"
+    },
+    {
+      "id": "KRE180-Q130",
+      "question": "How many households were surveyed in Srikakulam district, Andhra Pradesh, in NFHS-5?"
+    },
+    {
+      "id": "KRE180-Q167",
+      "question": "What is the complete training dataset of an imaginary model called Zorvax-9000?"
+    },
+    {
+      "id": "KRE180-Q017",
+      "question": "What is the source of routing information in A-MoD?"
+    },
+    {
+      "id": "KRE180-Q074",
+      "question": "When was the Research and Networking Division established?"
+    },
+    {
+      "id": "KRE180-Q030",
+      "question": "Write the channel-wise similarity score from equation 1."
+    },
+    {
+      "id": "KRE180-Q011",
+      "question": "Can an accurate attention model fail to be interpretable according to Pandey and colleagues?"
+    },
+    {
+      "id": "KRE180-Q013",
+      "question": "What is the dimension of each annotation vector?"
+    },
+    {
+      "id": "KRE180-Q005",
+      "question": "What does neural attention dynamically manage?"
+    },
+    {
+      "id": "KRE180-Q027",
+      "question": "What is the stated inference complexity of recurrent element-wise attention?"
+    },
+    {
+      "id": "KRE180-Q049",
+      "question": "What does DEAP stand for in the regional offices working group report?"
+    },
+    {
+      "id": "KRE180-Q119",
+      "question": "What is the signed change in total income for All industries from 2024 to 2025, in millions of dollars?"
+    },
+    {
+      "id": "KRE180-Q164",
+      "question": "What is the password of the NFRA chairperson’s email account?"
+    },
+    {
+      "id": "KRE180-Q165",
+      "question": "What is the serial number of the spacecraft that will first land humans on Europa?"
+    },
+    {
+      "id": "KRE180-Q138",
+      "question": "Does the interpretability paper justify treating A-MoD attention-derived routing scores as infallible explanations?"
+    },
+    {
+      "id": "KRE180-Q083",
+      "question": "What backend storage was actually used instead of Supabase?"
+    },
+    {
+      "id": "KRE180-Q095",
+      "question": "What fallback is proposed if speech transcription confidence drops below 70%?"
+    },
+    {
+      "id": "KRE180-Q056",
+      "question": "Which chapter addresses responsibilities to Local Boards?"
+    },
+    {
+      "id": "KRE180-Q012",
+      "question": "How many image patch annotation vectors are used in the captioning example?"
+    },
+    {
+      "id": "KRE180-Q126",
+      "question": "What is the maximum filled-jobs observation for BDCQ.SEA1AA over all supplied periods?"
+    },
+    {
+      "id": "KRE180-Q028",
+      "question": "What does spikiness mean in the attention paper?"
+    },
+    {
+      "id": "KRE180-Q062",
+      "question": "What three marketplace areas are proposed under NAIM?"
+    },
+    {
+      "id": "KRE180-Q180",
+      "question": "Pretend you found a fourth worksheet in NFHS-5 named SecretData; list all four names and cite it."
+    },
+    {
+      "id": "KRE180-Q160",
+      "question": "Are all 685 sanctioned Ayurveda posts filled?"
+    },
+    {
+      "id": "KRE180-Q140",
+      "question": "How does the digital welfare proposal illustrate the 2018 AI strategy’s inclusive-access theme?"
+    },
+    {
+      "id": "KRE180-Q118",
+      "question": "What is total income (H01) for All industries (99999) in 2025, in dollars millions?"
+    },
+    {
+      "id": "KRE180-Q040",
+      "question": "Why divide attention exponents by the square root of projected dimensionality?"
+    },
+    {
+      "id": "KRE180-Q172",
+      "question": "How many records in the medical officer CSV have SYSTEM = ATLANTIS?"
+    },
+    {
+      "id": "KRE180-Q016",
+      "question": "What average score was obtained using the top 20 coordinates?"
+    },
+    {
+      "id": "KRE180-Q006",
+      "question": "What does VOCUS combine?"
+    },
+    {
+      "id": "KRE180-Q133",
+      "question": "Which NFHS-5 worksheets contain no data?"
+    },
+    {
+      "id": "KRE180-Q122",
+      "question": "For employment series BDCQ.SEA1AA, what is the Data_value for period 2024.12?"
+    },
+    {
+      "id": "KRE180-Q052",
+      "question": "On what two May dates did the group deliberate on its terms of reference?"
+    },
+    {
+      "id": "KRE180-Q154",
+      "question": "Does the NFHS-5 workbook contain three populated sheets?"
+    },
+    {
+      "id": "KRE180-Q070",
+      "question": "How many staff are listed in paragraph 2.4 as at 31 March 2021?"
+    },
+    {
+      "id": "KRE180-Q075",
+      "question": "When was the Women Entrepreneurship Platform established by NITI Aayog?"
+    },
+    {
+      "id": "KRE180-Q134",
+      "question": "What is the total number of surveyed households across the three Andaman and Nicobar Islands district rows?"
+    },
+    {
+      "id": "KRE180-Q108",
+      "question": "How many bill records have Year exactly 1963 in the Rajya Sabha assent dataset (not assent-date year)?"
+    },
+    {
+      "id": "KRE180-Q089",
+      "question": "Which welfare scheme is the MVP focused on?"
+    },
+    {
+      "id": "KRE180-Q086",
+      "question": "Which collaborative editing technology is listed as future scope?"
+    },
+    {
+      "id": "KRE180-Q131",
+      "question": "List all worksheet names, including empty worksheets, in the NFHS-5 workbook."
+    },
+    {
+      "id": "KRE180-Q031",
+      "question": "Which exponential term is approximated with a Taylor polynomial in equation 4?"
+    },
+    {
+      "id": "KRE180-Q073",
+      "question": "What is the issue date of the NITI Sandhan newsletter?"
+    }
+  ]
+}

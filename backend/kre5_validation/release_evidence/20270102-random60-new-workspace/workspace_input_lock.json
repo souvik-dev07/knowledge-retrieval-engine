@@ -1,0 +1,35 @@
+{
+  "workspace_id": "ws_random60_20270102",
+  "sample_seed": 12578061310861553886,
+  "locked_core_python_files": 87,
+  "source_count": 17,
+  "regions_by_trust": {
+    "verified": 5742,
+    "uncertain": 340,
+    "rejected": 8
+  },
+  "regions": 6090,
+  "chunks": 1744,
+  "bm25_records": 1738,
+  "active_generation": "gen_a2f41ea1a763",
+  "authentic_document_vectors": 1156,
+  "new_document_embedding_calls": 0,
+  "pdf_parser_call_count": 0,
+  "pdf_receipts_reused": 10,
+  "native_sources_fresh": 7,
+  "registry_sha256": "915e54040d9eda34ecd3c0200f12316b35e8f6dddebf0f6206f5b037f7b823e1",
+  "source_audit_sha256": "d95363826184923d614eb19d04bdf2a7ba9760968fcfd82d4d06ce6bf183a773",
+  "snapshot_summary_sha256": "fbd202897df8b4c189a981601e7b17c004ecc0306b2180d4e656bc1db581f5b3",
+  "parser_receipt_import_lock_hashes": {
+    "store/parser_receipts/ws_random60_20270102/2412.20875v1/receipt_import_lock.json": "255d3b998e0bcd3b6307a27035df9080a7ad72770162b10d1a2784878c2d1bdf",
+    "store/parser_receipts/ws_random60_20270102/2212.14776v3/receipt_import_lock.json": "82b639315968201c9e2d5af0f2a18e636b5fd020d735566d8e6a00ea1da5229b",
+    "store/parser_receipts/ws_random60_20270102/SEC-Form-10Q/receipt_import_lock.json": "c3a5253db79f6e1f9622cb6d55f400b0985fc48a02812c3c37c284913b01ea4f",
+    "store/parser_receipts/ws_random60_20270102/National-Strategy-for-Artificial-Intelligence/receipt_import_lock.json": "e8c13f2d47c7b7bfe6df07e18f578c2982a0928694d8b42d4e0adc703aada9eb",
+    "store/parser_receipts/ws_random60_20270102/2103.16775v1/receipt_import_lock.json": "8560bf5c55cba46f778a35541fe75725aa0f42c14ad0ca16a718542357a20af2",
+    "store/parser_receipts/ws_random60_20270102/2022050694-NFRA-Annual-Report/receipt_import_lock.json": "edff5410ababd243e6f8a67c180c406d7acb539b014b8f2aacf05eceff8004ed",
+    "store/parser_receipts/ws_random60_20270102/CR640_20026D3C6848957549C28BC67D580FE05683/receipt_import_lock.json": "2db0ae16617628711b74e1f9e4a45b2d1f2e280540f9ca4d3b1f7fa33792ee6b",
+    "store/parser_receipts/ws_random60_20270102/2304.10557v6/receipt_import_lock.json": "f9895d490cd1209400f68f0076056977d5a8c21356332a7b178f475ec5cb121d",
+    "store/parser_receipts/ws_random60_20270102/Newsletter-NITI-SandhanOct-25/receipt_import_lock.json": "892e0045e90a3079aad14624bde2e9e8aab422e4e3b5a22828a6c14cb0e94d70",
+    "store/parser_receipts/ws_random60_20270102/2501.05730v1/receipt_import_lock.json": "019bda3f675708f082c7ce8653ea0493d7a6298cbfe5ab4a44571ff9745e11db"
+  }
+}

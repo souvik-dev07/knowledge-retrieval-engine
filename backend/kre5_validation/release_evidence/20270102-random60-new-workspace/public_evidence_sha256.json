@@ -1,0 +1,13 @@
+{
+  "benchmark60_ground_truth.json": "51a2907c29cfc627b293669229e7f05ba5fff451c3c3f416752942b9dce5197a",
+  "benchmark60_manifest.json": "adec96df6fbde49d43ff339f4eb988cfbf621aebe2c8662859b0bf27fd206e54",
+  "benchmark60_questions_only.json": "9d44e9c389c8de990ed4fc18a6d5b4df64382bc9e695582b12b999621bf6063b",
+  "live_scored_report.json": "221a580114c93e3a7a81956435ec191122d7b7fd1f6d3b8bf536b5987a0d0b73",
+  "live_timing.json": "3aff97a560e880be9002eeb94c8e3e61441ac6ec0ebb69c2a353002b93421519",
+  "raw_artifact_lock.json": "c8e8802acdf89bdeb3ae84ec50dc8050370ffe61b0cb190d1697d2f0b2d78111",
+  "routing_independent_report.json": "7abe35546d9c2e8260a438c444b3943b551e04fc617892f94b8833dd658312ac",
+  "sanitized_case_results.jsonl": "ec796f7c56bdc9756e5d4ad0f7897c3fdca7b120947ef8a1de83e3f9e720f079",
+  "sealed_code_sha256.json": "944df398d606d7126bf3c06297faf6dd607aedec573d223b5e315d5c2815039e",
+  "source_audit.json": "61d68041ff20b08776e4656ff48b3af106c026aa5c42be1aafbc8fb051014e5a",
+  "workspace_input_lock.json": "1a9057fce2fe31c494c0ceeb6be339562ec65f327471f95d28498c0949a1b3b3"
+}

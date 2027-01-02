@@ -38,3 +38,7 @@ and ground-truth files, and creates a new durable local workspace. It checks the
 same source byte hashes; re-associates only matching authentic contextual vector
 inputs under the new workspace; uses the guarded runner for new query embeddings
 and Nova. No new PDF parsing calls are implied by cached receipt replay.
+
+### Post-push independent random 60
+
+See [new workspace live evidence](release_evidence/20270102-random60-new-workspace/live_scored_report.json) and the [routing-only report](release_evidence/20270102-random60-new-workspace/routing_independent_report.json). The independent sample scored 32/60 grounded (41/60 grounded-or-correct-measurable-location) rather than the earlier fixed sample's 50/60. Production qualification is not achieved. Exact code and raw evidence remain locked; this commit only records the result.

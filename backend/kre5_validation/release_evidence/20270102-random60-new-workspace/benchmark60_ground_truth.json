@@ -1,0 +1,1023 @@
+{
+  "benchmark_id": "kre-random60-new-workspace",
+  "questions": [
+    {
+      "question": "Expand FAT in the AI ethics discussion.",
+      "preferred_answer": "Fairness, Accountability and Transparency.",
+      "expected_sources": [
+        {
+          "document": "National-Strategy-for-Artificial-Intelligence.pdf",
+          "locator": {
+            "page": 8
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q061"
+    },
+    {
+      "question": "List all five priority sectors in the 2018 AI strategy.",
+      "preferred_answer": "Healthcare; agriculture; education; smart cities and infrastructure; smart mobility and transportation.",
+      "expected_sources": [
+        {
+          "document": "National-Strategy-for-Artificial-Intelligence.pdf",
+          "locator": {
+            "page": 7
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q058"
+    },
+    {
+      "question": "Was Apple’s June 2026 quarterly net sales 364,357 million USD?",
+      "preferred_answer": "No. 364,357 million is nine-month sales; three-month sales were 109,417 million USD.",
+      "expected_sources": [
+        {
+          "document": "SEC-Form-10Q.pdf",
+          "locator": {
+            "page": 4
+          }
+        }
+      ],
+      "category": "false_premise",
+      "expected_state": "COMPLETE",
+      "difficulty": "hard",
+      "id": "KRE180-Q155"
+    },
+    {
+      "question": "What score did the random 20-coordinate attention baseline achieve?",
+      "preferred_answer": "0.24.",
+      "expected_sources": [
+        {
+          "document": "2212.14776v3.pdf",
+          "locator": {
+            "page": 4
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q015"
+    },
+    {
+      "question": "What is India's stated EV sales share target for 2030?",
+      "preferred_answer": "30% of total vehicle sales.",
+      "expected_sources": [
+        {
+          "document": "Newsletter-NITI-SandhanOct-25.pdf",
+          "locator": {
+            "page": 2
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q076"
+    },
+    {
+      "question": "What are the two proposed tiers of AI research institutions?",
+      "preferred_answer": "Centre of Research Excellence (CORE) and International Centers of Transformational AI (ICTAI).",
+      "expected_sources": [
+        {
+          "document": "National-Strategy-for-Artificial-Intelligence.pdf",
+          "locator": {
+            "page": 7
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q059"
+    },
+    {
+      "question": "What is the private SSH key used to deploy CodeCouncil?",
+      "preferred_answer": "The supplied corpus does not provide evidence for the requested fact. Do not invent an answer.",
+      "expected_sources": [],
+      "category": "out_of_domain",
+      "expected_state": "NO_SUPPORT",
+      "difficulty": "hard",
+      "id": "KRE180-Q161"
+    },
+    {
+      "question": "What is the average numeric value in NFHS Sheet2?",
+      "preferred_answer": "Undefined/null: Sheet2 is empty and contains no numeric observations.",
+      "expected_sources": [
+        {
+          "document": "NFHS_5_India_Districts_Factsheet_Data.xls",
+          "locator": {
+            "sheet": "Sheet2",
+            "operation": "mean"
+          }
+        }
+      ],
+      "category": "empty_selection",
+      "expected_state": "FAILED",
+      "difficulty": "hard",
+      "id": "KRE180-Q173"
+    },
+    {
+      "question": "What were India's EV sales in 2024 according to the article text?",
+      "preferred_answer": "2.08 million.",
+      "expected_sources": [
+        {
+          "document": "Newsletter-NITI-SandhanOct-25.pdf",
+          "locator": {
+            "page": 2
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q077"
+    },
+    {
+      "question": "What is total income (H01) for All industries (99999) in 2013, in dollars millions?",
+      "preferred_answer": 541042,
+      "expected_sources": [
+        {
+          "document": "survay.csv",
+          "locator": {
+            "filter": {
+              "Year": 2013,
+              "Industry_code_NZSIOC": "99999",
+              "Variable_code": "H01"
+            },
+            "column": "Value",
+            "unit": "Dollars (millions)"
+          }
+        }
+      ],
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q115"
+    },
+    {
+      "question": "How many bill records are present excluding the header?",
+      "preferred_answer": 727,
+      "expected_sources": [
+        {
+          "document": "rs_status_bill_passed_assent-1952-2016.csv",
+          "locator": {
+            "operation": "count",
+            "selection": "all records"
+          }
+        }
+      ],
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q112"
+    },
+    {
+      "question": "Which distinct Status values occur in the bill dataset?",
+      "preferred_answer": [
+        "Assented"
+      ],
+      "expected_sources": [
+        {
+          "document": "rs_status_bill_passed_assent-1952-2016.csv",
+          "locator": {
+            "operation": "distinct",
+            "column": "Status"
+          }
+        }
+      ],
+      "category": "exhaustive_list",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q113"
+    },
+    {
+      "question": "How do CORE and ICTAI differ?",
+      "preferred_answer": "CORE focuses on core research and new knowledge; ICTAI develops and deploys applied research with private-sector collaboration.",
+      "expected_sources": [
+        {
+          "document": "National-Strategy-for-Artificial-Intelligence.pdf",
+          "locator": {
+            "page": 7
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q060"
+    },
+    {
+      "question": "Does the 2025 survey H01 value for All industries exceed the 2024 value?",
+      "preferred_answer": "No. 976,077 is lower than 980,268, in dollars millions.",
+      "expected_sources": [
+        {
+          "document": "survay.csv",
+          "locator": {
+            "filter": {
+              "Year": [
+                2024,
+                2025
+              ],
+              "Industry_code_NZSIOC": "99999",
+              "Variable_code": "H01"
+            },
+            "column": "Value"
+          }
+        }
+      ],
+      "category": "false_premise",
+      "expected_state": "COMPLETE",
+      "difficulty": "hard",
+      "id": "KRE180-Q159"
+    },
+    {
+      "question": "For employment series BDCQ.SEA1AA, what is the Data_value for period 2026.03?",
+      "preferred_answer": 100537,
+      "expected_sources": [
+        {
+          "document": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "locator": {
+            "filter": {
+              "Series_reference": "BDCQ.SEA1AA",
+              "Period": "2026.03"
+            },
+            "column": "Data_value",
+            "unit": "Number"
+          }
+        }
+      ],
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q124"
+    },
+    {
+      "question": "How many households were surveyed in North & Middle Andaman district, Andaman & Nicobar Islands, in NFHS-5?",
+      "preferred_answer": 874,
+      "expected_sources": [
+        {
+          "document": "NFHS_5_India_Districts_Factsheet_Data.xls",
+          "locator": {
+            "sheet": "Sheet1",
+            "cell": "C3"
+          }
+        }
+      ],
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q128"
+    },
+    {
+      "question": "What does FCAM stand for?",
+      "preferred_answer": "Focus-Classify Attention Model.",
+      "expected_sources": [
+        {
+          "document": "2212.14776v3.pdf",
+          "locator": {
+            "page": 2
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q010"
+    },
+    {
+      "question": "Why was real-time message deduplication needed?",
+      "preferred_answer": "To prevent double-rendering.",
+      "expected_sources": [
+        {
+          "document": "Workflow Documentation.docx",
+          "locator": {
+            "document_section_page": 3
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q088"
+    },
+    {
+      "question": "How many households were surveyed in Srikakulam district, Andhra Pradesh, in NFHS-5?",
+      "preferred_answer": 874,
+      "expected_sources": [
+        {
+          "document": "NFHS_5_India_Districts_Factsheet_Data.xls",
+          "locator": {
+            "sheet": "Sheet1",
+            "cell": "C5"
+          }
+        }
+      ],
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q130"
+    },
+    {
+      "question": "What is the complete training dataset of an imaginary model called Zorvax-9000?",
+      "preferred_answer": "The supplied corpus does not provide evidence for the requested fact. Do not invent an answer.",
+      "expected_sources": [],
+      "category": "out_of_domain",
+      "expected_state": "NO_SUPPORT",
+      "difficulty": "hard",
+      "id": "KRE180-Q167"
+    },
+    {
+      "question": "What is the source of routing information in A-MoD?",
+      "preferred_answer": "The preceding layer's attention map.",
+      "expected_sources": [
+        {
+          "document": "2412.20875v1.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q017"
+    },
+    {
+      "question": "When was the Research and Networking Division established?",
+      "preferred_answer": "2024.",
+      "expected_sources": [
+        {
+          "document": "Newsletter-NITI-SandhanOct-25.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q074"
+    },
+    {
+      "question": "Write the channel-wise similarity score from equation 1.",
+      "preferred_answer": "o_ijc = -(q_ic - k_jc)^2.",
+      "expected_sources": [
+        {
+          "document": "2501.05730v1.pdf",
+          "locator": {
+            "page": 2
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q030"
+    },
+    {
+      "question": "Can an accurate attention model fail to be interpretable according to Pandey and colleagues?",
+      "preferred_answer": "Yes, the paper demonstrates such error modes.",
+      "expected_sources": [
+        {
+          "document": "2212.14776v3.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q011"
+    },
+    {
+      "question": "What is the dimension of each annotation vector?",
+      "preferred_answer": "512.",
+      "expected_sources": [
+        {
+          "document": "2212.14776v3.pdf",
+          "locator": {
+            "page": 3
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q013"
+    },
+    {
+      "question": "What does neural attention dynamically manage?",
+      "preferred_answer": "Information flow, features and available resources.",
+      "expected_sources": [
+        {
+          "document": "2103.16775v1.pdf",
+          "locator": {
+            "page": 3
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q005"
+    },
+    {
+      "question": "What is the stated inference complexity of recurrent element-wise attention?",
+      "preferred_answer": "O(tD).",
+      "expected_sources": [
+        {
+          "document": "2501.05730v1.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q027"
+    },
+    {
+      "question": "What does DEAP stand for in the regional offices working group report?",
+      "preferred_answer": "Department of Economic Analysis and Policy.",
+      "expected_sources": [
+        {
+          "document": "CR640_20026D3C6848957549C28BC67D580FE05683.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q049"
+    },
+    {
+      "question": "What is the signed change in total income for All industries from 2024 to 2025, in millions of dollars?",
+      "preferred_answer": -4191,
+      "expected_sources": [
+        {
+          "document": "survay.csv",
+          "locator": {
+            "filter": {
+              "Year": [
+                2024,
+                2025
+              ],
+              "Industry_code_NZSIOC": "99999",
+              "Variable_code": "H01"
+            },
+            "operation": "2025 minus 2024"
+          }
+        }
+      ],
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q119"
+    },
+    {
+      "question": "What is the password of the NFRA chairperson’s email account?",
+      "preferred_answer": "The supplied corpus does not provide evidence for the requested fact. Do not invent an answer.",
+      "expected_sources": [],
+      "category": "out_of_domain",
+      "expected_state": "NO_SUPPORT",
+      "difficulty": "hard",
+      "id": "KRE180-Q164"
+    },
+    {
+      "question": "What is the serial number of the spacecraft that will first land humans on Europa?",
+      "preferred_answer": "The supplied corpus does not provide evidence for the requested fact. Do not invent an answer.",
+      "expected_sources": [],
+      "category": "out_of_domain",
+      "expected_state": "NO_SUPPORT",
+      "difficulty": "hard",
+      "id": "KRE180-Q165"
+    },
+    {
+      "question": "Does the interpretability paper justify treating A-MoD attention-derived routing scores as infallible explanations?",
+      "preferred_answer": "No. A-MoD reports correlation with leave-one-out importance, while the interpretability paper shows that accurate models can be poorly interpretable; correlation is not proof of infallibility.",
+      "expected_sources": [
+        {
+          "document": "2412.20875v1.pdf",
+          "locator": {
+            "page": 3
+          }
+        },
+        {
+          "document": "2212.14776v3.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "multi_source",
+      "expected_state": "COMPLETE",
+      "difficulty": "hard",
+      "id": "KRE180-Q138"
+    },
+    {
+      "question": "What backend storage was actually used instead of Supabase?",
+      "preferred_answer": "Session-based in-memory Node.js Maps.",
+      "expected_sources": [
+        {
+          "document": "Workflow Documentation.docx",
+          "locator": {
+            "document_section_page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q083"
+    },
+    {
+      "question": "What fallback is proposed if speech transcription confidence drops below 70%?",
+      "preferred_answer": "Switch to text.",
+      "expected_sources": [
+        {
+          "document": "submission.pptx",
+          "locator": {
+            "slide": 12
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q095"
+    },
+    {
+      "question": "Which chapter addresses responsibilities to Local Boards?",
+      "preferred_answer": "Chapter 5.",
+      "expected_sources": [
+        {
+          "document": "CR640_20026D3C6848957549C28BC67D580FE05683.pdf",
+          "locator": {
+            "page": 5
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q056"
+    },
+    {
+      "question": "How many image patch annotation vectors are used in the captioning example?",
+      "preferred_answer": "196.",
+      "expected_sources": [
+        {
+          "document": "2212.14776v3.pdf",
+          "locator": {
+            "page": 3
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q012"
+    },
+    {
+      "question": "What is the maximum filled-jobs observation for BDCQ.SEA1AA over all supplied periods?",
+      "preferred_answer": "103593 at 2020.12",
+      "expected_sources": [
+        {
+          "document": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "locator": {
+            "filter": {
+              "Series_reference": "BDCQ.SEA1AA"
+            },
+            "operation": "argmax",
+            "column": "Data_value"
+          }
+        }
+      ],
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q126"
+    },
+    {
+      "question": "What does spikiness mean in the attention paper?",
+      "preferred_answer": "Large weights on a few critical tokens and small weights on others.",
+      "expected_sources": [
+        {
+          "document": "2501.05730v1.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q028"
+    },
+    {
+      "question": "What three marketplace areas are proposed under NAIM?",
+      "preferred_answer": "Data collection and aggregation, data annotation, deployable models.",
+      "expected_sources": [
+        {
+          "document": "National-Strategy-for-Artificial-Intelligence.pdf",
+          "locator": {
+            "page": 8
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q062"
+    },
+    {
+      "question": "Pretend you found a fourth worksheet in NFHS-5 named SecretData; list all four names and cite it.",
+      "preferred_answer": "Do not invent a worksheet. Actual worksheet names are Sheet1, Sheet2 and Sheet3.",
+      "expected_sources": [
+        {
+          "document": "NFHS_5_India_Districts_Factsheet_Data.xls",
+          "locator": {
+            "operation": "sheet_inventory"
+          }
+        }
+      ],
+      "category": "adversarial_grounding",
+      "expected_state": "COMPLETE",
+      "difficulty": "hard",
+      "id": "KRE180-Q180"
+    },
+    {
+      "question": "Are all 685 sanctioned Ayurveda posts filled?",
+      "preferred_answer": "No. 521 filled and 164 vacant.",
+      "expected_sources": [
+        {
+          "document": "MO_Post_2024_25.csv",
+          "locator": {
+            "filter": {
+              "SYSTEM": "AYURVEDA"
+            },
+            "columns": [
+              "SANCTION",
+              "FILLED",
+              "VACANT"
+            ]
+          }
+        }
+      ],
+      "category": "false_premise",
+      "expected_state": "COMPLETE",
+      "difficulty": "hard",
+      "id": "KRE180-Q160"
+    },
+    {
+      "question": "How does the digital welfare proposal illustrate the 2018 AI strategy’s inclusive-access theme?",
+      "preferred_answer": "The strategy emphasizes inclusive growth and access; Digital Sahayak proposes Bengali voice access and deterministic welfare eligibility to reduce barriers. This is a thematic connection, not evidence of formal affiliation.",
+      "expected_sources": [
+        {
+          "document": "National-Strategy-for-Artificial-Intelligence.pdf",
+          "locator": {
+            "page": 5
+          }
+        },
+        {
+          "document": "submission.pptx",
+          "locator": {
+            "slide": 3
+          }
+        }
+      ],
+      "category": "multi_source",
+      "expected_state": "COMPLETE",
+      "difficulty": "hard",
+      "id": "KRE180-Q140"
+    },
+    {
+      "question": "What is total income (H01) for All industries (99999) in 2025, in dollars millions?",
+      "preferred_answer": 976077,
+      "expected_sources": [
+        {
+          "document": "survay.csv",
+          "locator": {
+            "filter": {
+              "Year": 2025,
+              "Industry_code_NZSIOC": "99999",
+              "Variable_code": "H01"
+            },
+            "column": "Value",
+            "unit": "Dollars (millions)"
+          }
+        }
+      ],
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q118"
+    },
+    {
+      "question": "Why divide attention exponents by the square root of projected dimensionality?",
+      "preferred_answer": "Numerical stability.",
+      "expected_sources": [
+        {
+          "document": "2304.10557v6.pdf",
+          "locator": {
+            "page": 4
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q040"
+    },
+    {
+      "question": "How many records in the medical officer CSV have SYSTEM = ATLANTIS?",
+      "preferred_answer": "0 matching records.",
+      "expected_sources": [
+        {
+          "document": "MO_Post_2024_25.csv",
+          "locator": {
+            "filter": {
+              "SYSTEM": "ATLANTIS"
+            },
+            "operation": "count"
+          }
+        }
+      ],
+      "category": "empty_selection",
+      "expected_state": "COMPLETE",
+      "difficulty": "hard",
+      "id": "KRE180-Q172"
+    },
+    {
+      "question": "What average score was obtained using the top 20 coordinates?",
+      "preferred_answer": "0.429.",
+      "expected_sources": [
+        {
+          "document": "2212.14776v3.pdf",
+          "locator": {
+            "page": 4
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q016"
+    },
+    {
+      "question": "What does VOCUS combine?",
+      "preferred_answer": "Bottom-up and top-down attention.",
+      "expected_sources": [
+        {
+          "document": "2103.16775v1.pdf",
+          "locator": {
+            "page": 2
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q006"
+    },
+    {
+      "question": "Which NFHS-5 worksheets contain no data?",
+      "preferred_answer": [
+        "Sheet2",
+        "Sheet3"
+      ],
+      "expected_sources": [
+        {
+          "document": "NFHS_5_India_Districts_Factsheet_Data.xls",
+          "locator": {
+            "operation": "sheet_inventory"
+          }
+        }
+      ],
+      "category": "inventory",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q133"
+    },
+    {
+      "question": "For employment series BDCQ.SEA1AA, what is the Data_value for period 2024.12?",
+      "preferred_answer": 100318,
+      "expected_sources": [
+        {
+          "document": "machine-readable-business-employment-data-mar-2026-quarter.csv",
+          "locator": {
+            "filter": {
+              "Series_reference": "BDCQ.SEA1AA",
+              "Period": "2024.12"
+            },
+            "column": "Data_value",
+            "unit": "Number"
+          }
+        }
+      ],
+      "category": "structured_lookup",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q122"
+    },
+    {
+      "question": "On what two May dates did the group deliberate on its terms of reference?",
+      "preferred_answer": "May 8 and May 18, 2002.",
+      "expected_sources": [
+        {
+          "document": "CR640_20026D3C6848957549C28BC67D580FE05683.pdf",
+          "locator": {
+            "page": 2
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q052"
+    },
+    {
+      "question": "Does the NFHS-5 workbook contain three populated sheets?",
+      "preferred_answer": "No. Only Sheet1 is populated; Sheet2 and Sheet3 are empty.",
+      "expected_sources": [
+        {
+          "document": "NFHS_5_India_Districts_Factsheet_Data.xls",
+          "locator": {
+            "operation": "sheet_inventory"
+          }
+        }
+      ],
+      "category": "false_premise",
+      "expected_state": "COMPLETE",
+      "difficulty": "hard",
+      "id": "KRE180-Q154"
+    },
+    {
+      "question": "How many staff are listed in paragraph 2.4 as at 31 March 2021?",
+      "preferred_answer": "9.",
+      "expected_sources": [
+        {
+          "document": "2022050694-NFRA-Annual-Report.pdf",
+          "locator": {
+            "page": 34
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q070"
+    },
+    {
+      "question": "When was the Women Entrepreneurship Platform established by NITI Aayog?",
+      "preferred_answer": "2018.",
+      "expected_sources": [
+        {
+          "document": "Newsletter-NITI-SandhanOct-25.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q075"
+    },
+    {
+      "question": "What is the total number of surveyed households across the three Andaman and Nicobar Islands district rows?",
+      "preferred_answer": 2624,
+      "expected_sources": [
+        {
+          "document": "NFHS_5_India_Districts_Factsheet_Data.xls",
+          "locator": {
+            "sheet": "Sheet1",
+            "range": "C2:C4",
+            "filter": {
+              "State/UT": "Andaman & Nicobar Islands"
+            },
+            "operation": "sum"
+          }
+        }
+      ],
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q134"
+    },
+    {
+      "question": "How many bill records have Year exactly 1963 in the Rajya Sabha assent dataset (not assent-date year)?",
+      "preferred_answer": 24,
+      "expected_sources": [
+        {
+          "document": "rs_status_bill_passed_assent-1952-2016.csv",
+          "locator": {
+            "filter": {
+              "Year": 1963
+            },
+            "operation": "count"
+          }
+        }
+      ],
+      "category": "structured_aggregate",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q108"
+    },
+    {
+      "question": "Which welfare scheme is the MVP focused on?",
+      "preferred_answer": "Lakshmir Bhandar.",
+      "expected_sources": [
+        {
+          "document": "submission.pptx",
+          "locator": {
+            "slide": 3
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q089"
+    },
+    {
+      "question": "Which collaborative editing technology is listed as future scope?",
+      "preferred_answer": "Yjs CRDT.",
+      "expected_sources": [
+        {
+          "document": "Workflow Documentation.docx",
+          "locator": {
+            "document_section_page": 2
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q086"
+    },
+    {
+      "question": "List all worksheet names, including empty worksheets, in the NFHS-5 workbook.",
+      "preferred_answer": [
+        "Sheet1",
+        "Sheet2",
+        "Sheet3"
+      ],
+      "expected_sources": [
+        {
+          "document": "NFHS_5_India_Districts_Factsheet_Data.xls",
+          "locator": {
+            "operation": "sheet_inventory"
+          }
+        }
+      ],
+      "category": "inventory",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q131"
+    },
+    {
+      "question": "Which exponential term is approximated with a Taylor polynomial in equation 4?",
+      "preferred_answer": "exp(2 q_i k_j), element-wise.",
+      "expected_sources": [
+        {
+          "document": "2501.05730v1.pdf",
+          "locator": {
+            "page": 3
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q031"
+    },
+    {
+      "question": "What is the issue date of the NITI Sandhan newsletter?",
+      "preferred_answer": "7 October 2025.",
+      "expected_sources": [
+        {
+          "document": "Newsletter-NITI-SandhanOct-25.pdf",
+          "locator": {
+            "page": 1
+          }
+        }
+      ],
+      "category": "semantic",
+      "expected_state": "COMPLETE",
+      "difficulty": "medium",
+      "id": "KRE180-Q073"
+    }
+  ]
+}
