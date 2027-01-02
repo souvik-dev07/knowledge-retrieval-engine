@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import datetime,timezone
 from hashlib import sha256
 from pathlib import Path
-import json, re, time
+import json, re, time, shutil
 from unittest.mock import patch
 from src.api.kre5_service import Kre5Service
 from src.db.workspace_boundary_repo import InMemoryWorkspaceBoundaryRepository, SQLiteWorkspaceBoundaryRepository
@@ -49,6 +49,25 @@ def main():
                 if args.durable:
                     source_pdf=run/"store"/"sources"/WS/(source.stem+"-"+s["sha256"][:12])/s["sha256"]/source.name
                     source_pdf.parent.mkdir(parents=True,exist_ok=False);source_pdf.write_bytes(b)
+                    # A prior workspace-bound evidence.json is NOT transferable.
+                    # Import the parser/repair receipt only, then normalize original
+                    # bytes and regenerate all canonical evidence IDs in this scope.
+                    original_receipt=receipt
+                    envelope=original_receipt/"evidence.json"
+                    if envelope.exists():
+                        prior=json.loads(envelope.read_text())
+                        assert prior.get("source_format")=="pdf" and prior.get("content_hash")==s["sha256"], "Receipt/source hash mismatch"
+                    receipt=run/"store"/"parser_receipts"/WS/source.stem
+                    receipt.mkdir(parents=True,exist_ok=False)
+                    receipt_lock={}
+                    for artifact in (source.stem+".json",source.stem+".md","repaired.md","repair_report.json","repair_quality.json"):
+                        original=original_receipt/artifact
+                        if original.is_file():
+                            shutil.copyfile(original,receipt/artifact)
+                            receipt_lock[artifact]=sha256(original.read_bytes()).hexdigest()
+                            assert sha256((receipt/artifact).read_bytes()).hexdigest()==receipt_lock[artifact]
+                    (receipt/"receipt_import_lock.json").write_text(json.dumps({"source_sha256":s["sha256"],"new_workspace":WS,"parser_artifacts":receipt_lock,"prior_envelope_not_imported":True},indent=2))
+                    assert not (receipt/"evidence.json").exists()
                 doc=normalize_phase1_dir(receipt,workspace_id=WS,source_version=s["sha256"][:32],pdf_path=source_pdf,
                                           expected_pdf_sha256=s["sha256"],allowed_pdf_roots=(source_pdf.parent,),display_name=source.name,prefer_pdf_hash=True)
                 assert doc.workspace_id==WS and doc.content_hash==s["sha256"] and doc.source_version==s["sha256"][:32], (source.name,doc.content_hash,doc.source_version)
